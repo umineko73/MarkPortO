@@ -84,6 +84,9 @@ if ($Task -eq 'Publish') {
     $rag = Join-Path $package 'tools/markporto-rag'
     New-Item -ItemType Directory -Force $rag | Out-Null
     Copy-Item tools/markporto-rag/server.py, tools/markporto-rag/markporto-rag.sample.json, tools/markporto-rag/README.md, tools/markporto-rag/README.ja.md -Destination $rag
+    # server.py runs the package next to it: its modules, without the caches of Python
+    New-Item -ItemType Directory -Force (Join-Path $rag 'markporto_rag') | Out-Null
+    Copy-Item tools/markporto-rag/markporto_rag/*.py -Destination (Join-Path $rag 'markporto_rag')
 
     # The version is the one in Directory.Build.props, the single place where it is set.
     $version = ([xml](Get-Content (Join-Path $repository 'Directory.Build.props') -Raw)).SelectSingleNode('//Version').InnerText

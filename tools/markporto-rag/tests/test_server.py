@@ -431,7 +431,7 @@ async def only_a_longer_version(call):
           [x["path"] for x in res.get("results", [])] == ["v1.20/設計書.docx"] and "v1.20/設計書.docx" in (res.get("note") or ""), res)
 
 
-UNIT = '\nimport importlib.util, json, os, sys, threading\nfrom pathlib import Path\nspec = importlib.util.spec_from_file_location("server", sys.argv[1])\nserver = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(server)\nout = {}\ncache = server.CACHE\ncache.mkdir(parents=True, exist_ok=True)\n# R1-04: two writers of one file at once: what is left is whole, and no temporary file stays\nwritten, errors = {1: 0, 100: 0}, []\ndef writer(n):\n    try:\n        for _ in range(30):\n            server.write_cache("doc", "d", "m", server.as_rows([[1.0, 0.0]] * n))\n            written[n] += 1\n    except Exception as ex:\n        errors.append(repr(ex))\nthreads = [threading.Thread(target=writer, args=(n,)) for n in (1, 100)]\n[t.start() for t in threads]\n[t.join() for t in threads]\nout["concurrent"] = [server.read_cache("doc", "d", n) is not None for n in (1, 100)]\nout["written"] = [written[1], written[100]]\nout["errors"] = errors\nout["tmp_left"] = [f.name for f in cache.glob("*.tmp")]\n# R1-05: a broken binary file next to a good JSON of 0.4.3: the JSON is used\nserver.cache_file("old", ".bin").write_bytes(server.CACHE_MAGIC + b"no line end")\nserver.cache_file("old", ".json").write_text(json.dumps({"digest": "d2", "model": "m", "vectors": [[3, 4]]}), encoding="utf-8")\ngot = server.read_cache("old", "d2", 1)\nout["broken_bin_json_used"] = got is not None and [round(float(x), 3) for x in got[0][0]] == [0.6, 0.8]\n# ... and when the binary form cannot be written, the JSON\'s vectors are used all the same, and the JSON stays\nserver.cache_file("old2", ".json").write_text(json.dumps({"digest": "d3", "model": "m", "vectors": [[3, 4]]}), encoding="utf-8")\ndef fail(*a, **k):\n    raise OSError("disk full")\nserver.write_cache = fail\ngot = server.read_cache("old2", "d3", 1)\nout["unwritable_json_used"] = got is not None and server.cache_file("old2", ".json").exists()\nimport time as _t\nold_tmp, new_tmp, others = cache / "markporto-rag.a.old.tmp", cache / "markporto-rag.b.new.tmp", cache / "accounting-recovery.tmp"\nfor f in (old_tmp, new_tmp, others):\n    f.write_bytes(b"x")\nfor f in (old_tmp, others):\n    os.utime(f, (_t.time() - 7200, _t.time() - 7200))\nserver.remove_old_temporary_files()\nout["tmp_cleanup"] = [old_tmp.exists(), new_tmp.exists(), others.exists()]\nimport struct\ndef rows_ok(values):\n    return server.rows_from_bytes(struct.pack("<%df" % len(values), *values), 1, len(values)) is not None\nout["tiny_rows"] = [rows_ok([0.6, 0.8]), rows_ok([0.0, 0.0]), rows_ok([-1e-8, 0.0])]\n# R2 R1-03: the parts of a long text overlap; a word across a cut is whole in one of them\nparts = server.pieces_of("a" * 397 + "ABCDEF" + "b" * 410, 400, 50)\nout["pieces"] = [max(len(p) for p in parts) <= 400, any("ABCDEF" in p for p in parts), all(parts[k][-50:] == parts[k + 1][:50] for k in range(len(parts) - 1))]\nprint(json.dumps(out))\n'
+UNIT = '\nimport importlib.util, json, os, sys, threading\nfrom pathlib import Path\nspec = importlib.util.spec_from_file_location("server", sys.argv[1])\nserver = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(server)\nout = {}\ncache = server.CACHE\ncache.mkdir(parents=True, exist_ok=True)\n# R1-04: two writers of one file at once: what is left is whole, and no temporary file stays\nwritten, errors = {1: 0, 100: 0}, []\ndef writer(n):\n    try:\n        for _ in range(30):\n            server.write_cache("doc", "d", "m", server.as_rows([[1.0, 0.0]] * n))\n            written[n] += 1\n    except Exception as ex:\n        errors.append(repr(ex))\nthreads = [threading.Thread(target=writer, args=(n,)) for n in (1, 100)]\n[t.start() for t in threads]\n[t.join() for t in threads]\nout["concurrent"] = [server.read_cache("doc", "d", n) is not None for n in (1, 100)]\nout["written"] = [written[1], written[100]]\nout["errors"] = errors\nout["tmp_left"] = [f.name for f in cache.glob("*.tmp")]\n# R1-05: a broken binary file next to a good JSON of 0.4.3: the JSON is used\nserver.cache_file("old", ".bin").write_bytes(server.CACHE_MAGIC + b"no line end")\nserver.cache_file("old", ".json").write_text(json.dumps({"digest": "d2", "model": "m", "vectors": [[3, 4]]}), encoding="utf-8")\ngot = server.read_cache("old", "d2", 1)\nout["broken_bin_json_used"] = got is not None and [round(float(x), 3) for x in got[0][0]] == [0.6, 0.8]\n# ... and when the binary form cannot be written, the JSON\'s vectors are used all the same, and the JSON stays\nserver.cache_file("old2", ".json").write_text(json.dumps({"digest": "d3", "model": "m", "vectors": [[3, 4]]}), encoding="utf-8")\ndef fail(*a, **k):\n    raise OSError("disk full")\nserver.cache_module.write_cache = fail  # read_cache writes through its own module\ngot = server.read_cache("old2", "d3", 1)\nout["unwritable_json_used"] = got is not None and server.cache_file("old2", ".json").exists()\nimport time as _t\nold_tmp, new_tmp, others = cache / "markporto-rag.a.old.tmp", cache / "markporto-rag.b.new.tmp", cache / "accounting-recovery.tmp"\nfor f in (old_tmp, new_tmp, others):\n    f.write_bytes(b"x")\nfor f in (old_tmp, others):\n    os.utime(f, (_t.time() - 7200, _t.time() - 7200))\nserver.remove_old_temporary_files()\nout["tmp_cleanup"] = [old_tmp.exists(), new_tmp.exists(), others.exists()]\nimport struct\ndef rows_ok(values):\n    return server.rows_from_bytes(struct.pack("<%df" % len(values), *values), 1, len(values)) is not None\nout["tiny_rows"] = [rows_ok([0.6, 0.8]), rows_ok([0.0, 0.0]), rows_ok([-1e-8, 0.0])]\n# R2 R1-03: the parts of a long text overlap; a word across a cut is whole in one of them\nparts = server.pieces_of("a" * 397 + "ABCDEF" + "b" * 410, 400, 50)\nout["pieces"] = [max(len(p) for p in parts) <= 400, any("ABCDEF" in p for p in parts), all(parts[k][-50:] == parts[k + 1][:50] for k in range(len(parts) - 1))]\nprint(json.dumps(out))\n'
 
 
 def unit_checks():
@@ -458,6 +458,105 @@ def unit_checks():
     check("kept rows: length 1 and all 0 are taken, a tiny broken one is not", out["tiny_rows"] == [True, True, False], out["tiny_rows"])
     check("the parts of a long text: none over the size, a word across a cut whole in one, each begins with the end of the one before",
           out.get("pieces") == [True, True, True], out.get("pieces"))
+
+
+TWICE = """
+import importlib.util, json, os, sys
+before = list(sys.path)
+import types
+own = types.ModuleType("markporto_rag")
+sys.modules["markporto_rag"] = own
+names = []
+for n, cfg in enumerate(sys.argv[2:]):
+    os.environ["MARKPORTO_RAG_CONFIG"] = cfg
+    spec = importlib.util.spec_from_file_location(f"server{n}", sys.argv[1])
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    names.append([d["source"] for d in getattr(module.list_documents, "fn", module.list_documents)()["documents"]])
+print(json.dumps({"names": names, "path_kept": sys.path == before, "own_kept": sys.modules.get("markporto_rag") is own}))
+"""
+
+RELOADS = """
+import gc, importlib.util, json, sys, weakref
+alive = []
+for n in range(5):
+    spec = importlib.util.spec_from_file_location(f"server{n}", sys.argv[1])
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    getattr(module.list_documents, "fn", module.list_documents)()
+    alive.append(weakref.ref(module.index_module.INDEX))
+    del module, spec
+gc.collect()
+print(json.dumps({"indexes": sum(r() is not None for r in alive), "names": [m for m in sys.modules if m.startswith("markporto_rag")]}))
+"""
+
+AT_ONCE = """
+import importlib.util, json, sys, threading
+start = threading.Barrier(2)
+found = {}
+def load(n, path):
+    start.wait()
+    spec = importlib.util.spec_from_file_location(f"server{n}", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    found[n] = [d["source"] for d in getattr(module.list_documents, "fn", module.list_documents)()["documents"]]
+threads = [threading.Thread(target=load, args=(n, p)) for n, p in enumerate(sys.argv[1:])]
+[t.start() for t in threads]
+[t.join() for t in threads]
+print(json.dumps([found.get(0), found.get(1)]))
+"""
+
+
+def loaded_twice_checks():
+    """server.py loaded by its path twice in one process (review of the split, R1-01 and R1-02)."""
+    configs = []
+    for name in ("A", "B"):
+        folder = BASE / "twice" / name
+        write(folder / "out", [chunk("c0001", f"{name} の文書", source=f"{name}.docx")])
+        cfg = folder / "config.json"
+        cfg.write_text(json.dumps({"roots": [str(folder / "out")], "embedding": {"enabled": False}}), encoding="utf-8")
+        configs.append(str(cfg))
+    run = subprocess.run([sys.executable, "-c", TWICE, str(SERVER)] + configs, capture_output=True, text=True, encoding="utf-8",
+                         errors="replace", timeout=300)
+    try:
+        out = json.loads(run.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        check("server.py loaded twice runs", False, run.stderr[-500:])
+        return
+    check("server.py loaded by its path twice in one process: each answers with its own configuration (review R1-01)",
+          out["names"] == [["A.docx"], ["B.docx"]], out)
+    check("... and the search path of the caller is left as it was (review R1-02)", out["path_kept"], out)
+    check("... and a package of the caller named markporto_rag stays (review R2-02)", out.get("own_kept") is True, out)
+
+    # R2-01: two copies of the server loaded at once, each with the configuration next to it
+    copies = []
+    for name in ("A", "B"):
+        folder = BASE / "at-once" / name
+        shutil.copytree(SERVER.parent / "markporto_rag", folder / "markporto_rag", ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copy(SERVER, folder / "server.py")
+        write(folder / "out", [chunk("c0001", f"{name} の文書", source=f"{name}.docx")])
+        (folder / "markporto-rag.json").write_text(json.dumps({"roots": [str(folder / "out")], "embedding": {"enabled": False}}), encoding="utf-8")
+        copies.append(str(folder / "server.py"))
+    env = {k: v for k, v in os.environ.items() if k not in ("MARKPORTO_RAG_CONFIG", "MARKPORTO_RAG_ROOT")}
+    env["APPDATA"] = str(BASE / "at-once" / "no-appdata")  # the configuration next to each server.py, not the user's
+    run = subprocess.run([sys.executable, "-c", AT_ONCE] + copies, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                         env=env, timeout=300)
+    try:
+        got = json.loads(run.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        got = run.stderr[-500:]
+    check("two servers loaded at once in one process: each answers with its own configuration (review R2-01)",
+          got == [["A.docx"], ["B.docx"]], got)
+
+    # R3-01: a server loaded again and again: the ones let go are not kept in memory
+    run = subprocess.run([sys.executable, "-c", RELOADS, str(SERVER)], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                         env=dict(os.environ, MARKPORTO_RAG_CONFIG=configs[0]), timeout=300)
+    try:
+        got = json.loads(run.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        got = run.stderr[-500:]
+    check("server.py loaded 5 times: the indexes of those let go are freed, and no module of them is left (review R3-01)",
+          isinstance(got, dict) and got["indexes"] == 0 and got["names"] == [], got)
 
 
 async def main():
@@ -884,6 +983,7 @@ async def main():
     await run("small-files-batched", {"roots": [str(small)], "embedding": dict(emb, batchSize=4)}, batched)
 
     unit_checks()
+    loaded_twice_checks()
 
     # R1-02 (0.4.4): retrySeconds 0 with the API down: the embedding thread does not ask without end
     async def no_storm(call):
