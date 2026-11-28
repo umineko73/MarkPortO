@@ -52,12 +52,11 @@ def build_cache(out=sys.stdout) -> int:
         for w in INDEX.warnings:
             say("  warning: " + w)
         # Folders that are not there and files that could not be read: the others are embedded, but it is not a success.
-        missing = (list(INDEX.scan_warnings) + list(INDEX.unread.values())
-                   + [w for e in INDEX.ordered if not e.chunks for w in e.warnings])  # no chunk read from it (review R2-04)
+        missing = INDEX.unreadable()  # a file with no chunk read from it counts too
         shown = None
         while True:
             now = time.monotonic()
-            waiting = [e for e in INDEX.ordered if e.chunks and e.rows is None]
+            waiting = INDEX.without_vectors()
             made = len(to_make) - len([e for e in waiting if e.path in to_make])
             if (made, INDEX.pending) != shown:
                 shown = (made, INDEX.pending)
@@ -71,7 +70,7 @@ def build_cache(out=sys.stdout) -> int:
                 code = 1
                 break
             # A file that failed in this run (another model, vectors that are not numbers) counts as failed, though the embedding
-            # thread would try it again: waiting for its retry time could go on for ever with a slow API (review R1-02).
+            # thread would try it again: waiting for its retry time could go on for ever with a slow API.
             stopped = [e for e in waiting if e.embed_warning]
             if waiting and len(stopped) == len(waiting):
                 by_reason: dict[str, list[str]] = {}

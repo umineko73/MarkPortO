@@ -273,7 +273,7 @@ def search_docs(query: str, k: int = 5, source: str | None = None, path: str | N
     result = {"mode": mode, "results": results}
     if reranked:
         result["reranked"] = True
-    if mode == "hybrid" and not ranks[0]:  # R1-05: no chunk searched has a word of the question (not only those shown)
+    if mode == "hybrid" and not ranks[0]:  # no chunk searched has a word of the question (not only those shown)
         note = ((note + " ") if note else "") + ("No chunk has the words of the question: these were found by meaning only, and may not "
                                                  "answer it. Say so if they do not; do not answer from them as if they did.")
     notes = [n for n in (partial, note) if n]

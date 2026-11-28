@@ -16,6 +16,7 @@
 """The index of the chunks in memory (keywords and vectors) and the thread that embeds them."""
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -235,7 +236,7 @@ class Index:
         names = {e.model for e in with_rows if e.model}
         dims = {rows_dim(e.rows) for e in with_rows}
         mixed = enabled and (any(not same_model(x, y) for x in names for y in names) or len(dims) > 1)
-        all_there = enabled and not [e for e in self.ordered if e.chunks and e.rows is None]
+        all_there = enabled and not self.without_vectors()
         if mixed and all_there:
             # Two models (the API answered as another one for a while): all made again by the model that answers now; if they are
             # still of two models, again after retrySeconds counted from now (never sooner than a second), by the thread itself.
@@ -251,7 +252,7 @@ class Index:
             self.remade = False
             self.retry_at = 0.0
         self.mixed = mixed
-        pending = [e for e in self.ordered if e.chunks and e.rows is None] if enabled else []
+        pending = self.without_vectors() if enabled else []
         self.pending = sum(e.count - e.done for e in pending)
         self.parts_total = sum(e.count for e in self.ordered) if enabled else 0
         self.embedding_ok = enabled and bool(self.chunks) and not pending and not mixed
@@ -294,13 +295,11 @@ class Index:
                     self.evaluate()  # made again now, if every file has its vectors
                     if self.next_pack():
                         continue
-                    # Not yet: some files wait for their own retry (another model answered them). Wait for the first of them, or a tool.
-                    waiting = [e.retry_at for e in self.ordered if e.chunks and e.rows is None and e.retry_at > now]
-                    COND.wait(timeout=(min(waiting) - now) if waiting else None)
+                    # Not yet: some files wait for their own retry (another model answered them).
+                    self.wait_for_a_retry(now)
                     continue
                 if not pack:
-                    waiting = [e.retry_at for e in self.ordered if e.chunks and e.rows is None and e.retry_at > now]
-                    COND.wait(timeout=(min(waiting) - now) if waiting else None)  # a file of another model is asked again then
+                    self.wait_for_a_retry(now)
                     continue
                 if now < self.api_down_until:
                     COND.wait(timeout=self.api_down_until - now)
@@ -315,33 +314,51 @@ class Index:
     def embed_pack(self, pack: list[Entry]) -> None:
         """Embeds the files of a pack (called with COND held; gives it up while the API works). A file read again or gone meanwhile is
         dropped between batches, so the old text of a large file is not sent on."""
+        answered = self.ask_api(pack)
+        if answered is None:
+            return
+        got, models = answered
+        del answered
+        sizes = [e.count for e in pack]
+        with released():  # a large file takes a moment: a search waiting for it answers meanwhile
+            prepared = self.prepare(sizes, got, models)
+            del got  # the vectors as the API gave them (a large file has many) go before COND is taken again
+        if prepared is None:
+            self.wait_again(pack, f"the embedding API answered with the models {sorted(models)} or vectors of different dimensions; "
+                                  "the search by meaning is off")
+            return
+        self.keep(pack, prepared, fullest(models))
+
+    def wait_again(self, pack: list[Entry], warning: str) -> None:
+        """These files are not embedded now: why (goes with the file), and asked for again after the retry time (the API answers: the
+        others and the questions go on). What was made of them is dropped: all of it is asked for again."""
+        for e in pack:
+            e.embed_warning = warning
+            e.done = 0
+            e.retry_at = time.monotonic() + background_retry_seconds()
+
+    def ask_api(self, pack: list[Entry]) -> tuple[list[list[float]], set[str]] | None:
+        """The vectors of the texts of a pack, batch by batch, and the models that answered; None when they are not all there (the API
+        could not be reached or answered as another model, or a file was read again or is gone)."""
         size = batch_size()
-        texts = [(e, t) for e in pack for t in e.texts()]
-        params = EMB["passageParams"]
+        texts = [t for e in pack for t in e.texts()]
         got: list[list[float]] = []
         models: set[str] = set()
         for start in range(0, len(texts), size):
             if any(self.entries.get(e.path) is not e for e in pack):
-                return  # read again or gone: the next pack takes what is there now
-            batch = [t for _, t in texts[start:start + size]]
-            COND.release()
+                return None  # read again or gone: the next pack takes what is there now
             try:
-                part, by = embed(batch, params)
+                with released():
+                    part, by = embed(texts[start:start + size], EMB["passageParams"])
             except OtherModel as ex:  # vectors of another model would be kept as if they were of this one
-                COND.acquire()
-                for e in pack:  # these files wait (the API answers: the others and the questions go on)
-                    e.embed_warning = str(ex) + "; the search by meaning is off"
-                    e.done = 0  # what was made is dropped: all of it is asked for again
-                    e.retry_at = time.monotonic() + background_retry_seconds()
-                return
+                self.wait_again(pack, str(ex) + "; the search by meaning is off")
+                return None
             except Exception as ex:  # no embeddings: the keyword search alone, and the API is tried again later
-                COND.acquire()
                 log(f"markporto-rag: no embeddings ({ex})")
                 for e in pack:
                     e.done = 0
                 self.api_down_until = time.monotonic() + background_retry_seconds()
-                return
-            COND.acquire()
+                return None
             got += part
             if by:
                 models.add(by)
@@ -349,28 +366,25 @@ class Index:
                 pack[0].done = len(got)  # the progress of a large file, seen by a search waiting for it
                 self.count_pending()
                 COND.notify_all()
-        # Checked, normalized and made into rows without COND (a large file takes a moment): a search waiting for it answers meanwhile.
-        sizes = [e.count for e in pack]
-        COND.release()
-        try:
-            whole = not any(not same_model(x, y) for x in models for y in models) and valid_vectors(got, len(texts))
-            prepared = []
-            if whole:
-                start = 0
-                for n in sizes:
-                    norm = [normalized(v) for v in got[start:start + n]]
-                    start += n
-                    prepared.append(as_rows(norm) if all(v is not None for v in norm) else None)
-            del got, texts
-        finally:
-            COND.acquire()
-        if not whole:
-            for e in pack:
-                e.embed_warning = f"the embedding API answered with the models {sorted(models)} or vectors of different dimensions; the search by meaning is off"
-                e.done = 0
-                e.retry_at = time.monotonic() + background_retry_seconds()
-            return
-        model = fullest(models)
+        return got, models
+
+    @staticmethod
+    def prepare(sizes: list[int], got: list[list[float]], models: set[str]) -> list | None:
+        """The rows of each file of a pack, of these sizes (None for a file with a vector that is not of numbers), or None when the
+        vectors are of two models or of different dimensions. Called without COND."""
+        if any(not same_model(x, y) for x in models for y in models) or not valid_vectors(got, sum(sizes)):
+            return None
+        prepared = []
+        start = 0
+        for n in sizes:
+            norm = [normalized(v) for v in got[start:start + n]]
+            start += n
+            prepared.append(as_rows(norm) if all(v is not None for v in norm) else None)
+        return prepared
+
+    def keep(self, pack: list[Entry], prepared: list, model: str | None) -> None:
+        """Gives the files of the pack their rows, and writes them to the cache (without COND: a search waiting for the embeddings
+        answers meanwhile)."""
         to_keep = []
         for e, rows in zip(pack, prepared):
             e.done = 0
@@ -385,25 +399,38 @@ class Index:
             e.embed_warning = None
             self.matrix_dirty = True
             to_keep.append((e.cache_key, e.digest, model, e.rows))
-        if to_keep:  # written without COND: a search waiting for the embeddings answers meanwhile
-            self.evaluate()
-            self.writing += 1
-            COND.release()
-            try:
+        if not to_keep:
+            return
+        self.evaluate()
+        self.writing += 1
+        try:
+            with released():
                 for key, digest, m, rows in to_keep:
                     try:
                         write_cache(key, digest, m, rows)
                     except OSError as ex:
                         KEEP_ERRORS.append(f"{key.splitlines()[0]}: {ex}")
                         log(f"markporto-rag: the embeddings could not be kept ({ex})")
-            finally:
-                COND.acquire()
-                self.writing -= 1
-                COND.notify_all()
+        finally:
+            self.writing -= 1
+            COND.notify_all()
+
+    def without_vectors(self) -> list[Entry]:
+        """The files with chunks that have no vectors yet."""
+        return [e for e in self.ordered if e.chunks and e.rows is None]
+
+    def unreadable(self) -> list[str]:
+        """Why folders or files could not be read: a folder that is not there, a file that could not be read or that has no chunk."""
+        return list(self.scan_warnings) + list(self.unread.values()) + [w for e in self.ordered if not e.chunks for w in e.warnings]
+
+    def wait_for_a_retry(self, now: float) -> None:
+        """Waits (giving up COND) for the first file whose retry time comes (another model answered it), or for a tool."""
+        waiting = [e.retry_at for e in self.without_vectors() if e.retry_at > now]
+        COND.wait(timeout=(min(waiting) - now) if waiting else None)
 
     def count_pending(self) -> None:
         enabled = EMB.get("enabled", True)
-        self.pending = sum(e.count - e.done for e in self.ordered if e.chunks and e.rows is None) if enabled else 0
+        self.pending = sum(e.count - e.done for e in self.without_vectors()) if enabled else 0
 
     def next_pack(self) -> list[Entry]:
         """The next files to embed: small files are packed into one request of up to batchSize chunks (the API takes about as long for
@@ -438,6 +465,16 @@ COND = threading.Condition()  # the index: the tools and the embedding thread
 
 
 TOOLS = threading.Lock()  # the tools, one at a time (a search that waits for the embeddings gives up COND, not TOOLS)
+
+
+@contextlib.contextmanager
+def released():
+    """COND given up for a while (the API works, vectors are prepared or written), and taken again after it, also on an error."""
+    COND.release()
+    try:
+        yield
+    finally:
+        COND.acquire()
 
 
 INDEX = Index()
