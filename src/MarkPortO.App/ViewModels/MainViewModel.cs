@@ -111,7 +111,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 or nameof(ExtractorDocx) or nameof(ExtractorXlsx) or nameof(ExtractorPptx) or nameof(ExtractorPdf)
                 or nameof(IncludeHiddenSheets) or nameof(IncludeHiddenSlides) or nameof(IncludeOffSlideText) or nameof(UsePdfText)
                 or nameof(ExcelColumns) or nameof(ExcelSheet) or nameof(ExcelPrintArea)
-                or nameof(PageImageIndex) or nameof(Step2) or nameof(Step3) or nameof(VlmSeparate) or nameof(Step1TablesIndex) or nameof(DropRepeatedTables) or nameof(StructureNote) or nameof(Chunks) or nameof(ExcelPerSheet))
+                or nameof(PageImageIndex) or nameof(Step2) or nameof(Step3)
+                or nameof(VlmSeparate) or nameof(Step1TablesIndex) or nameof(DropRepeatedTables)
+                or nameof(StructureNote) or nameof(Chunks) or nameof(ExcelPerSheet))
             {
                 Raise(nameof(ConditionSummaryText));
             }

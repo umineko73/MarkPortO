@@ -103,7 +103,12 @@ public sealed partial class MainViewModel
                 Raise(nameof(CanReread));
                 Raise(nameof(CanMarkSelectedForReread));
                 RaiseRunTexts();
-                foreach (var command in new[] { StartCommand, StartChangedCommand, RedoAllCommand, InterruptCommand, ResumeCommand, RereadCommand, AddFilesCommand, AddFolderCommand, ClearInputsCommand, RemoveSelectedInputsCommand, BrowseOutputCommand, ConnectionSettingsCommand, ExtractorSettingsCommand, PromptsCommand })
+                foreach (var command in new[]
+                {
+                    StartCommand, StartChangedCommand, RedoAllCommand, InterruptCommand,
+                    ResumeCommand, RereadCommand, AddFilesCommand, AddFolderCommand, ClearInputsCommand,
+                    RemoveSelectedInputsCommand, BrowseOutputCommand, ConnectionSettingsCommand, ExtractorSettingsCommand, PromptsCommand
+                })
                 {
                     command.RaiseCanExecuteChanged();
                 }

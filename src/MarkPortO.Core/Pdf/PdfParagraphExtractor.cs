@@ -23,7 +23,8 @@ namespace MarkPortO.Core.Pdf;
 
 /// <summary>
 /// The text layer of a PDF page as paragraphs (FR-076). Only the lines are put together: the words on the same baseline are a line, lines that
-/// stand close are a paragraph (a line that starts indented starts a new one). Tables and headings are not rebuilt; the columns are read one after the other (FR-108); the image of the page tells the rest.
+/// stand close are a paragraph (a line that starts indented starts a new one). Tables and headings are not rebuilt; the columns are read
+/// one after the other (FR-108); the image of the page tells the rest.
 /// </summary>
 public static class PdfParagraphExtractor
 {

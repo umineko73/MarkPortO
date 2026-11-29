@@ -222,7 +222,8 @@ public static class PptxReader
                     if (check && !groupOff)
                     {
                         var transform = group.GroupShapeProperties?.TransformGroup;
-                        AddShapeCut(transform?.Offset, transform?.Extents, transform?.Rotation?.Value, group.NonVisualGroupShapeProperties?.NonVisualDrawingProperties?.Description?.Value, body, context);
+                        AddShapeCut(transform?.Offset, transform?.Extents, transform?.Rotation?.Value,
+                            group.NonVisualGroupShapeProperties?.NonVisualDrawingProperties?.Description?.Value, body, context);
                     }
 
                     if (!groupOff || context.IncludeOffSlide)
@@ -254,11 +255,16 @@ public static class PptxReader
                         // Written when the shapes of the slide are placed: a picture that lies within a cut shape is not written twice.
                         var offset = picture.ShapeProperties?.Transform2D?.Offset;
                         var extents = picture.ShapeProperties?.Transform2D?.Extents;
-                        (double, double, double, double)? box = offset?.X?.Value is { } px && offset.Y?.Value is { } py && extents?.Cx?.Value is { } pw && extents.Cy?.Value is { } ph ? ((double)px, (double)py, (double)(px + pw), (double)(py + ph)) : null;
+                        (double, double, double, double)? box = offset?.X?.Value is { } px
+                            && offset.Y?.Value is { } py && extents?.Cx?.Value is { } pw && extents.Cy?.Value is { } ph
+                            ? ((double)px, (double)py, (double)(px + pw), (double)(py + ph))
+                            : null;
                         var embed = picture.BlipFill?.Blip?.Embed?.Value;
                         var name = drawingProperties?.Name?.Value;
                         var isMedia = IsMedia(picture);
-                        context.Pictures2.Add(new PendingPicture(box, () => context.Pictures is not null && !isMedia ? context.Pictures.Add(part, embed, name) : null, drawingProperties?.Description?.Value, body.Count, isMedia));
+                        context.Pictures2.Add(new PendingPicture(box,
+                            () => context.Pictures is not null && !isMedia ? context.Pictures.Add(part, embed, name) : null,
+                            drawingProperties?.Description?.Value, body.Count, isMedia));
                         body.Add(string.Empty);
                         break;
                     }
@@ -269,7 +275,9 @@ public static class PptxReader
                         mark = context.Pictures.Add(part, picture.BlipFill?.Blip?.Embed?.Value, drawingProperties?.Name?.Value);
                     }
 
-                    if (PictureCollector.Markdown(drawingProperties?.Description?.Value, mark, PictureCollector.PixelsOfEmu(picture.ShapeProperties?.Transform2D?.Extents?.Cx?.Value)) is { Length: > 0 } pictureMarkdown)
+                    if (PictureCollector.Markdown(drawingProperties?.Description?.Value, mark,
+                        PictureCollector.PixelsOfEmu(
+                            picture.ShapeProperties?.Transform2D?.Extents?.Cx?.Value)) is { Length: > 0 } pictureMarkdown)
                     {
                         body.Add(pictureMarkdown);
                     }
@@ -482,7 +490,10 @@ public static class PptxReader
     {
         var lines = (part.DataModelRoot?.Descendants<OpenXmlElement>() ?? [])
             .Where(e => e.LocalName == "pt" && e.GetAttributes().FirstOrDefault(a => a.LocalName == "type").Value is null or "node")
-            .Select(point => string.Concat(point.Descendants<OpenXmlElement>().Where(e => e.LocalName == "t" && e.NamespaceUri.EndsWith("drawingml/2006/main", StringComparison.Ordinal)).Select(e => e.InnerText)).Trim())
+            .Select(point => string.Concat(
+                point.Descendants<OpenXmlElement>().Where(e => e.LocalName == "t"
+                    && e.NamespaceUri.EndsWith("drawingml/2006/main", StringComparison.Ordinal))
+                    .Select(e => e.InnerText)).Trim())
             .Where(t => t.Length > 0)
             .ToList();
         return lines.Count == 0 ? string.Empty : string.Join("\n", lines.Select(l => "- " + MarkdownText.Escape(l).Replace("\n", " ", StringComparison.Ordinal)));

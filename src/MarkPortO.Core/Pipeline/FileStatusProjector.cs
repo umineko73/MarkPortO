@@ -203,7 +203,11 @@ public static class FileStatusProjector
         {
             var again = Jobs.RereadMarks.Markable(source).Any(p => p.RereadMark && WasReadBefore(p));
             return row.StepStates[2] != StepStatus.Running ? (again ? Loc.T("Waiting to run again") : Loc.T("Waiting to run"))
-                : source.RereadTotal > 0 ? (again ? Loc.T("Running again {0}/{1}", row.Step3Read, row.Step3Total) : Loc.T("Running {0}/{1}", row.Step3Read, row.Step3Total)) // without it (an older state), the count would be of every page
+                : source.RereadTotal > 0
+                    ? (again
+                        ? Loc.T("Running again {0}/{1}", row.Step3Read, row.Step3Total)
+                        : Loc.T("Running {0}/{1}",
+                            row.Step3Read, row.Step3Total)) // without it (an older state), the count would be of every page
                 : again ? Loc.T("Running again") : Loc.T("Running");
         }
 
@@ -222,7 +226,8 @@ public static class FileStatusProjector
         var failedPages = document.Pages.Where(p => p.Step3 == PageStep3Status.Failed).ToList();
         if (failedPages.Count > 0)
         {
-            return Loc.T("{0} page(s) could not be read ({1}: {2}). Use \"Resume\" to read only the failed pages again.", failedPages.Count, PageLabel.Text(failedPages[0].SourceLabel, CultureInfo.CurrentUICulture), failedPages[0].Error);
+            return Loc.T("{0} page(s) could not be read ({1}: {2}). Use \"Resume\" to read only the failed pages again.", failedPages.Count,
+                PageLabel.Text(failedPages[0].SourceLabel, CultureInfo.CurrentUICulture), failedPages[0].Error);
         }
 
         var restarted = document.Warnings.FirstOrDefault(w => w.Code == Jobs.ResumePlanner.RestartedCode);

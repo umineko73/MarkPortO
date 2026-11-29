@@ -80,7 +80,8 @@ public static class OoxmlPackage
             // Another program (Word, Excel, PowerPoint) has the file open: say so, not that the file is broken.
             throw new InvalidDocumentException(Loc.T("The file is open in a program. Close it there, then convert it again."), ex);
         }
-        catch (Exception ex) when (ex is FileFormatException or IOException or InvalidDataException or NotSupportedException or UnauthorizedAccessException or ArgumentException or System.Xml.XmlException)
+        catch (Exception ex) when (ex is FileFormatException or IOException or InvalidDataException
+            or NotSupportedException or UnauthorizedAccessException or ArgumentException or System.Xml.XmlException)
         {
             // An encrypted (password protected) document is an OLE file, not a zip package.
             var message = LooksEncrypted(path)

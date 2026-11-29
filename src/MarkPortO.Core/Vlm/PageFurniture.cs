@@ -57,7 +57,9 @@ public static partial class PageFurniture
                 }
             }
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or System.Xml.XmlException or DocumentFormat.OpenXml.Packaging.OpenXmlPackageException or ArgumentException or FormatException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or System.Xml.XmlException
+            or DocumentFormat.OpenXml.Packaging.OpenXmlPackageException
+            or ArgumentException or FormatException or UnauthorizedAccessException)
         {
             return []; // a file that cannot be read here is reported by the step that needs it
         }

@@ -184,7 +184,11 @@ public sealed class AppSettings
             foreach (var item in variants.Items)
             {
                 var name = item.Name.Trim();
-                if (name.Length == 0 || PromptPresets.IsStandardName(name) || name.Contains('\n', StringComparison.Ordinal) || name.Contains('\r', StringComparison.Ordinal) || name.Contains("--", StringComparison.Ordinal))
+                if (name.Length == 0
+                    || PromptPresets.IsStandardName(name)
+                    || name.Contains('\n', StringComparison.Ordinal)
+                    || name.Contains('\r', StringComparison.Ordinal)
+                    || name.Contains("--", StringComparison.Ordinal))
                 {
                     errors.Add(Loc.T("vlm.prompts.{0}Variants: the name '{1}' cannot be used (empty, 'standard', a line break or '--').", kindName, item.Name));
                 }
@@ -560,41 +564,108 @@ public sealed class PromptSettings
     /// <summary>The sentence of the defaults about Mermaid. The prompt for a cloud LLM puts a stronger one in its place (<see cref="PromptPresets"/>).</summary>
     public const string MermaidSentence = "図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid 記法（```mermaid のコードブロック）で書いて構いません。";
 
-    public const string MermaidSentenceEn = " You may write a diagram (flowchart, architecture diagram, sequence diagram, etc.) in Mermaid syntax (a ```mermaid code block) when its structure can be read.";
+    public const string MermaidSentenceEn =
+        " You may write a diagram (flowchart, architecture diagram, sequence diagram, etc.) in Mermaid syntax (a ```mermaid code block) "
+            + "when its structure can be read.";
 
     // A table that runs over pages is told by the supplement (PromptSupplement), page by page: here it would say the opposite on a page that
     // is given the rows of the next page.
     public const string DefaultDocx =
-        "この画像は Word 文書の1ページです。次の「抽出テキスト」は、同じページから文書ファイルを直接読んで取り出した文字列です。画像のレイアウトを見ながら、抽出テキストの文字を正確に使って、見出し・段落・表の構造を保ったMarkdownで書き起こしてください。抽出テキストにない文字（図や画像に含まれる文字）は、画像から読み取って補ってください。抽出テキストと画像が食い違うときは、画像を優先してください。" + MermaidSentence + "回答全体や表を ```markdown などのコードブロックで囲まないでください。説明や前置きは書かないでください。\n\n次の決まりを守ってください。\n1. このページの内容を1回だけ書きます。抽出テキストを別に書き写したり、繰り返したりしないでください。\n2. ページの上端や下端に繰り返し印刷されている、ヘッダー、フッター、ページ番号（「ページ 3」「- 3 -」など）は、書かないでください。\n\n抽出テキスト:\n{pagetext}";
+        "この画像は Word 文書の1ページです。次の「抽出テキスト」は、同じページから文書ファイルを直接読んで取り出した文字列です。画像のレイアウトを見ながら、抽出テキストの文字を正確に使って、見出し・段落・表の構造を保ったMarkdownで書き起こしてください。"
+            + "抽出テキストにない文字（図や画像に含まれる文字）は、画像から読み取って補ってください。抽出テキストと画像が食い違うときは、画像を優先してください。"
+            + MermaidSentence
+            + "回答全体や表を ```markdown などのコードブロックで囲まないでください。説明や前置きは書かないでください。\n\n次の決まりを守ってください。\n1. このページの内容を1回だけ書きます。"
+            + "抽出テキストを別に書き写したり、繰り返したりしないでください。\n2. ページの上端や下端に繰り返し印刷されている、ヘッダー、フッター、ページ番号（「ページ 3」「- 3 -」など）は、書かないでください。\n\n抽出テキスト:\n"
+            + "{pagetext}";
 
     public const string DefaultXlsx =
-        "この画像は Excel シートの一部です。次の「抽出テキスト」は、同じシートから文書ファイルを直接読んで取り出した内容です（画像に写っていない列や行も含みます）。画像のレイアウトを見ながら、抽出テキストの文字と数値を正確に使って、この画像に写っている範囲を、行と列の構造を保ったMarkdownの表で書き起こしてください。グラフや図形に含まれる文字は、画像から読み取ってください。抽出テキストと画像が食い違うときは、画像を優先してください。図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid 記法（```mermaid のコードブロック）で書いて構いません。回答全体や表を ```markdown などのコードブロックで囲まないでください。説明や前置きは書かないでください。\n\n表は、次の決まりで書いてください。\n1. シートの中の、空白の行や列で区切られた「まとまり」（タイトル、項目と値の一覧、年ごとの表など）ごとに、別々の表にします。全体を1つの表にしないでください。表と表の間は、空行を1行置きます。\n2. 左右に並んだ複数のまとまり（間に空の列がある）は、左のまとまりの表を書き終えてから、右のまとまりの表を書きます。1行の中に、左右のまとまりを一緒に書かないでください。\n3. 1つの表の中では、全行の列の数を同じにします。空のセルも省かず、「| |」と書いてください。幅の違うまとまりは、別の表にします。\n4. すべての行を「|」で始めて「|」で終えます。「項目 | 値 |」のように、行頭の「|」を省かないでください。\n5. 表の1行目は見出し行にし、その次の行に必ず区切り行（「|---|---|」）を置きます。見出しにあたる行がない表は、空のセルの見出し行（「| | |」）を置き、1行目からデータ行として書いてください。見出しの文字を作らないでください。\n6. 表にならない文章（注記など）は、「|」を使わず、そのまま書きます。\n\n例（項目と値の一覧は、見出しなしの2列の表）:\n| | |\n|---|---|\n| 初期投資 | 0,000 |\n| 耐用年数 | 10 |\n\n抽出テキスト:\n{pagetext}";
+        "この画像は Excel シートの一部です。次の「抽出テキスト」は、同じシートから文書ファイルを直接読んで取り出した内容です（画像に写っていない列や行も含みます）。画像のレイアウトを見ながら、抽出テキストの文字と数値を正確に使って、この画像に写っている範囲を、"
+            + "行と列の構造を保ったMarkdownの表で書き起こしてください。グラフや図形に含まれる文字は、画像から読み取ってください。抽出テキストと画像が食い違うときは、画像を優先してください。"
+            + "図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid 記法（```mermaid のコードブロック）で書いて構いません。回答全体や表を ```markdown などのコードブロックで囲まないでください。"
+            + "説明や前置きは書かないでください。\n\n表は、次の決まりで書いてください。\n1. シートの中の、空白の行や列で区切られた「まとまり」（タイトル、項目と値の一覧、年ごとの表など）ごとに、別々の表にします。全体を1つの表にしないでください。"
+            + "表と表の間は、空行を1行置きます。\n2. 左右に並んだ複数のまとまり（間に空の列がある）は、左のまとまりの表を書き終えてから、右のまとまりの表を書きます。1行の中に、左右のまとまりを一緒に書かないでください。\n3. "
+            + "1つの表の中では、全行の列の数を同じにします。空のセルも省かず、「| |」と書いてください。幅の違うまとまりは、別の表にします。\n4. すべての行を「|」で始めて「|」で終えます。"
+            + "「項目 | 値 |」のように、行頭の「|」を省かないでください。\n5. 表の1行目は見出し行にし、その次の行に必ず区切り行（「|---|---|」）を置きます。"
+            + "見出しにあたる行がない表は、空のセルの見出し行（「| | |」）を置き、1行目からデータ行として書いてください。見出しの文字を作らないでください。\n6. 表にならない文章（注記など）は、「|」を使わず、そのまま書きます。\n\n"
+            + "例（項目と値の一覧は、見出しなしの2列の表）:\n| | |\n|---|---|\n| 初期投資 | 0,000 |\n| 耐用年数 | 10 |\n\n抽出テキスト:\n{pagetext}";
 
     public const string DefaultPptx =
-        "この画像は PowerPoint のスライド1枚です。次の「抽出テキスト」は、同じスライドから文書ファイルを直接読んで取り出した文字列です。画像のレイアウトを見ながら、抽出テキストの文字を正確に使って、タイトルと本文の構造を保ったMarkdownで書き起こしてください。抽出テキストにない文字（図や画像に含まれる文字）は、画像から読み取って補ってください。抽出テキストと画像が食い違うときは、画像を優先してください。図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid 記法（```mermaid のコードブロック）で書いて構いません。回答全体や表を ```markdown などのコードブロックで囲まないでください。説明や前置きは書かないでください。\n\n抽出テキスト:\n{pagetext}";
+        "この画像は PowerPoint のスライド1枚です。次の「抽出テキスト」は、同じスライドから文書ファイルを直接読んで取り出した文字列です。画像のレイアウトを見ながら、抽出テキストの文字を正確に使って、"
+            + "タイトルと本文の構造を保ったMarkdownで書き起こしてください。抽出テキストにない文字（図や画像に含まれる文字）は、画像から読み取って補ってください。抽出テキストと画像が食い違うときは、画像を優先してください。"
+            + "図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid 記法（```mermaid のコードブロック）で書いて構いません。回答全体や表を ```markdown などのコードブロックで囲まないでください。"
+            + "説明や前置きは書かないでください。\n\n抽出テキスト:\n{pagetext}";
 
     public const string DefaultDocxEn =
-        "This image is one page of a Word document. The \"Extracted text\" below is the text that was read directly from the document file for the same page. Looking at the layout in the image, transcribe the page as Markdown that keeps the structure of headings, paragraphs and tables, using the characters of the extracted text exactly. Read the text that is not in the extracted text (text inside figures and pictures) from the image and add it. If the extracted text and the image disagree, trust the image." + MermaidSentenceEn + " Do not wrap the whole answer or a table in a code block such as ```markdown. Do not write explanations or a preamble.\n\nFollow these rules.\n1. Write the content of this page once. Do not copy out the extracted text again, or repeat it.\n2. Do not write the header, the footer and the page number (\"Page 3\", \"- 3 -\") that are printed again and again at the top or the bottom of the pages.\n\nExtracted text:\n{pagetext}";
+        "This image is one page of a Word document. The \"Extracted text\" below is the text that was read directly from the document file "
+            + "for the same page. Looking at the layout in the image, transcribe the page as Markdown that keeps the structure of "
+            + "headings, paragraphs and tables, using the characters of the extracted text exactly. Read the text that is not in the "
+            + "extracted text (text inside figures and pictures) from the image and add it. If the extracted text and the image "
+            + "disagree, trust the image."
+            + MermaidSentenceEn
+            + " Do not wrap the whole answer or a table in a code block such as ```markdown. Do not write explanations or a preamble.\n\n"
+            + "Follow these rules.\n1. Write the content of this page once. Do not copy out the extracted text again, or repeat it.\n2. "
+            + "Do not write the header, the footer and the page number (\"Page 3\", \"- 3 -\") that are printed again and again at the "
+            + "top or the bottom of the pages.\n\nExtracted text:\n{pagetext}";
 
     public const string DefaultXlsxEn =
-        "This image is part of an Excel sheet. The \"Extracted text\" below is the content that was read directly from the document file for the same sheet (it also includes columns and rows that are not in the image). Looking at the layout in the image, transcribe only the range shown in this image as Markdown tables that keep the structure of rows and columns, using the characters and numbers of the extracted text exactly. Read the text inside charts and shapes from the image. If the extracted text and the image disagree, trust the image. You may write a diagram (flowchart, architecture diagram, sequence diagram, etc.) in Mermaid syntax (a ```mermaid code block) when its structure can be read. Do not wrap the whole answer or a table in a code block such as ```markdown. Do not write explanations or a preamble.\n\nWrite the tables by these rules.\n1. Make a separate table for each group of cells that is set apart by empty rows or columns (a title, a list of items and values, a table by year, and so on). Do not make the whole sheet one table. Put one empty line between tables.\n2. Groups that stand side by side (with an empty column between them): write the table of the left group first, then the table of the right group. Do not write the left and the right group in one line.\n3. Inside one table, every row has the same number of columns. Do not leave out an empty cell: write \"| |\". A group of a different width is another table.\n4. Start every row with \"|\" and end it with \"|\". Do not leave out the leading \"|\" as in \"Item | Value |\".\n5. The first row of a table is the header row, and the row after it must be the separator row (\"|---|---|\"). A table that has no header row gets a header row of empty cells (\"| | |\"), and its first row is written as a data row. Do not make up header text.\n6. Text that is not a table (a note, for example) is written as it is, without \"|\".\n\nExample (a list of items and values is a table of two columns without a header):\n| | |\n|---|---|\n| Initial investment | $50,000 |\n| Lifetime | 10 |\n\nExtracted text:\n{pagetext}";
+        "This image is part of an Excel sheet. The \"Extracted text\" below is the content that was read directly from the document file "
+            + "for the same sheet (it also includes columns and rows that are not in the image). Looking at the layout in the image, "
+            + "transcribe only the range shown in this image as Markdown tables that keep the structure of rows and columns, using the "
+            + "characters and numbers of the extracted text exactly. Read the text inside charts and shapes from the image. "
+            + "If the extracted text and the image disagree, trust the image. You may write a diagram (flowchart, architecture diagram, "
+            + "sequence diagram, etc.) in Mermaid syntax (a ```mermaid code block) when its structure can be read. "
+            + "Do not wrap the whole answer or a table in a code block such as ```markdown. Do not write explanations or a preamble.\n\n"
+            + "Write the tables by these rules.\n1. Make a separate table for each group of cells that is set apart by empty rows or "
+            + "columns (a title, a list of items and values, a table by year, and so on). Do not make the whole sheet one table. "
+            + "Put one empty line between tables.\n2. Groups that stand side by side (with an empty column between them): "
+            + "write the table of the left group first, then the table of the right group. Do not write the left and the right group in "
+            + "one line.\n3. Inside one table, every row has the same number of columns. Do not leave out an empty cell: write \"| |\". "
+            + "A group of a different width is another table.\n4. Start every row with \"|\" and end it with \"|\". "
+            + "Do not leave out the leading \"|\" as in \"Item | Value |\".\n5. The first row of a table is the header row, and the row "
+            + "after it must be the separator row (\"|---|---|\"). A table that has no header row gets a header row of empty cells (\"| "
+            + "| |\"), and its first row is written as a data row. Do not make up header text.\n6. Text that is not a table (a note, for "
+            + "example) is written as it is, without \"|\".\n\nExample (a list of items and values is a table of two columns without a "
+            + "header):\n| | |\n|---|---|\n| Initial investment | $50,000 |\n| Lifetime | 10 |\n\nExtracted text:\n{pagetext}";
 
     public const string DefaultPptxEn =
-        "This image is one slide of a PowerPoint presentation. The \"Extracted text\" below is the text that was read directly from the document file for the same slide. Looking at the layout in the image, transcribe the slide as Markdown that keeps the structure of the title and the body, using the characters of the extracted text exactly. Read the text that is not in the extracted text (text inside figures and pictures) from the image and add it. If the extracted text and the image disagree, trust the image. You may write a diagram (flowchart, architecture diagram, sequence diagram, etc.) in Mermaid syntax (a ```mermaid code block) when its structure can be read. Do not wrap the whole answer or a table in a code block such as ```markdown. Do not write explanations or a preamble.\n\nExtracted text:\n{pagetext}";
+        "This image is one slide of a PowerPoint presentation. The \"Extracted text\" below is the text that was read directly from the "
+            + "document file for the same slide. Looking at the layout in the image, transcribe the slide as Markdown that keeps the "
+            + "structure of the title and the body, using the characters of the extracted text exactly. Read the text that is not in the "
+            + "extracted text (text inside figures and pictures) from the image and add it. If the extracted text and the image "
+            + "disagree, trust the image. You may write a diagram (flowchart, architecture diagram, sequence diagram, etc.) in Mermaid "
+            + "syntax (a ```mermaid code block) when its structure can be read. Do not wrap the whole answer or a table in a code block "
+            + "such as ```markdown. Do not write explanations or a preamble.\n\nExtracted text:\n{pagetext}";
 
     // A PDF is read mostly from the image; its text layer, when it has one, only helps (FR-076).
     public const string DefaultPdf =
-        "この画像は PDF 文書の1ページです。画像を見て、見出し・段落・表・箇条書きの構造を保ったMarkdownで書き起こしてください。次の「抽出テキスト」は、同じページのテキスト層から取り出した文字列で、補助として使います（空のこともあり、順序や改行が崩れていることもあります）。画像の文字を読み取り、抽出テキストは固有名詞・数字・記号を確かめるために使ってください。抽出テキストと画像が食い違うときは、画像を優先してください。図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid 記法（```mermaid のコードブロック）で書いて構いません。回答全体や表を ```markdown などのコードブロックで囲まないでください。説明や前置きは書かないでください。\n\n抽出テキスト:\n{pagetext}";
+        "この画像は PDF 文書の1ページです。画像を見て、見出し・段落・表・箇条書きの構造を保ったMarkdownで書き起こしてください。次の「抽出テキスト」は、同じページのテキスト層から取り出した文字列で、補助として使います（空のこともあり、"
+            + "順序や改行が崩れていることもあります）。画像の文字を読み取り、抽出テキストは固有名詞・数字・記号を確かめるために使ってください。抽出テキストと画像が食い違うときは、画像を優先してください。"
+            + "図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid 記法（```mermaid のコードブロック）で書いて構いません。回答全体や表を ```markdown などのコードブロックで囲まないでください。"
+            + "説明や前置きは書かないでください。\n\n抽出テキスト:\n{pagetext}";
 
     public const string DefaultPdfEn =
-        "This image is one page of a PDF document. Looking at the image, transcribe the page as Markdown that keeps the structure of headings, paragraphs, tables and lists. The \"Extracted text\" below is the text of the text layer of the same page; use it only as a help (it may be empty, and its order and line breaks may be wrong). Read the characters from the image, and use the extracted text to check proper names, numbers and symbols. If the extracted text and the image disagree, trust the image. You may write a diagram (flowchart, architecture diagram, sequence diagram, etc.) in Mermaid syntax (a ```mermaid code block) when its structure can be read. Do not wrap the whole answer or a table in a code block such as ```markdown. Do not write explanations or a preamble.\n\nExtracted text:\n{pagetext}";
+        "This image is one page of a PDF document. Looking at the image, transcribe the page as Markdown that keeps the structure of "
+            + "headings, paragraphs, tables and lists. The \"Extracted text\" below is the text of the text layer of the same page; "
+            + "use it only as a help (it may be empty, and its order and line breaks may be wrong). Read the characters from the image, "
+            + "and use the extracted text to check proper names, numbers and symbols. If the extracted text and the image disagree, "
+            + "trust the image. You may write a diagram (flowchart, architecture diagram, sequence diagram, etc.) in Mermaid syntax (a "
+            + "```mermaid code block) when its structure can be read. Do not wrap the whole answer or a table in a code block such as "
+            + "```markdown. Do not write explanations or a preamble.\n\nExtracted text:\n{pagetext}";
 
     // A picture that Step1 saved is read on its own, with the text around it (FR-150): the VLM writes only what that text does not have.
     public const string DefaultFigure =
-        "この画像は、文書に貼られた図（グラフ、構成図、フローチャート、画面の写しなど）の1つです。次の「まわりの文字」は、文書でこの図の前後にある文字です。図を見て、まわりの文字にない情報だけを、Markdown で簡潔に書いてください。グラフは項目と値（単位を含む）を表または箇条書きで、構成図やフローチャートは要素のつながりを Mermaid 記法（```mermaid のコードブロック）または箇条書きで、画面の写しは見える項目名と値を書いてください。読み取れない値は推測で書かないでください。まわりの文字に書いてあることは繰り返さないでください。付け加えることがなければ、NONE とだけ答えてください。説明や前置きは書かないでください。\n\nまわりの文字:\n{pagetext}";
+        "この画像は、文書に貼られた図（グラフ、構成図、フローチャート、画面の写しなど）の1つです。次の「まわりの文字」は、文書でこの図の前後にある文字です。図を見て、まわりの文字にない情報だけを、Markdown で簡潔に書いてください。"
+            + "グラフは項目と値（単位を含む）を表または箇条書きで、構成図やフローチャートは要素のつながりを Mermaid 記法（```mermaid のコードブロック）または箇条書きで、画面の写しは見える項目名と値を書いてください。"
+            + "読み取れない値は推測で書かないでください。まわりの文字に書いてあることは繰り返さないでください。付け加えることがなければ、NONE とだけ答えてください。説明や前置きは書かないでください。\n\nまわりの文字:\n{pagetext}";
 
     public const string DefaultFigureEn =
-        "This image is one figure of a document (a chart, an architecture diagram, a flowchart, a screenshot, etc.). The \"Text around\" below is the text before and after this figure in the document. Looking at the figure, write in short Markdown only the information that the text around does not have. For a chart, write the items and their values (with units) as a table or a list; for a diagram or a flowchart, write how the elements are connected, in Mermaid syntax (a ```mermaid code block) or as a list; for a screenshot, write the labels and values that can be seen. Do not guess values that cannot be read. Do not repeat what the text around already says. If there is nothing to add, answer only NONE. Do not write explanations or a preamble.\n\nText around:\n{pagetext}";
+        "This image is one figure of a document (a chart, an architecture diagram, a flowchart, a screenshot, etc.). "
+            + "The \"Text around\" below is the text before and after this figure in the document. Looking at the figure, write in short "
+            + "Markdown only the information that the text around does not have. For a chart, write the items and their values (with "
+            + "units) as a table or a list; for a diagram or a flowchart, write how the elements are connected, in Mermaid syntax (a "
+            + "```mermaid code block) or as a list; for a screenshot, write the labels and values that can be seen. "
+            + "Do not guess values that cannot be read. Do not repeat what the text around already says. If there is nothing to add, "
+            + "answer only NONE. Do not write explanations or a preamble.\n\nText around:\n{pagetext}";
 
     /// <summary>The built-in prompt for the pictures, in the language ("ja", or English for anything else).</summary>
     public static string DefaultFigureFor(string language) => language == "ja" ? DefaultFigure : DefaultFigureEn;
@@ -617,20 +688,92 @@ public sealed class PromptSettings
     private static readonly string[] SupersededDefaults =
     [
         // 0.3.5: the docx defaults with a rule about tables that run over pages (now told by the supplement, page by page).
-        "この画像は Word 文書の1ページです。次の「抽出テキスト」は、同じページから文書ファイルを直接読んで取り出した文字列です。画像のレイアウトを見ながら、抽出テキストの文字を正確に使って、見出し・段落・表の構造を保ったMarkdownで書き起こしてください。抽出テキストにない文字（図や画像に含まれる文字）は、画像から読み取って補ってください。抽出テキストと画像が食い違うときは、画像を優先してください。図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid 記法（```mermaid のコードブロック）で書いて構いません。回答全体や表を ```markdown などのコードブロックで囲まないでください。説明や前置きは書かないでください。\n\n次の決まりを守ってください。\n1. 回答には、この画像に写っているページの内容を、1回だけ書きます。抽出テキストは、文字を正確に写すための材料です。抽出テキストを、別に書き写したり、画像の内容のあとに繰り返したりしないでください。同じ内容を2回書かないでください。\n2. ページの上端や下端に繰り返し印刷されている、ヘッダー、フッター、ページ番号（「ページ 3」「- 3 -」など）は、書かないでください。\n3. 表がページをまたいで続くときは、このページに写っている行だけを書きます。前のページから続く表は、このページの先頭の行から書いてください（画像の先頭に見出し行が繰り返されているときは、その見出し行も書いて構いません）。次のページへ続く表は、このページの最後の行で終えてください。\n\n抽出テキスト:\n{pagetext}",
-        "This image is one page of a Word document. The \"Extracted text\" below is the text that was read directly from the document file for the same page. Looking at the layout in the image, transcribe the page as Markdown that keeps the structure of headings, paragraphs and tables, using the characters of the extracted text exactly. Read the text that is not in the extracted text (text inside figures and pictures) from the image and add it. If the extracted text and the image disagree, trust the image. You may write a diagram (flowchart, architecture diagram, sequence diagram, etc.) in Mermaid syntax (a ```mermaid code block) when its structure can be read. Do not wrap the whole answer or a table in a code block such as ```markdown. Do not write explanations or a preamble.\n\nFollow these rules.\n1. Write the content of the page shown in the image only once. The extracted text is material for copying the characters exactly: do not copy it out again as a separate part, or after the content of the image. Do not write the same content twice.\n2. Do not write the header, the footer and the page number (\"Page 3\", \"- 3 -\") that are printed again and again at the top or the bottom of the pages.\n3. When a table runs over several pages, write only the rows that are on this page. A table that comes from the previous page starts from the first row of this page (if the header row is repeated in the image, you may write it too). A table that goes on to the next page ends with the last row of this page.\n\nExtracted text:\n{pagetext}",
-        "この画像は Word 文書の1ページです。次の「抽出テキスト」は、同じページから文書ファイルを直接読んで取り出した文字列です。画像のレイアウトを見ながら、抽出テキストの文字を正確に使って、見出し・段落・表の構造を保ったMarkdownで書き起こしてください。抽出テキストにない文字（図や画像に含まれる文字）は、画像から読み取って補ってください。抽出テキストと画像が食い違うときは、画像を優先してください。図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid 記法（```mermaid のコードブロック）で書いて構いません。回答全体や表を ```markdown などのコードブロックで囲まないでください。説明や前置きは書かないでください。\n\n抽出テキスト:\n{pagetext}",
-        "This image is one page of a Word document. The \"Extracted text\" below is the text that was read directly from the document file for the same page. Looking at the layout in the image, transcribe the page as Markdown that keeps the structure of headings, paragraphs and tables, using the characters of the extracted text exactly. Read the text that is not in the extracted text (text inside figures and pictures) from the image and add it. If the extracted text and the image disagree, trust the image. You may write a diagram (flowchart, architecture diagram, sequence diagram, etc.) in Mermaid syntax (a ```mermaid code block) when its structure can be read. Do not wrap the whole answer or a table in a code block such as ```markdown. Do not write explanations or a preamble.\n\nExtracted text:\n{pagetext}",
-        "この画像は Excel シートの一部です。次の「抽出テキスト」は、同じシートから文書ファイルを直接読んで取り出した内容です（画像に写っていない列や行も含みます）。画像のレイアウトを見ながら、抽出テキストの文字と数値を正確に使って、この画像に写っている範囲を、行と列の構造を保ったMarkdownの表で書き起こしてください。グラフや図形に含まれる文字は、画像から読み取ってください。抽出テキストと画像が食い違うときは、画像を優先してください。図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid 記法（```mermaid のコードブロック）で書いて構いません。回答全体や表を ```markdown などのコードブロックで囲まないでください。説明や前置きは書かないでください。表の行は、すべて「|」で始めて「|」で終え、列の数を見出し行と同じにしてください（空のセルも省かず、「|」と「|」の間を空けて書き、列をずらさないでください）。\n\n抽出テキスト:\n{pagetext}",
-        "This image is part of an Excel sheet. The \"Extracted text\" below is the content that was read directly from the document file for the same sheet (it also includes columns and rows that are not in the image). Looking at the layout in the image, transcribe only the range shown in this image as a Markdown table that keeps the structure of rows and columns, using the characters and numbers of the extracted text exactly. Read the text inside charts and shapes from the image. If the extracted text and the image disagree, trust the image. You may write a diagram (flowchart, architecture diagram, sequence diagram, etc.) in Mermaid syntax (a ```mermaid code block) when its structure can be read. Do not wrap the whole answer or a table in a code block such as ```markdown. Do not write explanations or a preamble. Write every row of a table with a leading and a trailing \"|\", with the same number of columns as the header row (write an empty cell between two \"|\" so that no column shifts).\n\nExtracted text:\n{pagetext}",
-        "この画像は Excel シートの一部です。次の「抽出テキスト」は、同じシートから文書ファイルを直接読んで取り出した内容です（画像に写っていない列や行も含みます）。画像のレイアウトを見ながら、抽出テキストの文字と数値を正確に使って、この画像に写っている範囲を、行と列の構造を保ったMarkdownの表で書き起こしてください。グラフや図形に含まれる文字は、画像から読み取ってください。抽出テキストと画像が食い違うときは、画像を優先してください。図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid 記法（```mermaid のコードブロック）で書いて構いません。回答全体や表を ```markdown などのコードブロックで囲まないでください。説明や前置きは書かないでください。\n\n抽出テキスト:\n{pagetext}",
-        "This image is part of an Excel sheet. The \"Extracted text\" below is the content that was read directly from the document file for the same sheet (it also includes columns and rows that are not in the image). Looking at the layout in the image, transcribe only the range shown in this image as a Markdown table that keeps the structure of rows and columns, using the characters and numbers of the extracted text exactly. Read the text inside charts and shapes from the image. If the extracted text and the image disagree, trust the image. You may write a diagram (flowchart, architecture diagram, sequence diagram, etc.) in Mermaid syntax (a ```mermaid code block) when its structure can be read. Do not wrap the whole answer or a table in a code block such as ```markdown. Do not write explanations or a preamble.\n\nExtracted text:\n{pagetext}",
-        "この画像は Word 文書の1ページです。次の「抽出テキスト」は、同じページから文書ファイルを直接読んで取り出した文字列です。画像のレイアウトを見ながら、抽出テキストの文字を正確に使って、見出し・段落・表の構造を保ったMarkdownで書き起こしてください。抽出テキストにない文字（図や画像に含まれる文字）は、画像から読み取って補ってください。抽出テキストと画像が食い違うときは、画像を優先してください。図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid 記法（```mermaid のコードブロック）で書いて構いません。説明や前置きは書かないでください。\n\n抽出テキスト:\n{pagetext}",
-        "この画像は Excel シートの一部です。次の「抽出テキスト」は、同じシートから文書ファイルを直接読んで取り出した内容です（画像に写っていない列や行も含みます）。画像のレイアウトを見ながら、抽出テキストの文字と数値を正確に使って、この画像に写っている範囲を、行と列の構造を保ったMarkdownの表で書き起こしてください。グラフや図形に含まれる文字は、画像から読み取ってください。抽出テキストと画像が食い違うときは、画像を優先してください。図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid 記法（```mermaid のコードブロック）で書いて構いません。説明や前置きは書かないでください。\n\n抽出テキスト:\n{pagetext}",
-        "この画像は PowerPoint のスライド1枚です。次の「抽出テキスト」は、同じスライドから文書ファイルを直接読んで取り出した文字列です。画像のレイアウトを見ながら、抽出テキストの文字を正確に使って、タイトルと本文の構造を保ったMarkdownで書き起こしてください。抽出テキストにない文字（図や画像に含まれる文字）は、画像から読み取って補ってください。抽出テキストと画像が食い違うときは、画像を優先してください。図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid 記法（```mermaid のコードブロック）で書いて構いません。説明や前置きは書かないでください。\n\n抽出テキスト:\n{pagetext}",
-        "This image is one page of a Word document. The \"Extracted text\" below is the text that was read directly from the document file for the same page. Looking at the layout in the image, transcribe the page as Markdown that keeps the structure of headings, paragraphs and tables, using the characters of the extracted text exactly. Read the text that is not in the extracted text (text inside figures and pictures) from the image and add it. If the extracted text and the image disagree, trust the image. You may write a diagram (flowchart, architecture diagram, sequence diagram, etc.) in Mermaid syntax (a ```mermaid code block) when its structure can be read. Do not write explanations or a preamble.\n\nExtracted text:\n{pagetext}",
-        "This image is part of an Excel sheet. The \"Extracted text\" below is the content that was read directly from the document file for the same sheet (it also includes columns and rows that are not in the image). Looking at the layout in the image, transcribe only the range shown in this image as a Markdown table that keeps the structure of rows and columns, using the characters and numbers of the extracted text exactly. Read the text inside charts and shapes from the image. If the extracted text and the image disagree, trust the image. You may write a diagram (flowchart, architecture diagram, sequence diagram, etc.) in Mermaid syntax (a ```mermaid code block) when its structure can be read. Do not write explanations or a preamble.\n\nExtracted text:\n{pagetext}",
-        "This image is one slide of a PowerPoint presentation. The \"Extracted text\" below is the text that was read directly from the document file for the same slide. Looking at the layout in the image, transcribe the slide as Markdown that keeps the structure of the title and the body, using the characters of the extracted text exactly. Read the text that is not in the extracted text (text inside figures and pictures) from the image and add it. If the extracted text and the image disagree, trust the image. You may write a diagram (flowchart, architecture diagram, sequence diagram, etc.) in Mermaid syntax (a ```mermaid code block) when its structure can be read. Do not write explanations or a preamble.\n\nExtracted text:\n{pagetext}",
+        "この画像は Word 文書の1ページです。次の「抽出テキスト」は、同じページから文書ファイルを直接読んで取り出した文字列です。画像のレイアウトを見ながら、抽出テキストの文字を正確に使って、見出し・段落・表の構造を保ったMarkdownで書き起こしてください。"
+            + "抽出テキストにない文字（図や画像に含まれる文字）は、画像から読み取って補ってください。抽出テキストと画像が食い違うときは、画像を優先してください。図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid "
+            + "記法（```mermaid のコードブロック）で書いて構いません。回答全体や表を ```markdown などのコードブロックで囲まないでください。説明や前置きは書かないでください。\n\n次の決まりを守ってください。\n1. "
+            + "回答には、この画像に写っているページの内容を、1回だけ書きます。抽出テキストは、文字を正確に写すための材料です。抽出テキストを、別に書き写したり、画像の内容のあとに繰り返したりしないでください。同じ内容を2回書かないでください。\n2. "
+            + "ページの上端や下端に繰り返し印刷されている、ヘッダー、フッター、ページ番号（「ページ 3」「- 3 -」など）は、書かないでください。\n3. 表がページをまたいで続くときは、このページに写っている行だけを書きます。"
+            + "前のページから続く表は、このページの先頭の行から書いてください（画像の先頭に見出し行が繰り返されているときは、その見出し行も書いて構いません）。次のページへ続く表は、このページの最後の行で終えてください。\n\n抽出テキスト:\n"
+            + "{pagetext}",
+        "This image is one page of a Word document. The \"Extracted text\" below is the text that was read directly from the document file "
+            + "for the same page. Looking at the layout in the image, transcribe the page as Markdown that keeps the structure of "
+            + "headings, paragraphs and tables, using the characters of the extracted text exactly. Read the text that is not in the "
+            + "extracted text (text inside figures and pictures) from the image and add it. If the extracted text and the image "
+            + "disagree, trust the image. You may write a diagram (flowchart, architecture diagram, sequence diagram, etc.) in Mermaid "
+            + "syntax (a ```mermaid code block) when its structure can be read. Do not wrap the whole answer or a table in a code block "
+            + "such as ```markdown. Do not write explanations or a preamble.\n\nFollow these rules.\n1. Write the content of the page "
+            + "shown in the image only once. The extracted text is material for copying the characters exactly: "
+            + "do not copy it out again as a separate part, or after the content of the image. Do not write the same content twice.\n2. "
+            + "Do not write the header, the footer and the page number (\"Page 3\", \"- 3 -\") that are printed again and again at the "
+            + "top or the bottom of the pages.\n3. When a table runs over several pages, write only the rows that are on this page. "
+            + "A table that comes from the previous page starts from the first row of this page (if the header row is repeated in the "
+            + "image, you may write it too). A table that goes on to the next page ends with the last row of this page.\n\n"
+            + "Extracted text:\n{pagetext}",
+        "この画像は Word 文書の1ページです。次の「抽出テキスト」は、同じページから文書ファイルを直接読んで取り出した文字列です。画像のレイアウトを見ながら、抽出テキストの文字を正確に使って、見出し・段落・表の構造を保ったMarkdownで書き起こしてください。"
+            + "抽出テキストにない文字（図や画像に含まれる文字）は、画像から読み取って補ってください。抽出テキストと画像が食い違うときは、画像を優先してください。図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid "
+            + "記法（```mermaid のコードブロック）で書いて構いません。回答全体や表を ```markdown などのコードブロックで囲まないでください。説明や前置きは書かないでください。\n\n抽出テキスト:\n{pagetext}",
+        "This image is one page of a Word document. The \"Extracted text\" below is the text that was read directly from the document file "
+            + "for the same page. Looking at the layout in the image, transcribe the page as Markdown that keeps the structure of "
+            + "headings, paragraphs and tables, using the characters of the extracted text exactly. Read the text that is not in the "
+            + "extracted text (text inside figures and pictures) from the image and add it. If the extracted text and the image "
+            + "disagree, trust the image. You may write a diagram (flowchart, architecture diagram, sequence diagram, etc.) in Mermaid "
+            + "syntax (a ```mermaid code block) when its structure can be read. Do not wrap the whole answer or a table in a code block "
+            + "such as ```markdown. Do not write explanations or a preamble.\n\nExtracted text:\n{pagetext}",
+        "この画像は Excel シートの一部です。次の「抽出テキスト」は、同じシートから文書ファイルを直接読んで取り出した内容です（画像に写っていない列や行も含みます）。画像のレイアウトを見ながら、抽出テキストの文字と数値を正確に使って、この画像に写っている範囲を、"
+            + "行と列の構造を保ったMarkdownの表で書き起こしてください。グラフや図形に含まれる文字は、画像から読み取ってください。抽出テキストと画像が食い違うときは、画像を優先してください。"
+            + "図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid 記法（```mermaid のコードブロック）で書いて構いません。回答全体や表を ```markdown などのコードブロックで囲まないでください。"
+            + "説明や前置きは書かないでください。表の行は、すべて「|」で始めて「|」で終え、列の数を見出し行と同じにしてください（空のセルも省かず、「|」と「|」の間を空けて書き、列をずらさないでください）。\n\n抽出テキスト:\n{pagetext}",
+        "This image is part of an Excel sheet. The \"Extracted text\" below is the content that was read directly from the document file "
+            + "for the same sheet (it also includes columns and rows that are not in the image). Looking at the layout in the image, "
+            + "transcribe only the range shown in this image as a Markdown table that keeps the structure of rows and columns, using the "
+            + "characters and numbers of the extracted text exactly. Read the text inside charts and shapes from the image. "
+            + "If the extracted text and the image disagree, trust the image. You may write a diagram (flowchart, architecture diagram, "
+            + "sequence diagram, etc.) in Mermaid syntax (a ```mermaid code block) when its structure can be read. "
+            + "Do not wrap the whole answer or a table in a code block such as ```markdown. Do not write explanations or a preamble. "
+            + "Write every row of a table with a leading and a trailing \"|\", with the same number of columns as the header row (write "
+            + "an empty cell between two \"|\" so that no column shifts).\n\nExtracted text:\n{pagetext}",
+        "この画像は Excel シートの一部です。次の「抽出テキスト」は、同じシートから文書ファイルを直接読んで取り出した内容です（画像に写っていない列や行も含みます）。画像のレイアウトを見ながら、抽出テキストの文字と数値を正確に使って、この画像に写っている範囲を、"
+            + "行と列の構造を保ったMarkdownの表で書き起こしてください。グラフや図形に含まれる文字は、画像から読み取ってください。抽出テキストと画像が食い違うときは、画像を優先してください。"
+            + "図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid 記法（```mermaid のコードブロック）で書いて構いません。回答全体や表を ```markdown などのコードブロックで囲まないでください。"
+            + "説明や前置きは書かないでください。\n\n抽出テキスト:\n{pagetext}",
+        "This image is part of an Excel sheet. The \"Extracted text\" below is the content that was read directly from the document file "
+            + "for the same sheet (it also includes columns and rows that are not in the image). Looking at the layout in the image, "
+            + "transcribe only the range shown in this image as a Markdown table that keeps the structure of rows and columns, using the "
+            + "characters and numbers of the extracted text exactly. Read the text inside charts and shapes from the image. "
+            + "If the extracted text and the image disagree, trust the image. You may write a diagram (flowchart, architecture diagram, "
+            + "sequence diagram, etc.) in Mermaid syntax (a ```mermaid code block) when its structure can be read. "
+            + "Do not wrap the whole answer or a table in a code block such as ```markdown. Do not write explanations or a preamble.\n\n"
+            + "Extracted text:\n{pagetext}",
+        "この画像は Word 文書の1ページです。次の「抽出テキスト」は、同じページから文書ファイルを直接読んで取り出した文字列です。画像のレイアウトを見ながら、抽出テキストの文字を正確に使って、見出し・段落・表の構造を保ったMarkdownで書き起こしてください。"
+            + "抽出テキストにない文字（図や画像に含まれる文字）は、画像から読み取って補ってください。抽出テキストと画像が食い違うときは、画像を優先してください。図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid "
+            + "記法（```mermaid のコードブロック）で書いて構いません。説明や前置きは書かないでください。\n\n抽出テキスト:\n{pagetext}",
+        "この画像は Excel シートの一部です。次の「抽出テキスト」は、同じシートから文書ファイルを直接読んで取り出した内容です（画像に写っていない列や行も含みます）。画像のレイアウトを見ながら、抽出テキストの文字と数値を正確に使って、この画像に写っている範囲を、"
+            + "行と列の構造を保ったMarkdownの表で書き起こしてください。グラフや図形に含まれる文字は、画像から読み取ってください。抽出テキストと画像が食い違うときは、画像を優先してください。"
+            + "図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid 記法（```mermaid のコードブロック）で書いて構いません。説明や前置きは書かないでください。\n\n抽出テキスト:\n{pagetext}",
+        "この画像は PowerPoint のスライド1枚です。次の「抽出テキスト」は、同じスライドから文書ファイルを直接読んで取り出した文字列です。画像のレイアウトを見ながら、抽出テキストの文字を正確に使って、"
+            + "タイトルと本文の構造を保ったMarkdownで書き起こしてください。抽出テキストにない文字（図や画像に含まれる文字）は、画像から読み取って補ってください。抽出テキストと画像が食い違うときは、画像を優先してください。"
+            + "図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid 記法（```mermaid のコードブロック）で書いて構いません。説明や前置きは書かないでください。\n\n抽出テキスト:\n{pagetext}",
+        "This image is one page of a Word document. The \"Extracted text\" below is the text that was read directly from the document file "
+            + "for the same page. Looking at the layout in the image, transcribe the page as Markdown that keeps the structure of "
+            + "headings, paragraphs and tables, using the characters of the extracted text exactly. Read the text that is not in the "
+            + "extracted text (text inside figures and pictures) from the image and add it. If the extracted text and the image "
+            + "disagree, trust the image. You may write a diagram (flowchart, architecture diagram, sequence diagram, etc.) in Mermaid "
+            + "syntax (a ```mermaid code block) when its structure can be read. Do not write explanations or a preamble.\n\n"
+            + "Extracted text:\n{pagetext}",
+        "This image is part of an Excel sheet. The \"Extracted text\" below is the content that was read directly from the document file "
+            + "for the same sheet (it also includes columns and rows that are not in the image). Looking at the layout in the image, "
+            + "transcribe only the range shown in this image as a Markdown table that keeps the structure of rows and columns, using the "
+            + "characters and numbers of the extracted text exactly. Read the text inside charts and shapes from the image. "
+            + "If the extracted text and the image disagree, trust the image. You may write a diagram (flowchart, architecture diagram, "
+            + "sequence diagram, etc.) in Mermaid syntax (a ```mermaid code block) when its structure can be read. "
+            + "Do not write explanations or a preamble.\n\nExtracted text:\n{pagetext}",
+        "This image is one slide of a PowerPoint presentation. The \"Extracted text\" below is the text that was read directly from the "
+            + "document file for the same slide. Looking at the layout in the image, transcribe the slide as Markdown that keeps the "
+            + "structure of the title and the body, using the characters of the extracted text exactly. Read the text that is not in the "
+            + "extracted text (text inside figures and pictures) from the image and add it. If the extracted text and the image "
+            + "disagree, trust the image. You may write a diagram (flowchart, architecture diagram, sequence diagram, etc.) in Mermaid "
+            + "syntax (a ```mermaid code block) when its structure can be read. Do not write explanations or a preamble.\n\n"
+            + "Extracted text:\n{pagetext}",
     ];
 
     /// <summary>True if the text is the built-in prompt of the kind in either language, that is, it was never edited.</summary>

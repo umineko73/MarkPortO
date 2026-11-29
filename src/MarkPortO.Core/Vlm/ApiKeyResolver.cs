@@ -93,7 +93,9 @@ public static class ApiKeyResolver
             {
                 return new ResolvedKey(
                     null,
-                    Loc.T("The access key of the connection '{0}' cannot be read. It may have been saved by another user or on another PC. Enter the key again or use an environment variable.", connection.Name));
+                    Loc.T(
+                        "The access key of the connection '{0}' cannot be read. It may have been saved by another user or on another PC. Enter the key again or use an environment variable.",
+                        connection.Name));
             }
         }
 

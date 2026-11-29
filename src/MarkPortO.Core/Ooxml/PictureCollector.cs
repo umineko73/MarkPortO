@@ -203,7 +203,10 @@ public sealed class PictureCollector(int dpi = 150, bool savePictures = true, bo
     /// </summary>
     public static string Markdown(string? description, string? mark, int? widthPixels = null)
     {
-        var text = (description ?? string.Empty).Trim().Replace("]", "\\]", StringComparison.Ordinal).Replace("\r", string.Empty, StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal);
+        var text = (description ?? string.Empty).Trim()
+            .Replace("]", "\\]", StringComparison.Ordinal)
+            .Replace("\r", string.Empty, StringComparison.Ordinal)
+            .Replace("\n", " ", StringComparison.Ordinal);
         if (mark is not null && widthPixels is > 0)
         {
             mark = mark[..^1] + ";" + widthPixels.Value.ToString(CultureInfo.InvariantCulture) + MarkEnd;

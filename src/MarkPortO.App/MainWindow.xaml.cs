@@ -137,7 +137,9 @@ public partial class MainWindow : Window
 
     private void OnFileDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is DependencyObject source && System.Windows.Controls.ItemsControl.ContainerFromElement((System.Windows.Controls.DataGrid)sender, source) is System.Windows.Controls.DataGridRow)
+        if (e.OriginalSource is DependencyObject source
+            && System.Windows.Controls.ItemsControl.ContainerFromElement(
+                (System.Windows.Controls.DataGrid)sender, source) is System.Windows.Controls.DataGridRow)
         {
             OnPreviewClick(sender, e);
         }
@@ -289,7 +291,9 @@ public partial class MainWindow : Window
     private void OpenPastFolderCore(string folder, bool exactly)
     {
         var root = PastOutputs.FindRoot(folder);
-        if (exactly && root is not null && !string.Equals(System.IO.Path.GetFullPath(root).TrimEnd('\\', '/'), System.IO.Path.GetFullPath(folder).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
+        if (exactly && root is not null && !string.Equals(
+                System.IO.Path.GetFullPath(root).TrimEnd('\\', '/'),
+                System.IO.Path.GetFullPath(folder).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
         {
             root = null;
         }
@@ -381,7 +385,8 @@ public partial class MainWindow : Window
         }
 
         if (_viewModel.WorkSetExists(name)
-            && MessageBox.Show(this, UiText.Get("WorkSet_Overwrite", name), UiText.Get("WorkSet_SaveTitle"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            && MessageBox.Show(this, UiText.Get("WorkSet_Overwrite", name), UiText.Get("WorkSet_SaveTitle"),
+                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
         {
             return;
         }
@@ -415,7 +420,12 @@ public partial class MainWindow : Window
         var delete = new System.Windows.Controls.Button { Content = UiText.Get("Preset_Delete"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
         var close = new System.Windows.Controls.Button { Content = UiText.Get("Prompts_Close"), Padding = new Thickness(16, 3, 16, 3), IsCancel = true, IsDefault = true };
         var empty = new System.Windows.Controls.TextBlock { Text = UiText.Get("Menu_WorkSetNone"), Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap };
-        var buttons = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { rename, delete, close } };
+        var buttons = new System.Windows.Controls.StackPanel
+        {
+            Orientation = System.Windows.Controls.Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Children = { rename, delete, close }
+        };
         var panel = new System.Windows.Controls.StackPanel { Margin = new Thickness(12), Children = { empty, list, buttons } };
         var dialog = new Window
         {
@@ -449,7 +459,8 @@ public partial class MainWindow : Window
         delete.Click += (_, _) =>
         {
             if (list.SelectedItem is not string name
-                || MessageBox.Show(dialog, UiText.Get("WorkSet_DeleteConfirm", name), UiText.Get("Preset_Delete"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+                || MessageBox.Show(dialog, UiText.Get("WorkSet_DeleteConfirm", name), UiText.Get("Preset_Delete"),
+                    MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             {
                 return;
             }
@@ -515,7 +526,12 @@ public partial class MainWindow : Window
         var forget = new System.Windows.Controls.Button { Content = UiText.Get("History_Forget"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
         var clear = new System.Windows.Controls.Button { Content = UiText.Get("History_ForgetAll"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
         var close = new System.Windows.Controls.Button { Content = UiText.Get("Prompts_Close"), Padding = new Thickness(16, 3, 16, 3), IsCancel = true, IsDefault = true };
-        var right = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { open, view, forget, clear, close } };
+        var right = new System.Windows.Controls.StackPanel
+        {
+            Orientation = System.Windows.Controls.Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Children = { open, view, forget, clear, close }
+        };
         System.Windows.Controls.DockPanel.SetDock(find, System.Windows.Controls.Dock.Left);
         var buttons = new System.Windows.Controls.DockPanel { LastChildFill = true, Children = { find, right } };
         var panel = new System.Windows.Controls.StackPanel { Margin = new Thickness(12), Children = { about, empty, grid, buttons } };
@@ -624,7 +640,8 @@ public partial class MainWindow : Window
         };
         clear.Click += (_, _) =>
         {
-            if (MessageBox.Show(dialog, UiText.Get("History_ClearConfirm"), UiText.Get("History_ForgetAll"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+            if (MessageBox.Show(dialog, UiText.Get("History_ClearConfirm"), UiText.Get("History_ForgetAll"),
+                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
             {
                 _viewModel.ClearHistory();
                 Reload();
@@ -641,8 +658,21 @@ public partial class MainWindow : Window
         var error = new System.Windows.Controls.TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, MinHeight = 18, Margin = new Thickness(0, 0, 0, 6) };
         var ok = new System.Windows.Controls.Button { Content = UiText.Get("Prompts_Ok"), IsDefault = true, Width = 80, Margin = new Thickness(0, 0, 8, 0) };
         var cancel = new System.Windows.Controls.Button { Content = UiText.Get("Prompts_Cancel"), IsCancel = true, Width = 80 };
-        var buttons = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { ok, cancel } };
-        var panel = new System.Windows.Controls.StackPanel { Margin = new Thickness(12), Children = { new System.Windows.Controls.TextBlock { Text = UiText.Get("WorkSet_NameLabel"), Margin = new Thickness(0, 0, 0, 4) }, box, error, buttons } };
+        var buttons = new System.Windows.Controls.StackPanel
+        {
+            Orientation = System.Windows.Controls.Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Children = { ok, cancel }
+        };
+        var panel = new System.Windows.Controls.StackPanel
+        {
+            Margin = new Thickness(12),
+            Children =
+            {
+                new System.Windows.Controls.TextBlock { Text = UiText.Get("WorkSet_NameLabel"), Margin = new Thickness(0, 0, 0, 4) },
+                box, error, buttons
+            }
+        };
         var dialog = new Window
         {
             Title = title,
@@ -689,7 +719,8 @@ public partial class MainWindow : Window
         }
 
         if (_viewModel.UserPresetNames.Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase))
-            && MessageBox.Show(this, UiText.Get("Preset_Overwrite", name), UiText.Get("Preset_SaveTitle"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            && MessageBox.Show(this, UiText.Get("Preset_Overwrite", name), UiText.Get("Preset_SaveTitle"),
+                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
         {
             return;
         }
@@ -705,7 +736,12 @@ public partial class MainWindow : Window
         var delete = new System.Windows.Controls.Button { Content = UiText.Get("Preset_Delete"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
         var close = new System.Windows.Controls.Button { Content = UiText.Get("Prompts_Close"), Padding = new Thickness(16, 3, 16, 3), IsCancel = true, IsDefault = true };
         var empty = new System.Windows.Controls.TextBlock { Text = UiText.Get("Preset_None"), Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap };
-        var buttons = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { rename, delete, close } };
+        var buttons = new System.Windows.Controls.StackPanel
+        {
+            Orientation = System.Windows.Controls.Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Children = { rename, delete, close }
+        };
         var panel = new System.Windows.Controls.StackPanel { Margin = new Thickness(12), Children = { empty, list, buttons } };
         var dialog = new Window
         {
@@ -739,7 +775,8 @@ public partial class MainWindow : Window
         delete.Click += (_, _) =>
         {
             if (list.SelectedItem is not string name
-                || MessageBox.Show(dialog, UiText.Get("Preset_DeleteConfirm", name), UiText.Get("Preset_Delete"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+                || MessageBox.Show(dialog, UiText.Get("Preset_DeleteConfirm", name), UiText.Get("Preset_Delete"),
+                    MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             {
                 return;
             }
@@ -758,8 +795,21 @@ public partial class MainWindow : Window
         var error = new System.Windows.Controls.TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, MinHeight = 18, Margin = new Thickness(0, 0, 0, 6) };
         var ok = new System.Windows.Controls.Button { Content = UiText.Get("Prompts_Ok"), IsDefault = true, Width = 80, Margin = new Thickness(0, 0, 8, 0) };
         var cancel = new System.Windows.Controls.Button { Content = UiText.Get("Prompts_Cancel"), IsCancel = true, Width = 80 };
-        var buttons = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { ok, cancel } };
-        var panel = new System.Windows.Controls.StackPanel { Margin = new Thickness(12), Children = { new System.Windows.Controls.TextBlock { Text = UiText.Get("Preset_NameLabel"), Margin = new Thickness(0, 0, 0, 4) }, box, error, buttons } };
+        var buttons = new System.Windows.Controls.StackPanel
+        {
+            Orientation = System.Windows.Controls.Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Children = { ok, cancel }
+        };
+        var panel = new System.Windows.Controls.StackPanel
+        {
+            Margin = new Thickness(12),
+            Children =
+            {
+                new System.Windows.Controls.TextBlock { Text = UiText.Get("Preset_NameLabel"), Margin = new Thickness(0, 0, 0, 4) },
+                box, error, buttons
+            }
+        };
         var dialog = new Window
         {
             Title = title,

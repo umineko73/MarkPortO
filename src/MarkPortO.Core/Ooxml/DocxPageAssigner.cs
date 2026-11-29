@@ -469,7 +469,14 @@ public static class DocxPageAssigner
 
                 var searchText = start == 0 ? item.SearchText : string.Concat(table.PlainRows[start]);
                 result.Add(new DocxBlock(
-                    new Block { Kind = BlockKind.Table, Markdown = MarkdownText.Table(rows, hasHeader), PageIndex = pages[start], JoinedToPage = start == 0 ? null : pages[0], HasDrawing = row >= pages.Count && item.Block.HasDrawing },
+                    new Block
+                    {
+                        Kind = BlockKind.Table,
+                        Markdown = MarkdownText.Table(rows, hasHeader),
+                        PageIndex = pages[start],
+                        JoinedToPage = start == 0 ? null : pages[0],
+                        HasDrawing = row >= pages.Count && item.Block.HasDrawing
+                    },
                     searchText));
                 start = row;
             }

@@ -276,7 +276,11 @@ public static class ConvertArgsResolver
         ApplyOnOff("--chunks", args.Chunks, value => settings.Output.Chunks = value, errors);
         ApplyOnOff("--excel-per-sheet", args.ExcelPerSheet, value => settings.Output.ExcelPerSheet = value, errors);
         ApplyOnOff("--same-folder", args.SameFolder, value => settings.Output.SameFolder = value, errors);
-        foreach (var (kind, value) in new[] { (DocumentKind.Docx, args.ExtractorDocx), (DocumentKind.Xlsx, args.ExtractorXlsx), (DocumentKind.Pptx, args.ExtractorPptx), (DocumentKind.Pdf, args.ExtractorPdf) })
+        foreach (var (kind, value) in new[]
+        {
+            (DocumentKind.Docx, args.ExtractorDocx), (DocumentKind.Xlsx, args.ExtractorXlsx),
+            (DocumentKind.Pptx, args.ExtractorPptx), (DocumentKind.Pdf, args.ExtractorPdf)
+        })
         {
             if (value is not null)
             {

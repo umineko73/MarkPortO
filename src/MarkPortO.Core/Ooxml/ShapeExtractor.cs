@@ -273,7 +273,9 @@ internal static class ShapeExtractor
         var childHeight = Number(childExtent, "cy");
         foreach (var shape in group.Descendants().Where(e => e.Name.LocalName == "wsp"))
         {
-            var ext = shape.Elements().FirstOrDefault(e => e.Name.LocalName == "spPr")?.Elements().FirstOrDefault(e => e.Name.LocalName == "xfrm")?.Elements().FirstOrDefault(e => e.Name.LocalName == "ext");
+            var ext = shape.Elements().FirstOrDefault(e => e.Name.LocalName == "spPr")
+                ?.Elements().FirstOrDefault(e => e.Name.LocalName == "xfrm")
+                ?.Elements().FirstOrDefault(e => e.Name.LocalName == "ext");
             var widthInGroup = childWidth > 0 ? Number(ext, "cx") / childWidth : 1;
             var heightInGroup = childHeight > 0 ? Number(ext, "cy") / childHeight : 1;
             boxes.Add(ToBox(shape, drawingWidth * widthInGroup / pageWidth, drawingHeight * heightInGroup / pageHeight));

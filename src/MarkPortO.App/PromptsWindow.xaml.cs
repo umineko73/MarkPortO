@@ -106,7 +106,11 @@ public partial class PromptsWindow : Window
         {
             var name = box.Text.Trim();
             var others = _store.Current.Vlm.Prompts.VariantsOf(kind).Items.Where(p => !string.Equals(p.Name, current, StringComparison.OrdinalIgnoreCase));
-            if (name.Length == 0 || PromptPresets.IsStandardName(name) || name.Contains('\n', StringComparison.Ordinal) || name.Contains('\r', StringComparison.Ordinal) || name.Contains("--", StringComparison.Ordinal))
+            if (name.Length == 0
+                || PromptPresets.IsStandardName(name)
+                || name.Contains('\n', StringComparison.Ordinal)
+                || name.Contains('\r', StringComparison.Ordinal)
+                || name.Contains("--", StringComparison.Ordinal))
             {
                 error.Text = UiText.Get("Prompts_NameInvalid");
             }
@@ -394,7 +398,8 @@ public partial class PromptsWindow : Window
             }
 
             var name = Variants.Items[_shown - 1].Name;
-            if (MessageBox.Show(_window, UiText.Get("Prompts_DeleteConfirm", name), UiText.Get("Prompts_Delete"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            if (MessageBox.Show(_window, UiText.Get("Prompts_DeleteConfirm", name), UiText.Get("Prompts_Delete"),
+                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             {
                 return;
             }

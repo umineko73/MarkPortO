@@ -47,7 +47,9 @@ public sealed class FileItemViewModel : ObservableObject
 
     private static FileRow RowOf(FileEntry entry) => entry.Document is { } document
         ? FileStatusProjector.Project(document) with { FileName = entry.DisplayName, FullPath = entry.Path }
-        : new FileRow(string.Empty, entry.DisplayName, entry.Kind, FileDisplayState.Waiting, [StepStatus.Pending, StepStatus.Pending, StepStatus.Pending], 0, 0, string.Empty, string.Empty, [], entry.Path);
+        : new FileRow(string.Empty, entry.DisplayName, entry.Kind, FileDisplayState.Waiting,
+            [StepStatus.Pending, StepStatus.Pending, StepStatus.Pending],
+            0, 0, string.Empty, string.Empty, [], entry.Path);
 
     public string DocId => _row.DocId;
 

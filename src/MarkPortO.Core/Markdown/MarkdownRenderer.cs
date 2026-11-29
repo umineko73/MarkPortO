@@ -184,7 +184,10 @@ public static partial class MarkdownRenderer
         return "pictures/page-" + pageIndex.ToString("D" + digits, CultureInfo.InvariantCulture) + "-" + number.ToString(CultureInfo.InvariantCulture) + extension;
     }
 
-    private static void AppendStructureNote(StringBuilder builder, string fileName, DocumentKind kind, bool includeImages, PageImageStyle pageImage, bool includeVlm, bool hasBands, bool hasMergedCells, bool hasJoinedTables, bool hasPictures, string language, string? mainFile, string? vlmFile, bool hasFigures, bool step1InVlmFile)
+    private static void AppendStructureNote(
+        StringBuilder builder, string fileName, DocumentKind kind, bool includeImages,
+        PageImageStyle pageImage, bool includeVlm, bool hasBands, bool hasMergedCells, bool hasJoinedTables, bool hasPictures,
+        string language, string? mainFile, string? vlmFile, bool hasFigures, bool step1InVlmFile)
     {
         void Line(string text) => builder.Append("> ").Append(text).Append('\n');
 
@@ -194,31 +197,43 @@ public static partial class MarkdownRenderer
         Line(Loc.M("- Page separator: `<!-- page: N -->` (N is the page number). Everything from this line to the next separator is the content of that page.", language));
         Line(includeImages
             ? pageImage == PageImageStyle.Reference
-                ? Loc.M("- Page images (Step2): `<!-- page-image: images/page-NNN.png -->`. The file of an image of the page as it is printed. It is a comment, so a Markdown viewer does not show it.", language)
+                ? Loc.M(
+                    "- Page images (Step2): `<!-- page-image: images/page-NNN.png -->`. The file of an image of the page as it is printed. It is a comment, so a Markdown viewer does not show it.",
+                    language)
                 : pageImage == PageImageStyle.Link
-                    ? Loc.M("- Page images (Step2): `[Page N](images/page-NNN.png)`. A link to the file of an image of the page as it is printed. A Markdown viewer shows the link, not the image.", language)
+                    ? Loc.M(
+                        "- Page images (Step2): `[Page N](images/page-NNN.png)`. A link to the file of an image of the page as it is printed. A Markdown viewer shows the link, not the image.",
+                        language)
                     : Loc.M("- Page images (Step2): `![Page N](images/page-NNN.png)`. An image of the page as it is printed.", language)
             : Loc.M("- Page images (Step2): not included in this Markdown. The image files are saved in `images/`.", language));
         Line(includeVlm
-            ? Loc.M("- VLM results (Step3): between `<!-- vlm:begin page=N -->` and `<!-- vlm:end -->`. The text read from the image. The usage is written in `<!-- usage page=N prompt=… completion=… total=… -->`.", language)
+            ? Loc.M(
+                "- VLM results (Step3): between `<!-- vlm:begin page=N -->` and `<!-- vlm:end -->`. The text read from the image. The usage is written in `<!-- usage page=N prompt=… completion=… total=… -->`.",
+                language)
             : vlmFile is not null
                 ? Loc.M("- VLM results (Step3): not included in this Markdown. They are in `{0}`.", language, vlmFile)
                 : Loc.M("- VLM results (Step3): not included in this Markdown.", language));
         if (hasPictures)
         {
-            Line(Loc.M("- Pictures of the document (Step1): `![text](pictures/page-NNN-K.png)`, or an `img` tag with `src`, `alt` and `width` (in pixels, as wide as in the document) when the size is known. The file of a picture in the document, or of a drawn shape cut out of the page image (K counts them on page NNN); the same picture is one file.", language));
+            Line(Loc.M(
+                "- Pictures of the document (Step1): `![text](pictures/page-NNN-K.png)`, or an `img` tag with `src`, `alt` and `width` (in pixels, as wide as in the document) when the size is known. The file of a picture in the document, or of a drawn shape cut out of the page image (K counts them on page NNN); the same picture is one file.",
+                language));
         }
 
         if (mainFile is not null)
         {
             Line(step1InVlmFile
-                ? Loc.M("- The text of the document is in `{0}`. This file has the results of Step3: on a page that the VLM read whole, what it read; on the other pages, the text of the document with what the VLM read in its figures.", language, mainFile)
+                ? Loc.M(
+                    "- The text of the document is in `{0}`. This file has the results of Step3: on a page that the VLM read whole, what it read; on the other pages, the text of the document with what the VLM read in its figures.",
+                    language, mainFile)
                 : Loc.M("- The text of the document is in `{0}`. This file has only the results of Step3.", language, mainFile));
         }
 
         if (hasFigures)
         {
-            Line(Loc.M("- What the VLM read in a figure (Step3): a quote after the figure, between `<!-- vlm:figure picture=pictures/page-NNN-K.png -->` and `<!-- vlm:figure-end -->`. The VLM read the figure on its own and wrote only what the text around it does not have.", language));
+            Line(Loc.M(
+                "- What the VLM read in a figure (Step3): a quote after the figure, between `<!-- vlm:figure picture=pictures/page-NNN-K.png -->` and `<!-- vlm:figure-end -->`. The VLM read the figure on its own and wrote only what the text around it does not have.",
+                language));
         }
 
         if (includeVlm && hasBands)
@@ -226,20 +241,28 @@ public static partial class MarkdownRenderer
             Line(Loc.M("- Pages read in bands: `<!-- vlm:begin page=N bands=M -->`. A page with many lines was read in M parts, from the top, and the results were joined.", language));
         }
 
-        Line(Loc.M("- Deleted pages: a quote that starts with `> **{0}**`, after the marker `<!-- deleted page=N -->`. A page that was marked with an X in the original document. The text and the image reference of the page are not included.", language, Loc.M("[Deleted page]", language)));
+        Line(Loc.M(
+            "- Deleted pages: a quote that starts with `> **{0}**`, after the marker `<!-- deleted page=N -->`. A page that was marked with an X in the original document. The text and the image reference of the page are not included.",
+            language, Loc.M("[Deleted page]", language)));
         if (hasMergedCells)
         {
-            Line(Loc.M("- Merged table cells: `<` is merged with the cell on its left, `^` with the cell above (the notePM style). A Markdown table cannot merge cells, so a cell that is hidden by a merged cell is written as `<` or `^`. The header row cannot be merged: its value is repeated. An empty cell is left empty.", language));
+            Line(Loc.M(
+                "- Merged table cells: `<` is merged with the cell on its left, `^` with the cell above (the notePM style). A Markdown table cannot merge cells, so a cell that is hidden by a merged cell is written as `<` or `^`. The header row cannot be merged: its value is repeated. An empty cell is left empty.",
+                language));
         }
 
         if (hasJoinedTables)
         {
-            Line(Loc.M("- A table that runs over several pages is one table, written where it starts. On the later pages a quote tells that the rows were joined to the table of the first page.", language));
+            Line(Loc.M(
+                "- A table that runs over several pages is one table, written where it starts. On the later pages a quote tells that the rows were joined to the table of the first page.",
+                language));
         }
 
         if (kind == DocumentKind.Xlsx)
         {
-            Line(Loc.M("- Sheets (xlsx): `<!-- sheet: name part=2/3 columns=I:P -->`. Written on every page; it shows which sheet and which columns. When a sheet with many columns is split into several images, the part is 2/3 and so on.", language));
+            Line(Loc.M(
+                "- Sheets (xlsx): `<!-- sheet: name part=2/3 columns=I:P -->`. Written on every page; it shows which sheet and which columns. When a sheet with many columns is split into several images, the part is 2/3 and so on.",
+                language));
         }
     }
 
@@ -384,7 +407,9 @@ public static partial class MarkdownRenderer
             && CaptionStart().IsMatch(text);
     }
 
-    [System.Text.RegularExpressions.GeneratedRegex(@"^(?:(?:図|表|グラフ)\s*[0-9０-９A-Za-z一-九十\-‐.．:：]|(?:Figure|Fig\.|Table|Chart)\s*[0-9]|(?:Figure|Fig\.|Table|Chart)\s+[A-Z][0-9.\-:]*(?:\s|$))", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    [System.Text.RegularExpressions.GeneratedRegex(
+        @"^(?:(?:図|表|グラフ)\s*[0-9０-９A-Za-z一-九十\-‐.．:：]|(?:Figure|Fig\.|Table|Chart)\s*[0-9]|(?:Figure|Fig\.|Table|Chart)\s+[A-Z][0-9.\-:]*(?:\s|$))",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
     private static partial System.Text.RegularExpressions.Regex CaptionStart();
 
     /// <summary>The start of what the VLM read in a picture (FR-150), with the file of the picture; it ends with <see cref="FigureEnd"/>.</summary>

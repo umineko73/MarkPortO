@@ -90,7 +90,9 @@ public static partial class PictureFiles
                     // The width that the picture has in the document (FR-148): an <img> can say it, a Markdown picture cannot.
                     int? width = match.Groups[3].Success ? int.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture) : shapeWidths.GetValueOrDefault(number);
                     return width is > 0
-                        ? "<img src=\"" + name + "\" alt=\"" + WebUtility.HtmlEncode(text.Replace("\\]", "]", StringComparison.Ordinal)) + "\" width=\"" + width.Value.ToString(CultureInfo.InvariantCulture) + "\">"
+                        ? "<img src=\"" + name + "\" alt=\""
+                            + WebUtility.HtmlEncode(text.Replace("\\]", "]", StringComparison.Ordinal)) + "\" width=\""
+                            + width.Value.ToString(CultureInfo.InvariantCulture) + "\">"
                         : "![" + text + "](" + name + ")";
                 }
             }

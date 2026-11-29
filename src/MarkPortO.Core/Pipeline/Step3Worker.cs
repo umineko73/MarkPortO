@@ -244,7 +244,9 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
     /// <summary>How a page ended: read, or failed with a kind of failure.</summary>
     private readonly record struct PageOutcome(bool Succeeded, VlmFailureKind Kind, string Message);
 
-    private static async Task<PageOutcome> ReadPageAsync(DocumentRecord document, PageRecord page, IVlmReader reader, string prompt, string figurePrompt, int maxLines, int maxImageSide, IReadOnlyList<string> furniture, CancellationToken cancellationToken)
+    private static async Task<PageOutcome> ReadPageAsync(
+        DocumentRecord document, PageRecord page, IVlmReader reader, string prompt, string figurePrompt,
+        int maxLines, int maxImageSide, IReadOnlyList<string> furniture, CancellationToken cancellationToken)
     {
         try
         {
@@ -279,7 +281,9 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
             double? cost;
             if (bands.Count == 0)
             {
-                var answer = await ReadOnceAsync(reader, PromptSupplement.Build(prompt, language, pageText: pageText?.Text, table: table), Shrink(png, maxImageSide), cancellationToken).ConfigureAwait(false);
+                var answer = await ReadOnceAsync(
+                    reader, PromptSupplement.Build(prompt, language, pageText: pageText?.Text, table: table),
+                    Shrink(png, maxImageSide), cancellationToken).ConfigureAwait(false);
                 text = AnswerFences.Strip(answer.Text);
                 usage = answer.Usage;
                 cost = answer.CostUsd;
@@ -330,7 +334,9 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
     }
 
     /// <summary>Records what was read on a page, and that it is done.</summary>
-    private static void Record(DocumentRecord document, PageRecord page, PageReading reading, string? text, List<FigureReading>? figures, UsageInfo? usage, double? cost, int bands, PromptSupplement.TableContinuation? table)
+    private static void Record(
+        DocumentRecord document, PageRecord page, PageReading reading, string? text, List<FigureReading>? figures,
+        UsageInfo? usage, double? cost, int bands, PromptSupplement.TableContinuation? table)
     {
         page.ReadAs = reading;
         page.ReadMode = document.Step3Mode;
@@ -358,7 +364,8 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
     /// connection is the limit), and the text around it: the block that holds it and the next block of the page. One picture that fails fails the page.
     /// </summary>
     private static async Task<(List<FigureReading> Figures, UsageInfo Usage, double? Cost)> ReadPicturesAsync(
-        DocumentRecord document, PageRecord page, IReadOnlyList<ReadingPlanner.Picture> pictures, IReadOnlyList<int> effective, IVlmReader reader, string figurePrompt, int maxImageSide, CancellationToken cancellationToken)
+        DocumentRecord document, PageRecord page, IReadOnlyList<ReadingPlanner.Picture> pictures, IReadOnlyList<int> effective,
+        IVlmReader reader, string figurePrompt, int maxImageSide, CancellationToken cancellationToken)
     {
         var figures = new List<FigureReading>(pictures.Count);
         var usages = new List<UsageInfo>(pictures.Count);
@@ -380,7 +387,10 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
             // For the drawn shapes of a page, the whole text of the page goes with the image, so that what is already written is not written again.
             var context = picture.Drawing ? PageContext(document, page, effective) : FigureContext(document, page, picture.Block, effective);
             var prompt = picture.Drawing
-                ? PromptSupplement.WithSupplement(figurePrompt, Loc.M("This image is a whole page, not one figure. The text and the tables of the page are already written (they are the text around below). Read only the drawn shapes of the page (boxes, circles, arrows, lines, and how they are placed and connected), and write what they show.", document.MarkdownLanguage))
+                ? PromptSupplement.WithSupplement(figurePrompt,
+                    Loc.M(
+                        "This image is a whole page, not one figure. The text and the tables of the page are already written (they are the text around below). Read only the drawn shapes of the page (boxes, circles, arrows, lines, and how they are placed and connected), and write what they show.",
+                        document.MarkdownLanguage))
                 : figurePrompt;
             var question = prompt.Contains(PromptSupplement.PageTextPlaceholder, StringComparison.Ordinal)
                 ? prompt.Replace(PromptSupplement.PageTextPlaceholder, context, StringComparison.Ordinal)
@@ -394,7 +404,8 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
         return (figures, Sum(usages), costs.Any(c => c.HasValue) ? costs.Sum(c => c ?? 0) : null);
     }
 
-    /// <summary>The text around a picture: the block that holds it and the next block of the same page, without the files of the pictures (FR-133), cut at <see cref="MaxFigureContextCharacters"/>.</summary>
+    /// <summary>The text around a picture: the block that holds it and the next block of the same page, without the files of the pictures
+    /// (FR-133), cut at <see cref="MaxFigureContextCharacters"/>.</summary>
     internal static string FigureContext(DocumentRecord document, PageRecord page, int block, IReadOnlyList<int> effective)
     {
         var parts = new List<string>();

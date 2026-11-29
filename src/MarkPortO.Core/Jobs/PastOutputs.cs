@@ -349,7 +349,9 @@ public static class PastOutputs
     public static string OutputRootInRoot(string outputRoot, JobState job, IEnumerable<DocumentRecord> documents)
     {
         var root = Path.GetFullPath(outputRoot);
-        if (job.OutputRoot.Length == 0 || IsUnder(root, Path.GetFullPath(job.OutputRoot)) || string.Equals(Path.GetFullPath(job.OutputRoot).TrimEnd('\\'), root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+        if (job.OutputRoot.Length == 0
+            || IsUnder(root, Path.GetFullPath(job.OutputRoot))
+            || string.Equals(Path.GetFullPath(job.OutputRoot).TrimEnd('\\'), root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
         {
             return job.OutputRoot;
         }

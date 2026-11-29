@@ -235,7 +235,10 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         var document = work.Document;
         var layout = new Layout { Pictures = NewPictureCollector(work) };
         // Word has the numbers of figures and tables counted again when it prints, so the text is read from a copy in which Word did it.
-        var content = DocxReader.ReadContent(await UpdatedFieldsCopyAsync(work, workDirectory, cancellationToken).ConfigureAwait(false) ?? document.SourcePath, work.Context.Options.Emphasis, layout.Pictures);
+        var content = DocxReader.ReadContent(
+            await UpdatedFieldsCopyAsync(work, workDirectory, cancellationToken).ConfigureAwait(false)
+                ?? document.SourcePath,
+            work.Context.Options.Emphasis, layout.Pictures);
         var blocks = content.Blocks;
 
         var pdf = Path.Combine(workDirectory, "document.pdf");
@@ -541,7 +544,9 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
-            DocumentLog.Write(document, $"the drawings could not be read from the PDF ({ex.GetType().Name}); the drawings placed on the page are cut out where the document places them, the others are not");
+            DocumentLog.Write(document,
+                $"the drawings could not be read from the PDF ({ex.GetType().Name}); "
+                    + $"the drawings placed on the page are cut out where the document places them, the others are not");
         }
 
         try
@@ -656,7 +661,9 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                     double? expected = crop.FollowsParagraph
                         ? (number == host ? AnchorTop(shapes, page.Text) : null) is { } anchor ? anchor + crop.Top : null
                         : crop.Top;
-                    var area = SafeArea(() => PdfShapeSnap.FindDown(page.Drawn, page.Width, page.Height, crop.Left, crop.Width, crop.Height, crop.BandLeft, crop.BandRight, expected, ShapeAreas.SheetRoomPoints, Taken(number)));
+                    var area = SafeArea(() => PdfShapeSnap.FindDown(page.Drawn, page.Width, page.Height, crop.Left,
+                        crop.Width, crop.Height, crop.BandLeft, crop.BandRight, expected,
+                        ShapeAreas.SheetRoomPoints, Taken(number)));
                     if (area is not null)
                     {
                         return area with { Page = number };
@@ -890,7 +897,9 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
     /// Works out where the drawn shapes of one printed part of a sheet are on its pages (FR-136), from the widths of the columns, the heights of the
     /// rows and how much the part is shrunk to fit the A3 page (<see cref="ExcelTempCopy"/>). Not for a sheet that follows its own print setup.
     /// </summary>
-    private static void PlaceSheetShapes(DocumentRecord document, PictureCollector? pictures, SheetContent sheet, ExcelUnit unit, ExcelRange range, IReadOnlyList<int>? rowPages, Func<int, int> pageOf, string pdfPath)
+    private static void PlaceSheetShapes(
+        DocumentRecord document, PictureCollector? pictures, SheetContent sheet, ExcelUnit unit, ExcelRange range,
+        IReadOnlyList<int>? rowPages, Func<int, int> pageOf, string pdfPath)
     {
         if (pictures is not { CutShapes: true } || range == ExcelRange.PrintArea || sheet.Shapes.Count == 0)
         {
@@ -1067,7 +1076,9 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         {
             layout.Warnings.Add(new Warning(
                 "ShapeUnsupported",
-                Loc.T("{0} has a freehand drawing over the whole page. If it is a \"×\" mark it cannot be recognised, so the page is converted as usual.", PageLabel.Text(where, CultureInfo.CurrentUICulture)),
+                Loc.T(
+                    "{0} has a freehand drawing over the whole page. If it is a \"×\" mark it cannot be recognised, so the page is converted as usual.",
+                    PageLabel.Text(where, CultureInfo.CurrentUICulture)),
                 page));
         }
     }
@@ -1163,7 +1174,11 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 DocumentLog.Write(document, $"page {index} ({page.SourceLabel}): {rendered.Width} x {rendered.Height} px at {pageDpi} dpi"
                     + $" ({DocumentLog.PageSize(rendered.Width, rendered.Height, pageDpi)}), {imageFile}"
                     + (page.IsDeleted ? "; deleted page (a × over the whole page): its text is left out and the VLM does not read it" : string.Empty)
-                    + (page.IsBlank ? (document.Kind == DocumentKind.Docx ? "; blank page (nothing but the header and the footer): the VLM does not read it" : "; blank page: the VLM does not read it") : string.Empty));
+                    + (page.IsBlank
+                        ? (document.Kind == DocumentKind.Docx
+                            ? "; blank page (nothing but the header and the footer): the VLM does not read it"
+                            : "; blank page: the VLM does not read it")
+                        : string.Empty));
             }
             catch (PageTooLargeException ex)
             {

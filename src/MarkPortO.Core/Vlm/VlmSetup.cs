@@ -25,7 +25,9 @@ public sealed class VlmSetup : IDisposable
 {
     private readonly IDisposable? _owned;
 
-    public VlmSetup(IVlmReader reader, PromptSettings prompts, string connectionName, Func<CancellationToken, Task<CheckResult>> preflight, IDisposable? owned = null, int maxLinesPerRead = 0, int maxImageSide = 0)
+    public VlmSetup(
+        IVlmReader reader, PromptSettings prompts, string connectionName, Func<CancellationToken, Task<CheckResult>> preflight,
+        IDisposable? owned = null, int maxLinesPerRead = 0, int maxImageSide = 0)
     {
         MaxLinesPerRead = maxLinesPerRead;
         MaxImageSide = maxImageSide;
@@ -79,7 +81,9 @@ public static class VlmSetupFactory
     public static CheckResult? ConsentMissing(ConnectionProfile connection) =>
         ExternalConsent.MayUse(connection)
             ? null
-            : new CheckResult(false, Loc.T("Sending page images outside the local network needs your consent for the connection '{0}'. Agree in the settings, or run: markporto-cli consent {0}", connection.Name));
+            : new CheckResult(false, Loc.T(
+                "Sending page images outside the local network needs your consent for the connection '{0}'. Agree in the settings, or run: markporto-cli consent {0}",
+                connection.Name));
 
     /// <summary>
     /// Finds the selected connection and its key. Returns the setup, or the reason it cannot be made

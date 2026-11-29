@@ -508,7 +508,10 @@ public sealed class SheetContent
         Enumerable.Range(fromIndex, toIndex - fromIndex + 1).Count(c => c < Rows[row].Length && !HiddenColumns.Contains(c) && Rows[row][c].Trim().Length > 0);
 
     private bool HasContent(int row, int fromIndex, int toIndex) =>
-        !HiddenRows.Contains(row) && Enumerable.Range(fromIndex, toIndex - fromIndex + 1).Any(c => c < Rows[row].Length && !HiddenColumns.Contains(c) && (Rows[row][c].Length > 0 || HiddenByMerge.ContainsKey((row, c))));
+        !HiddenRows.Contains(row)
+        && Enumerable.Range(fromIndex, toIndex - fromIndex + 1).Any(c => c < Rows[row].Length
+            && !HiddenColumns.Contains(c)
+            && (Rows[row][c].Length > 0 || HiddenByMerge.ContainsKey((row, c))));
 
     private bool IsFilled(int row, int column) =>
         !HiddenRows.Contains(row) && !HiddenColumns.Contains(column)
@@ -1014,7 +1017,9 @@ public static partial class XlsxReader
                     continue; // a chart sheet
                 }
 
-                result.Add(ReadSheet(sheet.Name?.Value ?? "Sheet", hidden, worksheetPart, sharedStrings, dateStyles, numberFormats, struckStyles, borderedStyles, indentedStyles, filledStyles, boldStyles, pictures, digitWidth));
+                result.Add(ReadSheet(sheet.Name?.Value ?? "Sheet", hidden, worksheetPart, sharedStrings,
+                    dateStyles, numberFormats, struckStyles, borderedStyles, indentedStyles, filledStyles,
+                    boldStyles, pictures, digitWidth));
             }
 
             return result;
@@ -1268,7 +1273,8 @@ public static partial class XlsxReader
     /// The drawn shapes of the drawing of a sheet (FR-136): a group as one, a shape that is not a text box, a connector; half an inch or more on each
     /// side, with its top-left cell in the used range. A shape that has an absolute place (not fixed to a cell) is not read.
     /// </summary>
-    private static (List<SheetShape> Shapes, List<SheetPicture> Marks) ReadShapes(WorksheetPart part, int minRow, int minColumn, double[] widths, double[] heights, PictureCollector pictures, double digitWidth)
+    private static (List<SheetShape> Shapes, List<SheetPicture> Marks) ReadShapes(
+        WorksheetPart part, int minRow, int minColumn, double[] widths, double[] heights, PictureCollector pictures, double digitWidth)
     {
         var shapes = new List<SheetShape>();
         var marks = new List<SheetPicture>();
@@ -1300,7 +1306,9 @@ public static partial class XlsxReader
             {
                 Xdr.Shape shape => (shape.NonVisualShapeProperties?.NonVisualDrawingProperties?.Description?.Value, shape.ShapeProperties?.Transform2D?.Rotation?.Value),
                 Xdr.GroupShape group => (group.NonVisualGroupShapeProperties?.NonVisualDrawingProperties?.Description?.Value, group.GroupShapeProperties?.TransformGroup?.Rotation?.Value),
-                Xdr.ConnectionShape connector => (connector.NonVisualConnectionShapeProperties?.NonVisualDrawingProperties?.Description?.Value, connector.ShapeProperties?.Transform2D?.Rotation?.Value),
+                Xdr.ConnectionShape connector => (
+                    connector.NonVisualConnectionShapeProperties?.NonVisualDrawingProperties?.Description?.Value,
+                    connector.ShapeProperties?.Transform2D?.Rotation?.Value),
                 _ => ((string?)null, (int?)null),
             };
             // A text box is text, not a drawing.

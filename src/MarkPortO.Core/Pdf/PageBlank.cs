@@ -31,7 +31,8 @@ public static class PageBlank
     public const int MinimumInkPixels = 4;
 
     /// <param name="pngPath">The image of the page.</param>
-    /// <param name="ignoreHeaderAndFooter">Leave out the top and bottom of the page (a Word page has a header and a footer; a sheet or a slide does not, and its content may start at the edge).</param>
+    /// <param name="ignoreHeaderAndFooter">Leave out the top and bottom of the page (a Word page has a header and a footer; a sheet or a
+    /// slide does not, and its content may start at the edge).</param>
     public static bool IsBlank(string pngPath, bool ignoreHeaderAndFooter = true)
     {
         using var bitmap = new Bitmap(pngPath);

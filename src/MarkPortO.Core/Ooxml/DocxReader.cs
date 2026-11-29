@@ -94,7 +94,8 @@ public sealed record DocxShapes(
 /// when the document places them on the page; otherwise only their size is known (<see cref="Width"/> and <see cref="Height"/>, parts of the page, and
 /// <see cref="Left"/> when the place across is known), and the PDF of the page shows how far down they are.
 /// </summary>
-/// <param name="Mark">The mark of the cut-out picture (<see cref="PictureCollector.AddShape"/>). When it is not cut out, the pictures of the drawings are written in its place (<see cref="PictureCollector.SetFallback"/>).</param>
+/// <param name="Mark">The mark of the cut-out picture (<see cref="PictureCollector.AddShape"/>). When it is not cut out, the pictures of
+/// the drawings are written in its place (<see cref="PictureCollector.SetFallback"/>).</param>
 /// <param name="Block">The block of its own that has the mark (it is put on the page where the drawings are found); null in a table cell, whose row has the mark.</param>
 /// <param name="Top">How far down the drawings are, as a part of the page: from the top of the paragraph when <paramref name="FollowsParagraph"/>, else from the top of the page.</param>
 /// <param name="BandLeft">The left margin of the page, as a part of the page: a drawing whose place across is not known is between the margins.</param>
@@ -371,7 +372,9 @@ public static partial class DocxReader
             var description = properties?.Description?.Value?.Trim();
             var pictures = Pictures is null
                 ? []
-                : drawing.Descendants<OpenXmlElement>().Where(e => e.LocalName == "pic" && e.NamespaceUri.EndsWith("drawingml/2006/picture", StringComparison.Ordinal) && !HiddenObjects.IsHiddenOrInHidden(e)).ToList();
+                : drawing.Descendants<OpenXmlElement>().Where(e => e.LocalName == "pic"
+                    && e.NamespaceUri.EndsWith("drawingml/2006/picture", StringComparison.Ordinal)
+                    && !HiddenObjects.IsHiddenOrInHidden(e)).ToList();
             if (pictures.Count == 0)
             {
                 if (!string.IsNullOrEmpty(description) && drawing.Descendants<OpenXmlElement>().Any(e => e.LocalName == "blip"))
@@ -417,8 +420,15 @@ public static partial class DocxReader
                 string? Attribute(OpenXmlElement? element, string name) => element?.GetAttributes().FirstOrDefault(a => a.LocalName == name && a.NamespaceUri.Length == 0).Value;
                 var floating = Attribute(shape, "style")?.Contains("position:absolute", StringComparison.OrdinalIgnoreCase) == true;
                 var mark = Pictures.Add(owner, RelationshipOf(data, "id"), Attribute(shape, "id"));
-                var vmlWidth = System.Text.RegularExpressions.Regex.Match(Attribute(shape, "style") ?? string.Empty, @"(?:^|;)\s*width\s*:\s*([0-9.]+)pt", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
-                int? vmlPixels = vmlWidth.Success && double.TryParse(vmlWidth.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var points) && points > 0 ? Math.Max(1, (int)Math.Round(points * 96 / 72)) : null;
+                var vmlWidth = System.Text.RegularExpressions.Regex.Match(
+                    Attribute(shape, "style") ?? string.Empty,
+                    @"(?:^|;)\s*width\s*:\s*([0-9.]+)pt",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+                int? vmlPixels = vmlWidth.Success
+                    && double.TryParse(vmlWidth.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var points)
+                    && points > 0
+                    ? Math.Max(1, (int)Math.Round(points * 96 / 72))
+                    : null;
                 if (PictureCollector.Markdown(Attribute(shape, "alt"), mark, vmlPixels) is { Length: > 0 } markdown)
                 {
                     yield return (markdown, floating);
@@ -457,7 +467,9 @@ public static partial class DocxReader
             }
 
             var text = string.Join(" ", paragraphs.Select(p => ParagraphText(p, this).Trim()).Where(t => t.Length > 0));
-            var label = endnote ? "e" + (++_endnoteNumber).ToString(System.Globalization.CultureInfo.InvariantCulture) : (++_footnoteNumber).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var label = endnote
+                ? "e" + (++_endnoteNumber).ToString(System.Globalization.CultureInfo.InvariantCulture)
+                : (++_footnoteNumber).ToString(System.Globalization.CultureInfo.InvariantCulture);
             PendingNotes.Add((label, text));
             return "[^" + label + "]";
         }

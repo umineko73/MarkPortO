@@ -103,7 +103,8 @@ public partial class App : Application
         try
         {
             var id = Environment.ProcessId;
-            var script = $"Wait-Process -Id {id} -Timeout 15 -ErrorAction SilentlyContinue; $p = Get-Process -Id {id} -ErrorAction SilentlyContinue; if ($p -and $p.ProcessName -eq 'MarkPortO') {{ $p.Kill() }}";
+            var script = $"Wait-Process -Id {id} -Timeout 15 -ErrorAction SilentlyContinue; "
+                + $"$p = Get-Process -Id {id} -ErrorAction SilentlyContinue; if ($p -and $p.ProcessName -eq 'MarkPortO') {{ $p.Kill() }}";
             var guard = new System.Diagnostics.ProcessStartInfo("powershell.exe")
             {
                 UseShellExecute = false,

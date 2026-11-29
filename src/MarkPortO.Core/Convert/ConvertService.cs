@@ -227,7 +227,15 @@ public sealed class ConvertService
         }
 
         // A step switched off or on changes the Markdown of finished files (image references, VLM results).
-        if (step2Before != job.Options.Step2 || step3Before != job.Options.Step3 || separateBefore != job.Options.VlmSeparate || tablesBefore != job.Options.Step1Tables || pageImageBefore != job.Options.PageImage || repeatedBefore != job.Options.DropRepeatedTables || noteBefore != job.Options.StructureNote || chunksBefore != job.Options.Chunks || perSheetBefore != job.Options.ExcelPerSheet)
+        if (step2Before != job.Options.Step2
+            || step3Before != job.Options.Step3
+            || separateBefore != job.Options.VlmSeparate
+            || tablesBefore != job.Options.Step1Tables
+            || pageImageBefore != job.Options.PageImage
+            || repeatedBefore != job.Options.DropRepeatedTables
+            || noteBefore != job.Options.StructureNote
+            || chunksBefore != job.Options.Chunks
+            || perSheetBefore != job.Options.ExcelPerSheet)
         {
             foreach (var document in documents.Where(d => d.Step1 == StepStatus.Done && !toRun.Contains(d)))
             {
@@ -385,7 +393,11 @@ public sealed class ConvertService
                 ?? throw new ConvertStartException(Loc.T("The extractor '{0}' is not in the settings.", name)) { Item = ConvertStartException.ExtractorItem };
             var problem = ExtractorRunner.Validate(profile)
                 ?? (ExtractorRunner.FindProgram(profile.Command) is null ? Loc.T("The command '{0}' of the extractor '{1}' was not found.", profile.Command, profile.Name) : null)
-                ?? (ExternalConsent.StateOf(profile) is ConsentState.Missing or ConsentState.Outdated ? Loc.T("The extractor '{0}' sends documents outside; it needs your consent first (markporto-cli consent {0}).", profile.Name) : null);
+                ?? (ExternalConsent.StateOf(profile) is ConsentState.Missing or ConsentState.Outdated
+                    ? Loc.T(
+                        "The extractor '{0}' sends documents outside; it needs your consent first (markporto-cli consent {0}).",
+                        profile.Name)
+                    : null);
             if (problem is not null)
             {
                 throw new ConvertStartException(problem) { Item = ConvertStartException.ExtractorItem };

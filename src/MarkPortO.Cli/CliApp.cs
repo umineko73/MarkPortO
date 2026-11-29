@@ -91,26 +91,92 @@ public static class CliApp
         var emphasis = new Option<bool>("--emphasis") { Description = "Write text in bold between ** and text in italic between * (the default)." };
         var noEmphasis = new Option<bool>("--no-emphasis") { Description = "Do not mark text in bold or italic." };
         var pdfText = new Option<string?>("--pdf-text") { Description = "on or off: use the text layer of a PDF as the text of its pages (the default is on)." };
-        var pictures = new Option<string?>("--pictures") { Description = "on or off: save the pictures of a Word, PowerPoint or Excel file in pictures/ and refer to them from the Markdown (default: the settings file, off)." };
-        var shapes = new Option<string?>("--shapes") { Description = "on or off: cut the drawn shapes of a Word, PowerPoint or Excel file (groups, and shapes of half an inch or more) out of the page image into pictures/ (default: the settings file, off)." };
-        var groupShapes = new Option<string?>("--group-shapes") { Description = "on or off: cut the shapes and pictures of a PowerPoint file that are near one another, or on the same row, and those of a Word page and the shapes of an Excel sheet in the same way (in Word also those of several paragraphs), out as one picture (default: the settings file, on). Used with --shapes on." };
+        var pictures = new Option<string?>("--pictures")
+        {
+            Description = "on or off: save the pictures of a Word, PowerPoint or Excel file in pictures/ and refer to them from the "
+                + "Markdown (default: the settings file, off)."
+        };
+        var shapes = new Option<string?>("--shapes")
+        {
+            Description = "on or off: cut the drawn shapes of a Word, PowerPoint or Excel file (groups, and shapes of half an inch or "
+                + "more) out of the page image into pictures/ (default: the settings file, off)."
+        };
+        var groupShapes = new Option<string?>("--group-shapes")
+        {
+            Description = "on or off: cut the shapes and pictures of a PowerPoint file that are near one another, or on the same row, and "
+                + "those of a Word page and the shapes of an Excel sheet in the same way (in Word also those of several paragraphs), out "
+                + "as one picture (default: the settings file, on). Used with --shapes on."
+        };
         var engine = new Option<string?>("--engine") { Description = "office or libreoffice." };
         var dpi = new Option<int?>("--dpi") { Description = "Resolution of the page images (72-600)." };
-        var excelRange = new Option<string?>("--excel-range") { Description = "How the pages of an Excel sheet are cut: columns (all columns on the width of a page, as far as they stay readable), sheet (the whole sheet on one page) or print-area (follow the print setup of the sheet)." };
-        var pages = new Option<string?>("--pages") { Description = "The pages that Step 3 reads, like 3-5,8 (8- is from page 8, -4 is up to page 4; write --pages=-4). Only for one file; Step 1 still converts the whole file." };
+        var excelRange = new Option<string?>("--excel-range")
+        {
+            Description = "How the pages of an Excel sheet are cut: columns (all columns on the width of a page, as far as they stay "
+                + "readable), sheet (the whole sheet on one page) or print-area (follow the print setup of the sheet)."
+        };
+        var pages = new Option<string?>("--pages")
+        {
+            Description = "The pages that Step 3 reads, like 3-5,8 (8- is from page 8, -4 is up to page 4; write --pages=-4). "
+                + "Only for one file; Step 1 still converts the whole file."
+        };
         var step2 = new Option<string?>("--step2") { Description = "on or off: make the page images and put them in the Markdown (how: --page-image)." };
         var step3 = new Option<string?>("--step3") { Description = "on or off: read the page images with the VLM." };
         var vlmSeparate = new Option<string?>("--vlm-separate") { Description = "on or off: write the results of Step 3 to a separate file, name_vlm.md." };
-        var step1Tables = new Option<string?>("--step1-tables") { Description = "off, replace or omit: where the text of a page has a table, replace the tables of the VLM result by it (replace), or leave them out (omit)." };
-        var pageImage = new Option<string?>("--page-image") { Description = "image, reference or link: write the page image of a page in the Markdown as an image (a viewer shows it), as a link (a viewer shows the link, not the image), or as a comment, <!-- page-image: images/page-001.png --> (a viewer does not show it, a program or a model can read the path). Used with Step 2 (default: the settings file, reference)." };
-        var step3Mode = new Option<string?>("--step3-mode") { Description = "supplement or transcribe: how Step 3 uses the VLM. supplement keeps the text of Step 1 and reads only the pictures that Step 1 saved (--pictures on), and the pages that Step 1 has almost no text of; transcribe reads every page whole (default: the settings file, supplement)." };
-        var preset = new Option<string?>("--preset") { Description = "The preset of the conversion: human (shown as 'For reading': a Markdown for people to read), rag (shown as 'For RAG': for a language model), or the name of a preset saved in the settings. It sets the options of Step 1 to Step 3; the options given here win over it." };
-        var structureNote = new Option<string?>("--structure-note") { Description = "on or off: write the description of the structure (\"About this Markdown\") at the top of the Markdown (default: the settings file, on)." };
-        var folderLayout = new Option<string?>("--folder-layout") { Description = "folder or contents: where the output of a folder goes. folder makes a folder of its name in the output folder (default: the settings file, folder); contents puts what is in it straight into the output folder. Not used with --resume." };
-        var excelPerSheet = new Option<string?>("--excel-per-sheet") { Description = "on or off: write an xlsx as one Markdown for each sheet, <book>_<sheet>.md, in the folder of the book; the page images are shared (default: the settings file, off). Not for an xlsx of an extractor." };
-        var chunks = new Option<string?>("--chunks") { Description = "on or off: write the chunks for retrieval (RAG) next to the Markdown, as <name>_chunks.jsonl: one JSON object on each line, with the headings, the pages and the page images of each chunk (default: the settings file, off; the preset rag turns it on)." };
-        var dropRepeated = new Option<string?>("--drop-repeated-tables") { Description = "on or off: leave out the tables that the VLM wrote again on a page, after the last table (a small model can go on writing the same tables)." };
-        var prompt = new Option<string?>("--prompt") { Description = "The name of the VLM prompt for every kind of file that has a prompt of this name (or 'standard'); a kind without it keeps its own choice. Not used with --resume." };
+        var step1Tables = new Option<string?>("--step1-tables")
+        {
+            Description = "off, replace or omit: where the text of a page has a table, replace the tables of the VLM result by it "
+                + "(replace), or leave them out (omit)."
+        };
+        var pageImage = new Option<string?>("--page-image")
+        {
+            Description = "image, reference or link: write the page image of a page in the Markdown as an image (a viewer shows it), as a "
+                + "link (a viewer shows the link, not the image), or as a comment, <!-- page-image: images/page-001.png --> (a viewer "
+                + "does not show it, a program or a model can read the path). Used with Step 2 (default: the settings file, reference)."
+        };
+        var step3Mode = new Option<string?>("--step3-mode")
+        {
+            Description = "supplement or transcribe: how Step 3 uses the VLM. supplement keeps the text of Step 1 and reads only the "
+                + "pictures that Step 1 saved (--pictures on), and the pages that Step 1 has almost no text of; "
+                + "transcribe reads every page whole (default: the settings file, supplement)."
+        };
+        var preset = new Option<string?>("--preset")
+        {
+            Description = "The preset of the conversion: human (shown as 'For reading': a Markdown for people to read), rag (shown as 'For "
+                + "RAG': for a language model), or the name of a preset saved in the settings. It sets the options of Step 1 to Step 3; "
+                + "the options given here win over it."
+        };
+        var structureNote = new Option<string?>("--structure-note")
+        {
+            Description = "on or off: write the description of the structure (\"About this Markdown\") at the top of the Markdown "
+                + "(default: the settings file, on)."
+        };
+        var folderLayout = new Option<string?>("--folder-layout")
+        {
+            Description = "folder or contents: where the output of a folder goes. folder makes a folder of its name in the output folder "
+                + "(default: the settings file, folder); contents puts what is in it straight into the output folder. "
+                + "Not used with --resume."
+        };
+        var excelPerSheet = new Option<string?>("--excel-per-sheet")
+        {
+            Description = "on or off: write an xlsx as one Markdown for each sheet, <book>_<sheet>.md, in the folder of the book; "
+                + "the page images are shared (default: the settings file, off). Not for an xlsx of an extractor."
+        };
+        var chunks = new Option<string?>("--chunks")
+        {
+            Description = "on or off: write the chunks for retrieval (RAG) next to the Markdown, as <name>_chunks.jsonl: "
+                + "one JSON object on each line, with the headings, the pages and the page images of each chunk (default: "
+                + "the settings file, off; the preset rag turns it on)."
+        };
+        var dropRepeated = new Option<string?>("--drop-repeated-tables")
+        {
+            Description = "on or off: leave out the tables that the VLM wrote again on a page, after the last table (a small model can go "
+                + "on writing the same tables)."
+        };
+        var prompt = new Option<string?>("--prompt")
+        {
+            Description = "The name of the VLM prompt for every kind of file that has a prompt of this name (or 'standard'); "
+                + "a kind without it keeps its own choice. Not used with --resume."
+        };
         var promptDocx = new Option<string?>("--prompt-docx") { Description = "The name of the VLM prompt for Word files (or 'standard')." };
         var promptXlsx = new Option<string?>("--prompt-xlsx") { Description = "The name of the VLM prompt for Excel files (or 'standard')." };
         var promptPptx = new Option<string?>("--prompt-pptx") { Description = "The name of the VLM prompt for PowerPoint files (or 'standard')." };
@@ -126,8 +192,17 @@ public static class CliApp
         var resume = new Option<bool>("--resume") { Description = "Resume an interrupted run." };
         var job = new Option<string?>("--job") { Description = "With --resume: the job to resume." };
         var retryFailed = new Option<bool>("--retry-failed") { Description = "With --resume: run the failed files again." };
-        var changedOnly = new Option<bool>("--changed-only") { Description = "Convert only the files that changed since their last conversion in the output folder, were never converted, or did not finish; they are written to their earlier folders." };
-        var sameFolder = new Option<string?>("--same-folder") { Description = "on or off: on converts every file and writes each into the folder of its earlier conversion in the output folder, when it has one (its Markdown and page images are replaced); off makes a new folder for each file. Default: the settings file (off)." };
+        var changedOnly = new Option<bool>("--changed-only")
+        {
+            Description = "Convert only the files that changed since their last conversion in the output folder, were never converted, or "
+                + "did not finish; they are written to their earlier folders."
+        };
+        var sameFolder = new Option<string?>("--same-folder")
+        {
+            Description = "on or off: on converts every file and writes each into the folder of its earlier conversion in the output "
+                + "folder, when it has one (its Markdown and page images are replaced); off makes a new folder for each file. Default: "
+                + "the settings file (off)."
+        };
         var result = new Option<string?>("--result") { Description = "Write the result as JSON to this file." };
         var quiet = new Option<bool>("--quiet") { Description = "Show less progress." };
 
@@ -135,8 +210,14 @@ public static class CliApp
         convert.Arguments.Add(inputs);
         foreach (var option in new Option[]
         {
-            settings, output, types, recurse, noRecurse, includeHidden, noIncludeHidden, includeHiddenSheets, noIncludeHiddenSheets, includeHiddenSlides, noIncludeHiddenSlides, includeOffSlide, noIncludeOffSlide, emphasis, noEmphasis, pdfText, pictures, shapes, groupShapes, engine, dpi, excelRange, step2, step3, vlmSeparate,
-            pages, step1Tables, pageImage, dropRepeated, step3Mode, preset, structureNote, chunks, folderLayout, excelPerSheet, prompt, promptDocx, promptXlsx, promptPptx, promptPdf, extractorDocx, extractorXlsx, extractorPptx, extractorPdf, connection, maxPages, maxCost, parallel, resume, job, retryFailed, changedOnly, sameFolder, result, quiet,
+            settings, output, types, recurse, noRecurse, includeHidden, noIncludeHidden,
+            includeHiddenSheets, noIncludeHiddenSheets, includeHiddenSlides, noIncludeHiddenSlides,
+            includeOffSlide, noIncludeOffSlide, emphasis, noEmphasis, pdfText, pictures, shapes,
+            groupShapes, engine, dpi, excelRange, step2, step3, vlmSeparate,
+            pages, step1Tables, pageImage, dropRepeated, step3Mode, preset, structureNote, chunks,
+            folderLayout, excelPerSheet, prompt, promptDocx, promptXlsx, promptPptx, promptPdf, extractorDocx, extractorXlsx,
+            extractorPptx, extractorPdf, connection, maxPages, maxCost, parallel, resume, job, retryFailed, changedOnly,
+            sameFolder, result, quiet,
         })
         {
             convert.Options.Add(option);
@@ -221,7 +302,9 @@ public static class CliApp
         listConnections.Options.Add(listSettings);
         listConnections.SetAction((parse, _) => ListConnectionsAsync(parse.GetValue(listSettings), stdout, stderr));
 
-        var consent = new Command("consent", "Agree that the page images are sent outside the local network by a connection (an external command, or a server that is not in the local network), or that the documents are sent outside by an extractor.");
+        var consent = new Command("consent",
+            "Agree that the page images are sent outside the local network by a connection (an external command, or a server that is not "
+                + "in the local network), or that the documents are sent outside by an extractor.");
         var consentName = new Argument<string>("connection") { Description = "Name of the connection, or of the extractor." };
         var consentRevoke = new Option<bool>("--revoke") { Description = "Withdraw the consent." };
         var consentSettings = new Option<string?>("--settings") { Description = "Path of settings.json." };
@@ -637,8 +720,13 @@ public static class CliApp
                 System.Globalization.CultureInfo.InvariantCulture,
                 $"max-pages={(connection.MaxPages is { } p ? p.ToString(System.Globalization.CultureInfo.InvariantCulture) : "none")}  max-cost={(connection.MaxCostUsd is { } c ? c.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) : "none")}");
             var line = connection.Kind == ConnectionKind.Command
-                ? $"{selected} {connection.Name}  command={(connection.Command ?? CommandKind.Claude).ToString().ToLowerInvariant()}  model={(string.IsNullOrWhiteSpace(connection.Model) ? "(default)" : connection.Model)}  effort={(connection.Effort.Length == 0 ? "(default)" : connection.Effort)}  parallel={connection.Parallel}  timeout={connection.TimeoutSeconds}s  consent={consent}  {limits}"
-                : $"{selected} {connection.Name}  {connection.BaseUrl}  model={connection.Model}  timeout={connection.TimeoutSeconds}s  key={ApiKeyResolver.Describe(connection)}  consent={consent}  {limits}";
+                ? $"{selected} {connection.Name}  "
+                    + $"command={(connection.Command ?? CommandKind.Claude).ToString().ToLowerInvariant()}  "
+                    + $"model={(string.IsNullOrWhiteSpace(connection.Model) ? "(default)" : connection.Model)}  "
+                    + $"effort={(connection.Effort.Length == 0 ? "(default)" : connection.Effort)}  "
+                    + $"parallel={connection.Parallel}  timeout={connection.TimeoutSeconds}s  consent={consent}  {limits}"
+                : $"{selected} {connection.Name}  {connection.BaseUrl}  model={connection.Model}  "
+                    + $"timeout={connection.TimeoutSeconds}s  key={ApiKeyResolver.Describe(connection)}  consent={consent}  {limits}";
             await stdout.WriteLineAsync(line);
         }
 

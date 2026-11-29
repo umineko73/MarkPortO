@@ -66,7 +66,9 @@ public static class PromptSupplement
             : Loc.M("If a table in the image has no header row, do not make one; write only the rows that are in the image.", language);
         if (table is { CarriedRows: > 0 })
         {
-            supplement += Loc.M("The table at the end of this page goes on to the next page. The extracted text has the whole table: the first {0} rows are in this image, and the {1} rows after them come from the next page and are not in the image. Write all of them as one table, using the rows of the extracted text as they are.", language, table.HeadRows, table.CarriedRows);
+            supplement += Loc.M(
+                "The table at the end of this page goes on to the next page. The extracted text has the whole table: the first {0} rows are in this image, and the {1} rows after them come from the next page and are not in the image. Write all of them as one table, using the rows of the extracted text as they are.",
+                language, table.HeadRows, table.CarriedRows);
         }
 
         if (table is { WrittenBeforeFromPage: { } from })
@@ -78,13 +80,17 @@ public static class PromptSupplement
         if (table is { CarriesCode: true })
         {
             supplement += (supplement.Length > 0 ? " " : string.Empty)
-                + Loc.M("The code block at the end of this page goes on to the next page. The extracted text has the whole code block, also the lines that are not in the image. Write all of it as one code block.", language);
+                + Loc.M(
+                    "The code block at the end of this page goes on to the next page. The extracted text has the whole code block, also the lines that are not in the image. Write all of it as one code block.",
+                    language);
         }
 
         if (table is { CodeWrittenBeforeFromPage: { } codeFrom })
         {
             supplement += (supplement.Length > 0 ? " " : string.Empty)
-                + Loc.M("The lines at the top of this image go on a code block of page {0}, where they are already written. Do not write them again; write only the rest of this page.", language, codeFrom);
+                + Loc.M(
+                    "The lines at the top of this image go on a code block of page {0}, where they are already written. Do not write them again; write only the rest of this page.",
+                    language, codeFrom);
         }
 
         if (bands > 1)
