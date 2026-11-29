@@ -149,7 +149,8 @@ class Index:
         bytes_too = recheck > 0 and now >= self.recheck_at
         if bytes_too:
             self.recheck_at = now + recheck
-        if scanned != self.scanned or self.unread or bytes_too:
+        files_changed = scanned != self.scanned
+        if files_changed or self.unread or bytes_too:
             changed = False
             try:
                 for path in [p for p in self.entries if p not in scanned]:
@@ -160,6 +161,8 @@ class Index:
                 for path, stamp in scanned.items():
                     old = self.entries.get(path)
                     if old is not None and old.stamp == stamp and path not in self.unread:
+                        if not files_changed and not bytes_too:
+                            continue  # only unread files are being retried; the others have not changed
                         # Written over with its size and time kept (a copy that keeps the time): the bytes tell.
                         try:
                             if hashlib.sha1(Path(path).read_bytes()).hexdigest() == old.read_hash:

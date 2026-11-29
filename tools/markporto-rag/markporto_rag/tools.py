@@ -99,6 +99,16 @@ def semantic_ranks(qn: list[float], idx: list[int]) -> dict[int, int]:
         best = np.full(len(INDEX.chunks), -np.inf)
         np.maximum.at(best, INDEX.owner, rows)
         chosen = np.asarray(idx, dtype=np.int64)
+        if len(chosen) > keep:
+            scores = best[chosen]
+            cutoff = np.partition(scores, len(scores) - keep)[len(scores) - keep]
+            higher = chosen[scores > cutoff]
+            tied = chosen[scores == cutoff]
+            needed = keep - len(higher)
+            # Choose the largest chunk ids at the boundary, including when every score is equal.
+            if len(tied) > needed:
+                tied = np.partition(tied, len(tied) - needed)[-needed:]
+            chosen = np.concatenate((higher, tied))
         order = chosen[np.lexsort((-chosen, -best[chosen]))][:keep]  # by score, then the later chunk first (as without numpy)
         return {int(i): r for r, i in enumerate(order)}
     q = array("f", qn)

@@ -33,7 +33,7 @@ DEFAULTS = {
     "roots": [],
     "embedding": {
         "enabled": True,
-        "url": "http://localhost:1234/v1",
+        "url": "http://127.0.0.1:1234/v1",
         "model": "text-embedding-multilingual-e5-small",
         "apiKeyEnv": "",
         "queryPrefix": "query: ",
