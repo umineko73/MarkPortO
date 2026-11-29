@@ -16,7 +16,8 @@
 """Checks of the search server, through the MCP client as a tool uses it. Each case has its own folders and configuration (never the
 user's), and a small embedding API of its own (never LM Studio). Not part of the ZIP.
 
-Run: uv run --no-project --with mcp python tools/markporto-rag/tests/test_server.py
+Run: uv run --no-project --with mcp python tools/markporto-rag/tests/test_server.py [case ...]
+(no case: all of them; --list: their names)
 """
 from __future__ import annotations
 
@@ -559,7 +560,73 @@ def loaded_twice_checks():
           isinstance(got, dict) and got["indexes"] == 0 and got["names"] == [], got)
 
 
-async def main():
+CASES: list[tuple[str, object]] = []
+APIS: list[Embeddings] = []  # the fake APIs of the case that runs; shut down at its end
+
+
+def case(name: str):
+    """A case: run alone or with the others, with its own folders and its own fake embedding API (what it sets in it does not reach the
+    next case)."""
+    def add(body):
+        CASES.append((name, body))
+        return body
+    return add
+
+
+def start() -> tuple[Embeddings, dict, dict]:
+    """A fake embedding API of the case, the embedding configuration that uses it, and the configuration of keywords only."""
+    api = Embeddings()
+    APIS.append(api)
+    return api, {"url": api.url, "model": "test-model", "queryPrefix": "", "passagePrefix": "", "retrySeconds": 1}, {"enabled": False}
+
+
+def one_folder() -> Path:
+    """A document of two chunks, one with "タイムアウト"."""
+    one = BASE / "one"
+    write(one / "設計書", [chunk("c0001", "A：タイムアウトは30秒。"), chunk("c0002", "B：別の話。", prev="c0001")])
+    return one
+
+
+def many_folder() -> Path:
+    """A document of 17 chunks: two requests with batchSize 16."""
+    many = BASE / "many"
+    write(many / "設計書", [chunk(f"c{i:04d}", f"第{i}の塊 タイムアウト") for i in range(1, 18)])
+    return many
+
+
+def share_folder() -> Path:
+    share = BASE / "share" / "out"
+    write(share / "設計書", [chunk("c0001", "タイムアウトは30秒。"), chunk("c0002", "再開の手順", prev="c0001")])
+    return share
+
+
+def built_folder(emb: dict) -> tuple[Path, dict]:
+    """Two documents for --build-cache, and their configuration."""
+    built = BASE / "built"
+    write(built / "a" / "設計書", [chunk("c0001", "A：タイムアウトは30秒。"), chunk("c0002", "B：別の話。", prev="c0001")])
+    write(built / "b" / "手順書", [chunk("c0001", "再開の手順")])
+    return built, {"roots": [str(built)], "embedding": dict(emb), "cacheDir": str(BASE / "built-cache")}
+
+
+# ---- --build-cache: the vectors are made and kept before the server is started (no MCP) ----
+
+def build_cache(case: str, config: dict, *extra: str) -> subprocess.CompletedProcess:
+    folder = BASE / case
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "config.json"
+    path.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if k not in ("MARKPORTO_RAG_ROOT",)}
+    env["MARKPORTO_RAG_CONFIG"] = str(path)
+    try:
+        return subprocess.run([sys.executable, str(SERVER), "--build-cache", *extra], capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", env=env, timeout=120)
+    except subprocess.TimeoutExpired as ex:
+        return subprocess.CompletedProcess(ex.cmd, -1, "did not end in 120 s", "")
+
+
+@case("same-place-in-two-folders")
+async def case_same_place_in_two_folders():
+    off = {"enabled": False}  # keywords only
     two = BASE / "two"
     write(two / "rootA" / "out" / "設計書", [chunk("c0001", "A：タイムアウトは30秒。", path="v1/設計書.docx")])
     write(two / "rootB" / "out" / "設計書", [chunk("c0001", "B：タイムアウトは90秒。", path="v1/設計書.docx")])
@@ -567,6 +634,10 @@ async def main():
     await run("same-place-in-two-folders", {"roots": [str(two / "rootA" / "out"), str(two / "rootB" / "out")], "embedding": off},
               same_place_in_two_folders)
 
+
+@case("old-files-in-two-folders")
+async def case_old_files_in_two_folders():
+    off = {"enabled": False}  # keywords only
     old = BASE / "old-two"
     for r in ["rootA", "rootB"]:
         row = chunk("c0001", f"{r[-1]}：タイムアウト")
@@ -574,19 +645,36 @@ async def main():
         write(old / r / "設計書", [row])
     await run("old-files-in-two-folders", {"roots": [str(old / "rootA"), str(old / "rootB")], "embedding": off}, old_files_in_two_folders)
 
+
+@case("one-character")
+async def case_one_character():
+    off = {"enabled": False}  # keywords only
     letters = BASE / "one-character"
     write(letters / "設計書", [chunk("c0001", "図に timeout を記載"), chunk("c0002", "別の段落", prev="c0001")])
     await run("one-character", {"roots": [str(letters)], "embedding": off}, one_character)
+
+
+@case("single-characters")
+async def case_single_characters():
+    off = {"enabled": False}  # keywords only
     pairs = BASE / "single-characters"
     write(pairs / "設計書", [chunk("c0001", "図だけの段落"), chunk("c0002", "表だけの段落"), chunk("c0003", "図の説明と表の一覧"),
                              chunk("c0004", "別の段落")])
     await run("single-characters", {"roots": [str(pairs)], "embedding": off}, single_characters)
 
+
+@case("one-folder")
+async def case_one_folder():
+    off = {"enabled": False}  # keywords only
     one = BASE / "one"
     write(one / "設計書", [chunk("c0001", "A：タイムアウトは30秒。"), chunk("c0002", "B：別の話。", prev="c0001")])
     await run("one-folder", {"roots": [str(one)], "embedding": off}, one_folder_keeps_its_keys)
     await run("no-word-of-the-question", {"roots": [str(one)], "embedding": off}, no_word_of_the_question)
 
+
+@case("broken-lines")
+async def case_broken_lines():
+    off = {"enabled": False}  # keywords only
     broken = BASE / "broken"
     bad = [chunk("c0002", "x", kind=None), chunk("c0003", "x", headings=[1]), chunk("c0004", "x", pages=["1"]),
            chunk("c0005", "x", pageImages=[3]), chunk("c0006", "x", next_=7), chunk("c0007", "x", schemaVersion="1"),
@@ -595,45 +683,48 @@ async def main():
     write(broken / "設計書", [chunk("c0001", "正しい塊 ふくろう"), chunk("c0009", "重複 一つ目"), chunk("c0009", "重複 二つ目")] + bad)
     await run("broken-lines", {"roots": [str(broken)], "embedding": off}, broken_lines)
 
+
+@case("three-folders-two-names")
+async def case_three_folders_two_names():
+    off = {"enabled": False}  # keywords only
     three = BASE / "three"
     for folder, text in [("x/out", "A：タイムアウト"), ("y/out", "B：タイムアウト"), ("z/out-2", "C：タイムアウト")]:
         write(three / folder / "設計書", [chunk("c0001", text)])
     await run("three-folders-two-names", {"roots": [str(three / f) for f in ["x/out", "y/out", "z/out-2"]], "embedding": off},
               three_folders_two_names)
 
+
+@case("no-pages")
+async def case_no_pages():
+    off = {"enabled": False}  # keywords only
     nopages = BASE / "no-pages"
     row = chunk("c0001", "ページのない塊")
     del row["pages"]
     write(nopages / "設計書", [row])
     await run("no-pages", {"roots": [str(nopages)], "embedding": off}, no_pages)
 
+
+@case("versions")
+async def case_versions():
+    off = {"enabled": False}  # keywords only
     versions = BASE / "versions"
     write(versions / "a", [chunk("c0001", "v1.2 のタイムアウト", path="v1.2/設計書.docx")])
     write(versions / "b", [chunk("c0001", "v1.20 のタイムアウト", path="v1.20/設計書.docx")])
     await run("whole-folders", {"roots": [str(versions)], "embedding": off}, whole_folders)
     await run("only-a-longer-version", {"roots": [str(versions / "b")], "embedding": off}, only_a_longer_version)
 
+
+@case("hash-in-a-folder")
+async def case_hash_in_a_folder():
+    off = {"enabled": False}  # keywords only
     sharp = BASE / "sharp"
     write(sharp / "C#設計" / "設計書", [chunk("c0001", "前の塊", next_="c0002"), chunk("c0002", "後ろの塊", prev="c0001")])
     await run("hash-in-a-folder", {"roots": [str(sharp)], "embedding": off}, hash_in_a_folder)
 
-    api = Embeddings()
-    emb = {"url": api.url, "model": "test-model", "queryPrefix": "", "passagePrefix": "", "retrySeconds": 1}
 
-    # ---- --build-cache: the vectors are made and kept before the server is started (no MCP) ----
-    def build_cache(case: str, config: dict, *extra: str) -> subprocess.CompletedProcess:
-        folder = BASE / case
-        folder.mkdir(parents=True, exist_ok=True)
-        path = folder / "config.json"
-        path.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
-        env = {k: v for k, v in os.environ.items() if k not in ("MARKPORTO_RAG_ROOT",)}
-        env["MARKPORTO_RAG_CONFIG"] = str(path)
-        try:
-            return subprocess.run([sys.executable, str(SERVER), "--build-cache", *extra], capture_output=True, text=True, encoding="utf-8",
-                                  errors="replace", env=env, timeout=120)
-        except subprocess.TimeoutExpired as ex:
-            return subprocess.CompletedProcess(ex.cmd, -1, "did not end in 120 s", "")
-
+@case("build-cache")
+async def case_build_cache():
+    api, emb, off = start()
     built = BASE / "built"
     write(built / "a" / "設計書", [chunk("c0001", "A：タイムアウトは30秒。"), chunk("c0002", "B：別の話。", prev="c0001")])
     write(built / "b" / "手順書", [chunk("c0001", "再開の手順")])
@@ -671,9 +762,14 @@ async def main():
     res = build_cache("build-cache-off", dict(built_cfg, embedding={"enabled": False}))
     check("--build-cache: exit 1 when the embedding is off in the configuration", res.returncode == 1
           and "embedding.enabled" in res.stdout, res.stdout + res.stderr)
-    # Two PCs share the output folder and cacheDir (2026-11-28, at work): LM Studio is "localhost" on its PC and an address on the
-    # others, and they reach the folder by different paths. Before 0.4.8 each start of one embedded everything again (each wrote over
-    # the other's kept file).
+
+
+# Two PCs share the output folder and cacheDir (2026-11-28, at work): LM Studio is "localhost" on its PC and an address on the
+# others, and they reach the folder by different paths. Before 0.4.8 each start of one embedded everything again (each wrote over
+# the other's kept file).
+@case("two-pcs")
+async def case_two_pcs():
+    api, emb, off = start()
     share = BASE / "share" / "out"
     write(share / "設計書", [chunk("c0001", "タイムアウトは30秒。"), chunk("c0002", "再開の手順", prev="c0001")])
     other_pc = BASE / "pc2"
@@ -696,7 +792,11 @@ async def main():
     check("... a configuration with another model keeps its own vectors: the first ones are not written over",
           "1 file(s) to embed" in other.stdout and "0 file(s) to embed" in again.stdout, [other.stdout, again.stdout])
 
-    # Kept by 0.4.7 and before (named by the path, the URL as written): taken over without the API.
+
+# Kept by 0.4.7 and before (named by the path, the URL as written): taken over without the API.
+@case("legacy-cache")
+async def case_legacy_cache():
+    api, emb, off = start()
     legacy = BASE / "legacy"
     write(legacy / "設計書", [chunk("c0001", "古いキャッシュの塊")])
     legacy_file = next(legacy.rglob("*_chunks.jsonl"))
@@ -714,7 +814,11 @@ async def main():
     res = build_cache("legacy-cache-again", {"roots": [str(legacy)], "embedding": dict(emb), "cacheDir": str(legacy_cache)})
     check("... and then found under the new name alone (the old file gone)", "0 file(s) to embed" in res.stdout and api.inputs == asked, res.stdout)
 
-    # Converted again with the same text: only the time of the document (and the id) changed -> the vectors are kept
+
+# Converted again with the same text: only the time of the document (and the id) changed -> the vectors are kept
+@case("same-text")
+async def case_same_text():
+    api, emb, off = start()
     same_text = BASE / "same-text"
     same_cfg = {"roots": [str(same_text)], "embedding": dict(emb), "cacheDir": str(BASE / "same-text-kept")}
     write(same_text / "設計書", [chunk("c0001", "同じ本文の一つ目"), chunk("c0002", "同じ本文の二つ目")])
@@ -733,7 +837,12 @@ async def main():
     res = build_cache("same-text-4", same_cfg)
     check("... and so is a changed heading (it is sent with the text)", "1 file(s) to embed" in res.stdout and api.inputs > asked, res.stdout)
 
-    # R1-01: two servers of the office network, told apart: each keeps its own vectors, none writes over the other's
+
+# R1-01: two servers of the office network, told apart: each keeps its own vectors, none writes over the other's
+@case("two-apis-one-cache")
+async def case_two_apis_one_cache():
+    api, emb, off = start()
+    share = share_folder()
     second = Embeddings()
     lan = str(BASE / "lan-cache")
     by_turns = [build_cache(f"lan-{n}", {"roots": [str(share)], "embedding": dict(emb, url=u), "cacheDir": lan})
@@ -743,7 +852,11 @@ async def main():
           and all("0 file(s) to embed" in r.stdout for r in by_turns[2:]), [r.stdout.splitlines()[0] for r in by_turns if r.stdout])
     second.http.shutdown()
 
-    # R1-04: two folders of the same name: each document keeps its own vectors
+
+# R1-04: two folders of the same name: each document keeps its own vectors
+@case("same-name")
+async def case_same_name():
+    api, emb, off = start()
     same_name = BASE / "same-name"
     write(same_name / "left" / "out" / "a", [chunk("c0001", "左の文書")])
     write(same_name / "right" / "out" / "a", [chunk("c0001", "右の文書")])
@@ -754,14 +867,24 @@ async def main():
     check("two search folders of the same name: the vectors of both documents are kept, none is embedded again (review R1-04)",
           len(kept_files(BASE / "same-name-cache")) == 2 and "0 file(s) to embed" in res.stdout, [kept_files(BASE / "same-name-cache"), res.stdout])
 
-    # R1-03: the vectors cannot be kept: not a success
+
+# R1-03: the vectors cannot be kept: not a success
+@case("cache-not-kept")
+async def case_cache_not_kept():
+    api, emb, off = start()
+    built, built_cfg = built_folder(emb)
     blocked = BASE / "not-a-folder"
     blocked.write_text("a file where the cache folder should be", encoding="utf-8")
     res = build_cache("cache-not-kept", dict(built_cfg, cacheDir=str(blocked)))
     check("--build-cache: exit 1 when the vectors cannot be kept, and it says so (review R1-03)", res.returncode == 1
           and "could not be kept" in res.stdout, res.stdout + res.stderr)
 
-    # R1-05: a configuration that cannot be read, a folder that is not there, a file that cannot be read: not a success
+
+# R1-05: a configuration that cannot be read, a folder that is not there, a file that cannot be read: not a success
+@case("cannot-read")
+async def case_cannot_read():
+    api, emb, off = start()
+    built, built_cfg = built_folder(emb)
     broken_cfg = BASE / "broken-config"
     broken_cfg.mkdir(parents=True, exist_ok=True)
     (broken_cfg / "config.json").write_text("{", encoding="utf-8")
@@ -781,7 +904,11 @@ async def main():
     check("--build-cache: exit 1 when a chunks file cannot be read, the others still embedded (review R1-05)", res.returncode == 1
           and "bad_chunks.jsonl" in res.stdout and len(kept_files(BASE / "unreadable-cache")) == 1, res.stdout + res.stderr)
 
-    # R1-02: the API answers slowly as another model and retrySeconds is short: the command still ends
+
+# R1-02: the API answers slowly as another model and retrySeconds is short: the command still ends
+@case("slow-other-model")
+async def case_slow_other_model():
+    api, emb, off = start()
     def slow(texts):
         time.sleep(1.25)
     api.hook, api.model = slow, "another-embedding-model"
@@ -794,7 +921,11 @@ async def main():
     check("--build-cache: ends with exit 1 when a slow API answers as another model, though the files would be tried again (review R1-02)",
           res.returncode == 1 and time.monotonic() - began < 60, (res.returncode, round(time.monotonic() - began, 1), res.stdout[-300:]))
 
-    # R2-01: two files that fail slowly do not keep the third from being embedded
+
+# R2-01: two files that fail slowly do not keep the third from being embedded
+@case("slow-two-of-three")
+async def case_slow_two_of_three():
+    api, emb, off = start()
     def slow_for_two(texts):
         if any(m in x for x in texts for m in ("AAA", "BBB")):
             time.sleep(1.25)
@@ -811,7 +942,11 @@ async def main():
           res.returncode == 1 and len(kept_files(BASE / "slow-three-cache")) == 1 and time.monotonic() - began < 60,
           (res.returncode, round(time.monotonic() - began, 1), res.stdout[-300:]))
 
-    # R2-04: a file whose lines are all broken is not a success
+
+# R2-04: a file whose lines are all broken is not a success
+@case("all-broken")
+async def case_all_broken():
+    api, emb, off = start()
     all_broken = BASE / "all-broken"
     write(all_broken / "good", [chunk("c0001", "読める文書")])
     write(all_broken / "bad", [], raw=["{broken", "not json"])
@@ -819,7 +954,11 @@ async def main():
     check("--build-cache: exit 1 when no chunk can be read from a file, the others still embedded (review R2-04)", res.returncode == 1
           and len(kept_files(BASE / "all-broken-cache")) == 1, res.stdout + res.stderr)
 
-    # R2-05: a JSON of 0.4.3 that cannot be kept as binary under the name of now is not a success
+
+# R2-05: a JSON of 0.4.3 that cannot be kept as binary under the name of now is not a success
+@case("json-old")
+async def case_json_old():
+    api, emb, off = start()
     json_old = BASE / "json-old"
     write(json_old / "設計書", [chunk("c0001", "旧形式")])
     json_file = next(json_old.rglob("*_chunks.jsonl"))
@@ -835,8 +974,19 @@ async def main():
     check("--build-cache: exit 1 when a JSON of 0.4.3 cannot be kept as binary (review R2-05)", res.returncode == 1
           and "could not be kept" in res.stdout, res.stdout + res.stderr)
 
+
+@case("unknown-argument")
+async def case_unknown_argument():
+    api, emb, off = start()
+    built, built_cfg = built_folder(emb)
     res = build_cache("build-cache-unknown", dict(built_cfg), "--what")
     check("an unknown argument: exit 2 with the usage", res.returncode == 2 and "--build-cache" in res.stderr, res.stdout + res.stderr)
+
+
+@case("other-models")
+async def case_other_models():
+    api, emb, off = start()
+    one = one_folder()
     (comes_back, other_model, other_model_for_the_question, publishers, two_publishers, batches_of_two_names,
      two_models_kept_then_one, question_not_reached, same_index, bool_index) = embedding_cases(api)
     await run("embeddings-come-back", {"roots": [str(one)], "embedding": dict(emb)}, comes_back)
@@ -851,7 +1001,12 @@ async def main():
                   batches_of_two_names(first, second))
     await run("publishers", {"roots": [str(one)], "embedding": dict(emb, model="lab/test-model")}, publishers)
 
-    # The vectors kept for one API are not used for another of the same model name.
+
+# The vectors kept for one API are not used for another of the same model name.
+@case("cache-of-another-api")
+async def case_cache_of_another_api():
+    api, emb, off = start()
+    one = one_folder()
     shared = str(BASE / "shared-cache")
     await run("cache-first-api", {"roots": [str(one)], "embedding": dict(emb), "cacheDir": shared}, lambda call: call("search_docs", {"query": "タイムアウト"}))
     other = Embeddings()
@@ -877,6 +1032,12 @@ async def main():
     await run("cache-second-api", {"roots": [str(one)], "embedding": dict(emb, url=other.url), "cacheDir": shared}, second_api)
     other.http.shutdown()
 
+
+@case("two-models-kept-then-one")
+async def case_two_models_kept_then_one():
+    api, emb, off = start()
+    (comes_back, other_model, other_model_for_the_question, publishers, two_publishers, batches_of_two_names,
+     two_models_kept_then_one, question_not_reached, same_index, bool_index) = embedding_cases(api)
     twodocs = BASE / "two-docs"
     write(twodocs / "文書A", [chunk("c0001", "文書A のタイムアウト")])
     write(twodocs / "文書B", [chunk("c0001", "文書B のタイムアウト")])
@@ -896,9 +1057,29 @@ async def main():
     await run("restarted-with-one-model", {"roots": [str(twodocs)], "embedding": dict(emb, queryPrefix="q: ", batchSize=1), "cacheDir": mixed_cache}, restarted)
     api.pick = None
 
+
+@case("question-not-reached")
+async def case_question_not_reached():
+    api, emb, off = start()
+    one = one_folder()
+    (comes_back, other_model, other_model_for_the_question, publishers, two_publishers, batches_of_two_names,
+     two_models_kept_then_one, question_not_reached, same_index, bool_index) = embedding_cases(api)
     await run("question-not-reached", {"roots": [str(one)], "embedding": dict(emb)}, question_not_reached)
+
+
+@case("same-index")
+async def case_same_index():
+    api, emb, off = start()
+    many = many_folder()
+    (comes_back, other_model, other_model_for_the_question, publishers, two_publishers, batches_of_two_names,
+     two_models_kept_then_one, question_not_reached, same_index, bool_index) = embedding_cases(api)
     await run("same-index", {"roots": [str(many)], "embedding": dict(emb)}, same_index)
 
+
+@case("bad-cache")
+async def case_bad_cache():
+    api, emb, off = start()
+    one = one_folder()
     async def bad_cache(call):
         res = await call("search_docs", {"query": "タイムアウト"})
         check("a kept vector with a text in it is made again: by meaning", res.get("mode") == "hybrid", res)
@@ -915,7 +1096,12 @@ async def main():
         f.write_text(json.dumps(saved), encoding="utf-8")
     await run("bad-cache", {"roots": [str(one)], "embedding": dict(emb), "cacheDir": bad}, bad_cache)
 
-    # R2-05: an integer too large for a float in the kept vectors
+
+# R2-05: an integer too large for a float in the kept vectors
+@case("huge-cache")
+async def case_huge_cache():
+    api, emb, off = start()
+    one = one_folder()
     huge = str(BASE / "huge-vectors")
     await run("huge-first", {"roots": [str(one)], "embedding": dict(emb), "cacheDir": huge}, lambda call: call("search_docs", {"query": "タイムアウト"}))
     to_old_json(huge)
@@ -931,10 +1117,22 @@ async def main():
 
     await run("huge-cache", {"roots": [str(one)], "embedding": dict(emb), "cacheDir": huge}, huge_cache)
 
-    # R2-07
+
+# R2-07
+@case("bool-index")
+async def case_bool_index():
+    api, emb, off = start()
+    one = one_folder()
+    (comes_back, other_model, other_model_for_the_question, publishers, two_publishers, batches_of_two_names,
+     two_models_kept_then_one, question_not_reached, same_index, bool_index) = embedding_cases(api)
     await run("bool-index", {"roots": [str(one)], "embedding": dict(emb)}, bool_index)  # two chunks: false and true, each once
 
-    # R2-06: list_documents says the search by meaning is not used while a question waits
+
+# R2-06: list_documents says the search by meaning is not used while a question waits
+@case("waiting-question")
+async def case_waiting_question():
+    api, emb, off = start()
+    one = one_folder()
     async def waiting(call):
         await call("search_docs", {"query": "タイムアウト"})
         api.up = False
@@ -945,7 +1143,11 @@ async def main():
 
     await run("waiting-question", {"roots": [str(one)], "embedding": dict(emb, retrySeconds=3600)}, waiting)
 
-    # R2-03: a new file while the API waits for retrySeconds does not call it
+
+# R2-03: a new file while the API waits for retrySeconds does not call it
+@case("growing")
+async def case_growing():
+    api, emb, off = start()
     growing = BASE / "growing"
     write(growing / "文書A", [chunk("c0001", "文書A のタイムアウト")])
 
@@ -961,7 +1163,11 @@ async def main():
 
     await run("growing", {"roots": [str(growing)], "embedding": dict(emb, retrySeconds=3600)}, grows)
 
-    # 0.4.4: small files go in one request (LM Studio takes about 2 s for each request, however many chunks it has)
+
+# 0.4.4: small files go in one request (LM Studio takes about 2 s for each request, however many chunks it has)
+@case("small-files")
+async def case_small_files():
+    api, emb, off = start()
     small = BASE / "small-files"
     for k in range(10):
         write(small / f"文書{k}", [chunk("c0001", f"文書{k} のタイムアウト"), chunk("c0002", f"文書{k} の続き", prev="c0001")])
@@ -982,10 +1188,22 @@ async def main():
 
     await run("small-files-batched", {"roots": [str(small)], "embedding": dict(emb, batchSize=4)}, batched)
 
+
+@case("unit")
+async def case_unit():
     unit_checks()
+
+
+@case("loaded-twice")
+async def case_loaded_twice():
     loaded_twice_checks()
 
-    # R1-02 (0.4.4): retrySeconds 0 with the API down: the embedding thread does not ask without end
+
+# R1-02 (0.4.4): retrySeconds 0 with the API down: the embedding thread does not ask without end
+@case("no-storm")
+async def case_no_storm():
+    api, emb, off = start()
+    one = one_folder()
     async def no_storm(call):
         api.up = False
         await call("list_documents", {})
@@ -996,7 +1214,12 @@ async def main():
 
     await run("no-storm", {"roots": [str(one)], "embedding": dict(emb, retrySeconds=0)}, no_storm)
 
-    # R1-03: one chunk whose vector is 0 does not stop the search by meaning of the others
+
+# R1-03: one chunk whose vector is 0 does not stop the search by meaning of the others
+@case("zero-vector")
+async def case_zero_vector():
+    api, emb, off = start()
+    one = one_folder()
     async def zero_vector(call):
         api.zero = lambda t: "別の話" in t
         res = await call("search_docs", {"query": "タイムアウト"})
@@ -1006,7 +1229,11 @@ async def main():
 
     await run("zero-vector", {"roots": [str(one)], "embedding": dict(emb)}, zero_vector)
 
-    # R1-10: ties by meaning: the same order with and without numpy (the later chunk first, as 0.4.3)
+
+# R1-10: ties by meaning: the same order with and without numpy (the later chunk first, as 0.4.3)
+@case("ties")
+async def case_ties():
+    api, emb, off = start()
     ties = BASE / "ties"
     write(ties / "設計書", [chunk("c0001", "aaa"), chunk("c0002", "bbb"), chunk("c0003", "ccc")])
 
@@ -1018,20 +1245,33 @@ async def main():
 
     await run("ties", {"roots": [str(ties)], "embedding": dict(emb)}, tie)
 
-    # R1-11, R1-12: the configuration
+
+# R1-11, R1-12: the configuration
+@case("wrong-type")
+async def case_wrong_type():
+    api, emb, off = start()
+    one = one_folder()
     async def wrong_type(call):
         res = await call("search_docs", {"query": "タイムアウト"})
         check("passageChars written as a text: an error that names it", "passageChars" in (res.get("error") or ""), res)
 
     await run("wrong-type", {"roots": [str(one)], "embedding": dict(emb, passageChars="1500")}, wrong_type)
 
+
+@case("keywords-only-no-url")
+async def case_keywords_only_no_url():
+    one = one_folder()
     async def keywords_only_no_url(call):
         res = await call("search_docs", {"query": "タイムアウト"})
         check("keywords only with no url: the search works", res.get("mode") == "keyword" and len(res.get("results", [])) == 1, res)
 
     await run("keywords-only-no-url", {"roots": [str(one)], "embedding": {"enabled": False, "url": None}}, keywords_only_no_url)
 
-    # R1-06, R1-07: a large file, batch by batch
+
+# R1-06, R1-07: a large file, batch by batch
+@case("large-file-gone")
+async def case_large_file_gone():
+    api, emb, off = start()
     large = BASE / "large"
     write(large / "大きい", [chunk(f"c{i:04d}", f"大きい文書 {i} タイムアウト") for i in range(1, 13)])
     hold_large = threading.Event()
@@ -1054,6 +1294,10 @@ async def main():
 
     await run("large-file-gone", {"roots": [str(large)], "embedding": dict(emb, batchSize=1)}, large_file)
 
+
+@case("progress-of-a-large-file")
+async def case_progress_of_a_large_file():
+    api, emb, off = start()
     progress = BASE / "progress"
     write(progress / "四つ", [chunk(f"c{i:04d}", f"四つの塊 {i}") for i in range(1, 5)])
     hold_progress = threading.Event()
@@ -1069,7 +1313,11 @@ async def main():
 
     await run("progress-of-a-large-file", {"roots": [str(progress)], "embedding": dict(emb, batchSize=2)}, progress_of_a_large_file)
 
-    # R1-13: the warning of a file goes with it
+
+# R1-13: the warning of a file goes with it
+@case("warning-goes")
+async def case_warning_goes():
+    api, emb, off = start()
     warned = BASE / "warned"
     write(warned / "文書A", [chunk("c0001", "文書A のタイムアウト")])
 
@@ -1090,7 +1338,11 @@ async def main():
 
     await run("warning-goes", {"roots": [str(warned)], "embedding": dict(emb)}, warning_goes)
 
-    # R1-14: a JSON kept by 0.4.3, made here as 0.4.3 made it (not from this server's files): taken over, normalized
+
+# R1-14: a JSON kept by 0.4.3, made here as 0.4.3 made it (not from this server's files): taken over, normalized
+@case("kept-by-043")
+async def case_kept_by_043():
+    api, emb, off = start()
     old43 = BASE / "kept-by-043"
     write(old43 / "設計書", [chunk("c0001", "タイムアウト 旧版")])
     f43 = old43 / "設計書" / "設計書_chunks.jsonl"
@@ -1112,7 +1364,11 @@ async def main():
 
     await run("kept-by-043", {"roots": [str(old43)], "embedding": dict(emb), "cacheDir": str(cache43)}, kept_by_043)
 
-    # R2-01 (0.4.4): a file that breaks the reading (a line nested too deep) does not keep the other files' changes out
+
+# R2-01 (0.4.4): a file that breaks the reading (a line nested too deep) does not keep the other files' changes out
+@case("deep-line")
+async def case_deep_line():
+    off = {"enabled": False}  # keywords only
     deep = BASE / "deep"
     write(deep / "A", [chunk("c0001", "before 変更前")])
 
@@ -1128,7 +1384,11 @@ async def main():
 
     await run("deep-line", {"roots": [str(deep)], "embedding": off}, deep_line)
 
-    # R2-04: a file replaced keeping its size and time is read again
+
+# R2-04: a file replaced keeping its size and time is read again
+@case("replaced-same-size")
+async def case_replaced_same_size():
+    off = {"enabled": False}  # keywords only
     same_size = BASE / "same-size"
     write(same_size / "設計書", [chunk("c0001", "apple")])
 
@@ -1146,7 +1406,11 @@ async def main():
 
     await run("replaced-same-size", {"roots": [str(same_size)], "embedding": off}, replaced)
 
-    # R2-08: a tie across files: the order of the files is that of 0.4.3 (Path order; on Windows without case)
+
+# R2-08: a tie across files: the order of the files is that of 0.4.3 (Path order; on Windows without case)
+@case("tie-across-files")
+async def case_tie_across_files():
+    off = {"enabled": False}  # keywords only
     cases = BASE / "cases"
     write(cases / "Zoo", [chunk("c0001", "matching")])
     write(cases / "alpha", [chunk("c0001", "matching")])
@@ -1158,7 +1422,11 @@ async def main():
 
     await run("tie-across-files", {"roots": [str(cases)], "embedding": off}, tie_across_files)
 
-    # MP-16, MP-17: what read_chunk and list_documents give, and the references of a chunk out of its folder
+
+# MP-16, MP-17: what read_chunk and list_documents give, and the references of a chunk out of its folder
+@case("sizes-and-references")
+async def case_sizes_and_references():
+    off = {"enabled": False}  # keywords only
     many = BASE / "read-sizes"
     for n in range(5):
         write(many / f"版{n}", [chunk("c0001", "長い" * 3000, next_="c0002"), chunk("c0002", "続き" * 12000, prev="c0001", next_="c0003"),
@@ -1188,7 +1456,11 @@ async def main():
 
     await run("sizes-and-references", {"roots": [str(many)], "embedding": off}, sizes_and_references)
 
-    # MP-14: a file written over keeping its size, its time and its id is read again at the next recheck
+
+# MP-14: a file written over keeping its size, its time and its id is read again at the next recheck
+@case("recheck")
+async def case_recheck():
+    off = {"enabled": False}  # keywords only
     kept_stamp = BASE / "kept-stamp"
     write(kept_stamp / "設計書", [chunk("c0001", "apple")])
 
@@ -1204,7 +1476,11 @@ async def main():
 
     await run("recheck", {"roots": [str(kept_stamp)], "embedding": off, "recheckSeconds": 1}, recheck)
 
-    # R2-06, R2-07: the progress of a large file
+
+# R2-06, R2-07: the progress of a large file
+@case("progress-in-the-note")
+async def case_progress_in_the_note():
+    api, emb, off = start()
     four = BASE / "four"
     write(four / "四つ", [chunk(f"c{i:04d}", f"四つ目の塊 {i}") for i in range(1, 5)])
     hold_four = threading.Event()
@@ -1236,7 +1512,11 @@ async def main():
 
     await run("failed-batch", {"roots": [str(four)], "embedding": dict(emb, batchSize=2, retrySeconds=3600)}, failed_batch)
 
-    # R2-02, R2-03: vectors of two dimensions: not made again without end, and made again by the thread at retry_at
+
+# R2-02, R2-03: vectors of two dimensions: not made again without end, and made again by the thread at retry_at
+@case("two-dims-storm")
+async def case_two_dims_storm():
+    api, emb, off = start()
     dims2 = BASE / "two-dims-2"
     write(dims2 / "文書A", [chunk("c0001", "文書A のタイムアウト")])
     write(dims2 / "文書B", [chunk("c0001", "文書B のタイムアウト")])
@@ -1265,7 +1545,11 @@ async def main():
 
     await run("two-dims-by-itself", {"roots": [str(dims2)], "embedding": dict(emb, batchSize=1, retrySeconds=1)}, two_dims_by_itself)
 
-    # R3-01 (0.4.4): a file written over in place, its size and time kept: read again when the files change
+
+# R3-01 (0.4.4): a file written over in place, its size and time kept: read again when the files change
+@case("written-in-place")
+async def case_written_in_place():
+    off = {"enabled": False}  # keywords only
     in_place = BASE / "in-place"
     write(in_place / "設計書", [chunk("c0001", "apple")])
 
@@ -1281,7 +1565,11 @@ async def main():
 
     await run("written-in-place", {"roots": [str(in_place)], "embedding": off}, written_in_place)
 
-    # R3-02: the question's vectors of another dimension than the documents', for good: the documents are not sent at each search
+
+# R3-02: the question's vectors of another dimension than the documents', for good: the documents are not sent at each search
+@case("question-of-another-dimension")
+async def case_question_of_another_dimension():
+    api, emb, off = start()
     q_dims = BASE / "question-dims"
     write(q_dims / "設計書", [chunk(f"c{i:04d}", f"質問と違う次元 {i}") for i in range(1, 4)])
 
@@ -1298,7 +1586,11 @@ async def main():
     await run("question-of-another-dimension", {"roots": [str(q_dims)], "embedding": dict(emb, queryPrefix="q: ", retrySeconds=3600)},
               question_of_another_dimension)
 
-    # R3-03: a file answered by another model, then gone: the others are searched by meaning at once
+
+# R3-03: a file answered by another model, then gone: the others are searched by meaning at once
+@case("other-model-gone")
+async def case_other_model_gone():
+    api, emb, off = start()
     other_gone = BASE / "other-gone"
     write(other_gone / "文書A", [chunk("c0001", "文書A のタイムアウト")])
 
@@ -1314,7 +1606,11 @@ async def main():
 
     await run("other-model-gone", {"roots": [str(other_gone)], "embedding": dict(emb, retrySeconds=3600)}, other_model_gone)
 
-    # R3-06: the same vector for several chunks (384 dimensions): the same tie order with and without numpy
+
+# R3-06: the same vector for several chunks (384 dimensions): the same tie order with and without numpy
+@case("ties-384")
+async def case_ties_384():
+    api, emb, off = start()
     ties384 = BASE / "ties-384"
     write(ties384 / "設計書", [chunk(f"c{i:04d}", f"同じ {i}") for i in range(1, 6)])
 
@@ -1328,7 +1624,11 @@ async def main():
 
     await run("ties-384", {"roots": [str(ties384)], "embedding": dict(emb, queryPrefix="q: ")}, tie_384)
 
-    # R3-08: a line nested too deep is one bad line: the good chunks of the same file stay
+
+# R3-08: a line nested too deep is one bad line: the good chunks of the same file stay
+@case("deep-in-the-same-file")
+async def case_deep_in_the_same_file():
+    off = {"enabled": False}  # keywords only
     deep_same = BASE / "deep-same"
     write(deep_same / "設計書", [chunk("c0001", "正しい行 ふくろう")], raw=["[" * 100000 + "]" * 100000])
 
@@ -1338,20 +1638,33 @@ async def main():
 
     await run("deep-in-the-same-file", {"roots": [str(deep_same)], "embedding": off}, deep_in_the_same_file)
 
-    # R3-09: the configuration
+
+# R3-09: the configuration
+@case("embedding-null")
+async def case_embedding_null():
+    one = one_folder()
     async def embedding_null(call):
         res = await call("search_docs", {"query": "タイムアウト"})
         check("embedding written as null: an error of the configuration", "embedding" in (res.get("error") or ""), res)
 
     await run("embedding-null", {"roots": [str(one)], "embedding": None}, embedding_null)
 
+
+@case("timeout-text")
+async def case_timeout_text():
+    api, emb, off = start()
+    one = one_folder()
     async def timeout_text(call):
         res = await call("search_docs", {"query": "タイムアウト"})
         check("timeoutSeconds written as a text: an error that names it", "timeoutSeconds" in (res.get("error") or ""), res)
 
     await run("timeout-text", {"roots": [str(one)], "embedding": dict(emb, timeoutSeconds="120")}, timeout_text)
 
-    # R4-01: vectors of two dimensions, and a file of another model waiting for its retry: the tools are not held
+
+# R4-01: vectors of two dimensions, and a file of another model waiting for its retry: the tools are not held
+@case("mixed-and-waiting")
+async def case_mixed_and_waiting():
+    api, emb, off = start()
     stuck = BASE / "stuck"
     write(stuck / "文書A", [chunk("c0001", "文書A のタイムアウト")])
     write(stuck / "文書B", [chunk("c0001", "文書B のタイムアウト")])
@@ -1373,7 +1686,12 @@ async def main():
 
     await run("mixed-and-waiting", {"roots": [str(stuck)], "embedding": dict(emb, batchSize=1, retrySeconds=3, waitSeconds=0)}, mixed_and_waiting)
 
-    # R3-09: kept vectors are used again: after a restart only the question goes to the API
+
+# R3-09: kept vectors are used again: after a restart only the question goes to the API
+@case("reuse")
+async def case_reuse():
+    api, emb, off = start()
+    one = one_folder()
     reuse = str(BASE / "reuse-cache")
     await run("reuse-first", {"roots": [str(one)], "embedding": dict(emb), "cacheDir": reuse}, lambda call: call("search_docs", {"query": "タイムアウト"}))
 
@@ -1385,7 +1703,12 @@ async def main():
 
     await run("reuse-again", {"roots": [str(one)], "embedding": dict(emb), "cacheDir": reuse}, reused)
 
-    # 0.4.4: vectors kept as JSON by 0.4.3 are turned into the binary form, without asking the API again
+
+# 0.4.4: vectors kept as JSON by 0.4.3 are turned into the binary form, without asking the API again
+@case("taken-over")
+async def case_taken_over():
+    api, emb, off = start()
+    one = one_folder()
     taken = str(BASE / "taken-over-cache")
     await run("taken-over-first", {"roots": [str(one)], "embedding": dict(emb), "cacheDir": taken}, lambda call: call("search_docs", {"query": "タイムアウト"}))
     to_old_json(taken)
@@ -1399,6 +1722,11 @@ async def main():
 
     await run("taken-over", {"roots": [str(one)], "embedding": dict(emb), "cacheDir": taken}, taken_over)
 
+
+@case("broken-binary")
+async def case_broken_binary():
+    api, emb, off = start()
+    one = one_folder()
     broken_bin = str(BASE / "broken-binary")
     await run("broken-binary-first", {"roots": [str(one)], "embedding": dict(emb), "cacheDir": broken_bin},
               lambda call: call("search_docs", {"query": "タイムアウト"}))
@@ -1415,7 +1743,12 @@ async def main():
 
     await run("broken-binary", {"roots": [str(one)], "embedding": dict(emb), "cacheDir": broken_bin}, broken_binary)
 
-    # R3-07: a kept value whose square a float cannot hold
+
+# R3-07: a kept value whose square a float cannot hold
+@case("big-cache")
+async def case_big_cache():
+    api, emb, off = start()
+    one = one_folder()
     big = str(BASE / "big-vectors")
     await run("big-first", {"roots": [str(one)], "embedding": dict(emb), "cacheDir": big}, lambda call: call("search_docs", {"query": "タイムアウト"}))
     to_old_json(big)
@@ -1430,7 +1763,12 @@ async def main():
 
     await run("big-cache", {"roots": [str(one)], "embedding": dict(emb), "cacheDir": big}, big_cache)
 
-    # R3-08: a retrySeconds too large for a float
+
+# R3-08: a retrySeconds too large for a float
+@case("huge-retry")
+async def case_huge_retry():
+    api, emb, off = start()
+    one = one_folder()
     async def huge_retry(call):
         api.up = False
         res = await call("search_docs", {"query": "タイムアウト"})
@@ -1439,7 +1777,11 @@ async def main():
 
     await run("huge-retry", {"roots": [str(one)], "embedding": dict(emb, retrySeconds=10 ** 400)}, huge_retry)
 
-    # R3-03: the wait for the API is kept when the files change, and a failure of the documents holds the questions back too
+
+# R3-03: the wait for the API is kept when the files change, and a failure of the documents holds the questions back too
+@case("files-change-during-the-wait")
+async def case_files_change_during_the_wait():
+    api, emb, off = start()
     moving = BASE / "moving"
     write(moving / "文書A", [chunk("c0001", "文書A のタイムアウト")])
 
@@ -1458,6 +1800,10 @@ async def main():
 
     await run("files-change-during-the-wait", {"roots": [str(moving)], "embedding": dict(emb, retrySeconds=3600)}, files_change_during_the_wait)
 
+
+@case("new-file-fails-then-goes")
+async def case_new_file_fails_then_goes():
+    api, emb, off = start()
     gone = BASE / "gone"
     write(gone / "文書A", [chunk("c0001", "文書A のタイムアウト")])
 
@@ -1475,7 +1821,12 @@ async def main():
 
     await run("new-file-fails-then-goes", {"roots": [str(gone)], "embedding": dict(emb, retrySeconds=3600)}, new_file_fails_then_goes)
 
-    # R3-04: every kept vector of an old model, the API now answers as another model of the configured name
+
+# R3-04: every kept vector of an old model, the API now answers as another model of the configured name
+@case("old-model")
+async def case_old_model():
+    api, emb, off = start()
+    one = one_folder()
     old_model = str(BASE / "old-model-cache")
     api.model = "org-a/test-model"
     await run("old-model-first", {"roots": [str(one)], "embedding": dict(emb), "cacheDir": old_model}, lambda call: call("search_docs", {"query": "タイムアウト"}))
@@ -1490,7 +1841,11 @@ async def main():
     await run("old-model-new-model", {"roots": [str(one)], "embedding": dict(emb, retrySeconds=0), "cacheDir": old_model}, new_model)
     api.model = None
 
-    # R3-01: a search reads one index from start to end, though another call comes while it waits for the API
+
+# R3-01: a search reads one index from start to end, though another call comes while it waits for the API
+@case("search-and-change")
+async def case_search_and_change():
+    api, emb, off = start()
     versions2 = BASE / "versions-race"
     write(versions2 / "manual", [chunk("c0001", "apple りんご", path="v1/manual.docx")])
     release = threading.Event()
@@ -1511,7 +1866,11 @@ async def main():
 
     await run("search-and-change", {"roots": [str(versions2)], "embedding": dict(emb, queryPrefix="q: ")}, search_and_change)
 
-    # R1-01 (0.4.4): the same while the search waits for the documents' embeddings (not the question's)
+
+# R1-01 (0.4.4): the same while the search waits for the documents' embeddings (not the question's)
+@case("search-waits-for-documents")
+async def case_search_waits_for_documents():
+    api, emb, off = start()
     versions3 = BASE / "versions-wait"
     write(versions3 / "manual", [chunk("c0001", "apple りんご", path="v1/manual.docx")])
     hold_docs = threading.Event()
@@ -1531,7 +1890,11 @@ async def main():
 
     await run("search-waits-for-documents", {"roots": [str(versions3)], "embedding": dict(emb, queryPrefix="q: ")}, search_waits_for_documents)
 
-    # R3-02: two rebuilds of the index do not cross
+
+# R3-02: two rebuilds of the index do not cross
+@case("rebuilds-cross")
+async def case_rebuilds_cross():
+    api, emb, off = start()
     crossing = BASE / "crossing"
     write(crossing / "文書", [chunk("c0001", "ひとつめ first")])
     hold = threading.Event()
@@ -1552,7 +1915,11 @@ async def main():
 
     await run("rebuilds-cross", {"roots": [str(crossing)], "embedding": dict(emb, queryPrefix="q: ")}, rebuilds_cross)
 
-    # R3-05: a file locked for a moment comes back when it is free
+
+# R3-05: a file locked for a moment comes back when it is free
+@case("locked-file")
+async def case_locked_file():
+    off = {"enabled": False}  # keywords only
     locked_root = BASE / "locked"
     write(locked_root / "設計書", [chunk("c0001", "ロックされた文書")])
     if sys.platform == "win32":
@@ -1572,7 +1939,11 @@ async def main():
 
         await run("locked-file", {"roots": [str(locked_root)], "embedding": off}, locked)
 
-    # R2-02: vectors of two dimensions under one model name come back when the API gives one dimension
+
+# R2-02: vectors of two dimensions under one model name come back when the API gives one dimension
+@case("two-dims")
+async def case_two_dims():
+    api, emb, off = start()
     dims_root = BASE / "two-dims"
     write(dims_root / "文書A", [chunk("c0001", "文書A のタイムアウト")])
     write(dims_root / "文書B", [chunk("c0001", "文書B のタイムアウト")])
@@ -1589,7 +1960,11 @@ async def main():
 
     await run("two-dims", {"roots": [str(dims_root)], "embedding": dict(emb, batchSize=1), "cacheDir": dims_cache}, two_dims)  # one file a request
 
-    # R2-01: a file changed while its neighbour was being embedded is embedded again from what it says now
+
+# R2-01: a file changed while its neighbour was being embedded is embedded again from what it says now
+@case("changed-while-embedding")
+async def case_changed_while_embedding():
+    api, emb, off = start()
     race = BASE / "race"
     write(race / "A", [chunk("c0001", "りんご apple")])
     write(race / "B", [chunk("c0001", "バナナ banana"), chunk("c0002", "バナナの続き", prev="c0001")])
@@ -1627,7 +2002,12 @@ async def main():
     kept = [read_kept(f)["vectors"] for f in kept_files(race_cache)]
     check("a file changed while being embedded: its vectors are of the new text", any(same(k, vectors_of(["ココナツ coconut", "ココナツの続き"])) for k in kept), "")
     check("... and none of the old text is kept", not any(same(k, vectors_of(["バナナ banana", "バナナの続き"])) for k in kept), "")
-    # MP-12: the end of a long chunk is found by meaning (it is embedded in parts)
+
+
+# MP-12: the end of a long chunk is found by meaning (it is embedded in parts)
+@case("end-of-a-long-chunk")
+async def case_end_of_a_long_chunk():
+    api, emb, off = start()
     long_root = BASE / "long-chunk"
     filler = "あいうえおかきくけこ" * 160  # 1,600 characters with no word of the question
     decoys = [chunk(f"c{i:04d}", f"かきくけこ ほかの話 {i}") for i in range(1, 31)]  # one of them could be nearer by chance than a chunk not embedded at its end
@@ -1646,7 +2026,11 @@ async def main():
 
     await run("end-of-a-long-chunk", {"roots": [str(long_root)], "embedding": dict(emb)}, end_of_a_long_chunk)
 
-    # MP-13: far by meaning, without a word of the question: not a result
+
+# MP-13: far by meaning, without a word of the question: not a result
+@case("far-is-not-found")
+async def case_far_is_not_found():
+    api, emb, off = start()
     far_root = BASE / "far"
     write(far_root / "設計書", [chunk(f"c{i:04d}", f"ほかの話 {i}") for i in range(1, 6)])
 
@@ -1660,7 +2044,11 @@ async def main():
 
     await run("far-is-not-found", {"roots": [str(far_root)], "embedding": dict(emb), "meaningCandidates": 2}, far_is_not_found)
 
-    # R2 R1-05: a chunk with the words of the question that is not among the results shown: no note that none has them
+
+# R2 R1-05: a chunk with the words of the question that is not among the results shown: no note that none has them
+@case("words-not-shown")
+async def case_words_not_shown():
+    api, emb, off = start()
     words_root = BASE / "words-not-shown"
     write(words_root / "設計書", [chunk("c0001", "abc の話"), chunk("c0002", "ほかの話")])
 
@@ -1675,7 +2063,11 @@ async def main():
 
     await run("words-not-shown", {"roots": [str(words_root)], "embedding": dict(emb), "meaningCandidates": 1}, words_not_shown)
 
-    # A cloud API: what the question and the documents are sent with (Voyage AI: input_type)
+
+# A cloud API: what the question and the documents are sent with (Voyage AI: input_type)
+@case("cloud")
+async def case_cloud():
+    api, emb, off = start()
     cloud_root = BASE / "cloud"
     write(cloud_root / "設計書", [chunk("c0001", "タイムアウト 雲")])
 
@@ -1704,7 +2096,11 @@ async def main():
     await run("cloud-params", {"roots": [str(cloud_root)], "embedding": dict(emb, queryParams={"input_type": "query", "model": "other"},
                                                                           passageParams={"input_type": "document", "input": ["x"]})}, cloud_params)
 
-    # A rerank API puts the best results in order again; when it fails, the order of the search stays
+
+# A rerank API puts the best results in order again; when it fails, the order of the search stays
+@case("rerank")
+async def case_rerank():
+    api, emb, off = start()
     rr_root = BASE / "rerank"
     write(rr_root / "設計書", [chunk("c0001", "タイムアウト タイムアウト 一般"), chunk("c0002", "タイムアウト 本命 の説明")])
 
@@ -1729,12 +2125,31 @@ async def main():
         check("rerank on without a model: an error that names it", "rerank.model" in (res.get("error") or ""), res)
 
     await run("rerank-wrong", {"roots": [str(rr_root)], "embedding": off, "rerank": {"enabled": True, "url": api.url}}, rerank_needs_a_model)
-    api.http.shutdown()
 
+
+async def main(names: list[str]) -> None:
+    known = [n for n, _ in CASES]
+    if names == ["--list"]:
+        print("\n".join(known))
+        return
+    unknown = [n for n in names if n not in known]
+    if unknown:
+        print(f"no such case: {', '.join(unknown)} (--list gives them)", file=sys.stderr)
+        sys.exit(2)
+    for name, body in CASES:
+        if names and name not in names:
+            continue
+        try:
+            await body()
+        except Exception as ex:  # a case that breaks fails, and the others still run
+            check(f"{name}: runs to its end", False, repr(ex))
+        finally:
+            while APIS:
+                APIS.pop().http.shutdown()
     print(f"\n{count - len(failures)}/{count} passed")
     shutil.rmtree(BASE, ignore_errors=True)
     sys.exit(1 if failures else 0)
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(main(sys.argv[1:]))
