@@ -100,7 +100,7 @@ public sealed class RunAndPreviousViewModelTests
         Assert.Empty(new StateStore(screen.Settings.Output.Folder).ListJobs());
     });
 
-    [Fact]
+    [OfficeFact] // the run opens the engine before it checks the connection
     public void AConnectionThatDoesNotAnswer_StopsTheRunOfStep3_AndSaysWhyInADialog() => Sta.Run(screen =>
     {
         // A server that takes the connection and closes it at once: the check of the connection reaches it, and fails.

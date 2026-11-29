@@ -13,6 +13,7 @@
   <ItemGroup>
     <!-- The records of conversions, written without converting (FR-157〜160). -->
     <Compile Include="..\MarkPortO.Core.Tests\Fixtures\FakeRecords.cs" Link="FakeRecords.cs" />
+    <Compile Include="..\MarkPortO.Core.Tests\Fixtures\EngineFactAttribute.cs" Link="EngineFactAttribute.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\MarkPortO.Core\MarkPortO.Core.csproj" />
