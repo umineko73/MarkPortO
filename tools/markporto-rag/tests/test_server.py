@@ -118,6 +118,7 @@ class Embeddings:
         self.seen: list[str] = []  # the first text of each request
         self.fail = None  # texts whose request is refused (503), the API being up
         self.alias = None  # the text whose vector a text gets (the same vector for several chunks)
+        self.hosts: list[str] = []  # the Host header of each request
         self.bodies: list[dict] = []  # the requests (their JSON), the newest last
         self.rerank_best = None  # the rerank endpoint: the word whose documents it puts first (None: it is not there, 404)
         self.rerank_key = "data"  # "data" (Voyage AI) or "results" (Cohere, Jina)
@@ -134,6 +135,7 @@ class Embeddings:
 
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                outer.hosts.append(self.headers["Host"])
                 outer.bodies.append(body)
                 if self.path.endswith("/rerank"):
                     if outer.rerank_best is None:
@@ -188,7 +190,7 @@ class Embeddings:
         self.url = f"http://127.0.0.1:{self.http.server_address[1]}/v1"
 
 
-async def run(case: str, config: dict, body) -> None:
+async def run(case: str, config: dict, body, *, extra_env: dict | None = None) -> None:
     folder = BASE / case
     folder.mkdir(parents=True, exist_ok=True)
     config.setdefault("cacheDir", str(folder / "cache"))
@@ -196,6 +198,7 @@ async def run(case: str, config: dict, body) -> None:
     path.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if k not in ("MARKPORTO_RAG_ROOT",)}
     env["MARKPORTO_RAG_CONFIG"] = str(path)
+    env.update(extra_env or {})
     params = StdioServerParameters(command=sys.executable, args=[str(SERVER)], env=env)
     async with stdio_client(params, errlog=open(os.devnull, "w")) as (r, w):
         async with ClientSession(r, w) as s:
@@ -791,6 +794,90 @@ async def case_two_pcs():
     again = build_cache("two-pcs-after-other-model", dict(pc1))
     check("... a configuration with another model keeps its own vectors: the first ones are not written over",
           "1 file(s) to embed" in other.stdout and "0 file(s) to embed" in again.stdout, [other.stdout, again.stdout])
+
+
+@case("localhost")
+async def case_localhost():
+    api, emb, _ = start()
+    url = api.url.replace("127.0.0.1", "localhost")
+    cache = BASE / "localhost-cache"
+    config = {"roots": [str(one_folder())], "embedding": dict(emb, url=url), "cacheDir": str(cache)}
+
+    async def by_meaning(call):
+        res = await call("search_docs", {"query": "??????"})
+        check("localhost searches by meaning", res.get("mode") == "hybrid" and bool(res.get("results")), res)
+        docs = await call("list_documents", {})
+        check("... list_documents shows the configured URL", docs["embedding"]["url"] == url, docs["embedding"])
+
+    await run("localhost-first", dict(config), by_meaning)
+    check("... the vectors are kept", len(kept_files(cache)) == 1, kept_files(cache))
+    api.bodies.clear()
+    await run("localhost-again", dict(config), by_meaning)
+    check("... after restart only the question is sent", [b["input"] for b in api.bodies] == [["??????"]], api.bodies)
+    want = f"127.0.0.1:{api.http.server_port}"
+    check("... each request goes straight to IPv4", bool(api.hosts) and set(api.hosts) == {want}, api.hosts)
+
+    api.hosts.clear()
+    await run("localhost-proxy", dict(config), by_meaning,
+              extra_env={"HTTP_PROXY": "http://127.0.0.1:9", "NO_PROXY": "localhost"})
+    check("... localhost reaches the API on IPv4 with a proxy set", bool(api.hosts) and set(api.hosts) == {want}, api.hosts)
+
+
+LOCALHOST_UNIT = """
+from errno import ENETUNREACH
+from urllib.error import HTTPError, URLError
+from urllib.request import Request
+from unittest.mock import patch
+
+from markporto_rag.vectors import _IPV4_OPENER, _open_api
+
+for url, expected in [
+    ("http://LOCALHOST:1234/v1/embeddings", "http://127.0.0.1:1234/v1/embeddings"),
+    ("https://localhost/v1", "https://127.0.0.1/v1"),
+    ("http://localhost.example.com/v1", "http://localhost.example.com/v1"),
+    ("http://192.168.1.5:1234/v1", "http://192.168.1.5:1234/v1"),
+    ("http://user:p%40ss@localhost:1234/v1?q=one", "http://user:p%40ss@127.0.0.1:1234/v1?q=one"),
+]:
+    req = Request(url, data=b"body", headers={"Content-Type": "application/json"})
+    with patch.object(_IPV4_OPENER, "open") as direct, patch("urllib.request.urlopen") as original:
+        opened, unused = (direct, original) if expected != url else (original, direct)
+        assert _open_api(req, 5) is opened.return_value
+        unused.assert_not_called()
+        opened.assert_called_once()
+        sent = opened.call_args.args[0]
+        assert sent.full_url == expected, (sent.full_url, expected)
+        assert req.full_url == url
+        assert sent.data == req.data and sent.header_items() == req.header_items() and sent.get_method() == req.get_method()
+        assert opened.call_args.kwargs == {"timeout": 5}
+
+req = Request("http://localhost:1234/v1")
+for reason in (ConnectionRefusedError(), OSError(ENETUNREACH, "network is unreachable")):
+    with patch.object(_IPV4_OPENER, "open", side_effect=URLError(reason)) as direct, patch("urllib.request.urlopen") as original:
+        assert _open_api(req, 5) is original.return_value
+        direct.assert_called_once()
+        assert direct.call_args.args[0].full_url == "http://127.0.0.1:1234/v1"
+        original.assert_called_once_with(req, timeout=5)
+
+for error in (HTTPError(req.full_url, 503, "unavailable", None, None), URLError(TimeoutError()), TimeoutError()):
+    with patch.object(_IPV4_OPENER, "open", side_effect=error) as direct, patch("urllib.request.urlopen") as original:
+        try:
+            _open_api(req, 5)
+        except (URLError, TimeoutError) as raised:
+            assert raised is error
+        else:
+            raise AssertionError("the error was swallowed")
+        direct.assert_called_once()
+        original.assert_not_called()
+"""
+
+
+@case("localhost-url")
+async def case_localhost_url():
+    cfg = BASE / "localhost-url.json"
+    cfg.write_text("{}", encoding="utf-8")
+    result = subprocess.run([sys.executable, "-c", LOCALHOST_UNIT], cwd=SERVER.parent, capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", env=dict(os.environ, MARKPORTO_RAG_CONFIG=str(cfg)), timeout=30)
+    check("localhost URL rewrite and fallback", result.returncode == 0, result.stdout + result.stderr)
 
 
 # Kept by 0.4.7 and before (named by the path, the URL as written): taken over without the API.
@@ -2118,7 +2205,10 @@ async def case_rerank():
         check("... when it cannot be used, the order of the search stays, and the note says so", not res.get("reranked")
               and [r["key"][-5:] for r in res.get("results", [])] == ["c0001", "c0002"] and "rerank" in (res.get("note") or ""), res)
 
-    await run("rerank", {"roots": [str(rr_root)], "embedding": off, "rerank": {"enabled": True, "url": api.url, "model": "rr"}}, reranked)
+    url = api.url.replace("127.0.0.1", "localhost")
+    await run("rerank", {"roots": [str(rr_root)], "embedding": off, "rerank": {"enabled": True, "url": url, "model": "rr"}}, reranked)
+    want = f"127.0.0.1:{api.http.server_port}"
+    check("rerank requests also go straight to IPv4", bool(api.hosts) and set(api.hosts) == {want}, api.hosts)
 
     async def rerank_needs_a_model(call):
         res = await call("search_docs", {"query": "タイムアウト"})

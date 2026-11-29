@@ -34,14 +34,14 @@ The file named by `MARKPORTO_RAG_CONFIG`, else `%APPDATA%\MarkPortO\markporto-ra
 |---|---|---|
 | `roots` | (none) | The folders to search; every `*_chunks.jsonl` under them is read. Environment variables such as `%USERPROFILE%` can be used |
 | `embedding.enabled` | `true` | `false`: keywords only |
-| `embedding.url` | `http://127.0.0.1:1234/v1` | The OpenAI compatible embedding API (LM Studio; Ollama is `http://localhost:11434/v1`) |
+| `embedding.url` | `http://localhost:1234/v1` | The OpenAI compatible embedding API (LM Studio; Ollama is `http://localhost:11434/v1`) |
 | `embedding.model` | `text-embedding-multilingual-e5-small` | The embedding model |
 | `embedding.apiKeyEnv` | `""` | For an API that needs a key: **the name of the environment variable that has the key** (the key is not written in the JSON) |
 | `embedding.queryPrefix` / `passagePrefix` | `"query: "` / `"passage: "` | What goes before a question and before the text of a chunk. What e5 models expect; **for another model, what its documentation says** (`""` when it needs none; some, such as Nomic, use other words) |
 | `embedding.queryParams` / `passageParams` | `{}` / `{}` | More items of the request (for a question / for a chunk). Voyage AI: `{"input_type": "query"}` / `{"input_type": "document"}` |
 | `embedding.passageChars` / `passageOverlap` | `400` / `50` | A longer chunk is embedded in parts of this many characters (the chunk is found when one of its parts is near the question) / how much the parts overlap (when it is not written, 50; a quarter of a `passageChars` under 200). e5-small reads 512 tokens at most, hence 400; a cloud model reads more, so 2000 or so can be used |
 | `embedding.timeoutSeconds` / `retrySeconds` | `120` / `30` | Seconds to wait for the API / when the API could not be reached, seconds before a later search tries it again (keywords only until then) |
-| `embedding.batchSize` | `64` | Chunks sent to the embedding API in one request (small documents are sent together). Larger batches reduce the number of requests; the best size depends on the model and hardware. Lower it if a computer without a GPU runs out of time |
+| `embedding.batchSize` | `64` | Chunks sent to the embedding API in one request (small documents are sent together). LM Studio takes long for each request: 64 was about 3 times as fast as 16. Lower it if a computer without a GPU runs out of time |
 | `embedding.waitSeconds` | `10` | Seconds a search waits for the embedding under way to finish (after that it answers by keywords) |
 | `cacheDir` | `%LOCALAPPDATA%\markporto-rag\cache` | Where the embeddings are kept (computed again only when a jsonl changes) |
 | `textChars` / `maxResults` | `1500` / `20` | How much text a search result has / the most results |
@@ -49,8 +49,6 @@ The file named by `MARKPORTO_RAG_CONFIG`, else `%APPDATA%\MarkPortO\markporto-ra
 | `readChars` | `20000` | The most text of the chunks around the one that `read_chunk` reads (that one is always whole) |
 | `recheckSeconds` | `300` | Every so many seconds the files are compared by what is in them too (read again after a copy or a sync that kept their size and time); `0`: never |
 | `rerank.enabled` and so on | `false` | A model that puts the results in order again (see "A cloud API" below) |
-
-For an existing local LM Studio configuration, change `embedding.url` from `http://localhost:1234/v1` to `http://127.0.0.1:1234/v1` if each request takes about two extra seconds. This avoids an unsuccessful IPv6 connection before IPv4. The URL is part of the cache key, so changing it rebuilds the embeddings once. Keep the host address for a remote server.
 
 ### A cloud API (embeddings, reranking)
 

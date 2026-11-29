@@ -16,14 +16,19 @@
 """The embedding and rerank APIs, and the vectors (normalized, as rows) and the parts of a chunk that are embedded."""
 from __future__ import annotations
 
+import errno
 import json
 import math
 import os
+import urllib.error
 import urllib.parse
 import urllib.request
 from array import array
 
 from .config import EMB, RERANK
+
+
+_IPV4_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 class OtherModel(Exception):
@@ -83,6 +88,28 @@ def valid_vectors(vectors, count: int) -> bool:
     return True
 
 
+def _open_api(req: urllib.request.Request, timeout: float):
+    """Try localhost on IPv4 without a proxy. Windows can wait about 2 seconds on ::1 before trying IPv4.
+    The URL as written stays in the configuration and identifies the kept vectors.
+    """
+    url = urllib.parse.urlsplit(req.full_url)
+    if url.hostname == "localhost":
+        userinfo, at, host = url.netloc.rpartition("@")
+        ipv4 = url._replace(netloc=userinfo + at + "127.0.0.1" + host[len("localhost"):]).geturl()
+        ipv4_req = urllib.request.Request(ipv4, data=req.data, headers=dict(req.header_items()), method=req.get_method())
+        try:
+            return _IPV4_OPENER.open(ipv4_req, timeout=timeout)
+        except urllib.error.HTTPError:
+            raise
+        except urllib.error.URLError as ex:
+            reason = ex.reason
+            if not isinstance(reason, ConnectionError) and getattr(reason, "errno", None) not in (
+                    errno.EADDRNOTAVAIL, errno.ENETUNREACH, errno.EHOSTUNREACH):
+                raise
+            # A server listening only on IPv6 needs the original URL.
+    return urllib.request.urlopen(req, timeout=timeout)
+
+
 def embed(texts: list[str], params: dict | None = None) -> tuple[list[list[float]], str | None]:
     """The vectors of the texts, and the model that answered (as the API says it). params: more of the request (queryParams,
     passageParams)."""
@@ -93,7 +120,7 @@ def embed(texts: list[str], params: dict | None = None) -> tuple[list[list[float
         EMB["url"].rstrip("/") + "/embeddings",
         data=json.dumps({**(params or {}), "model": EMB["model"], "input": texts}).encode("utf-8"),
         headers=headers)
-    with urllib.request.urlopen(req, timeout=EMB["timeoutSeconds"]) as r:
+    with _open_api(req, EMB["timeoutSeconds"]) as r:
         answer = json.load(r)
     if not same_model(EMB["model"], answer.get("model")):
         raise OtherModel(f"the embedding API answered with the model {answer.get('model')}, not {EMB['model']} (is {EMB['model']} there?)")
@@ -178,7 +205,7 @@ def rerank(query: str, texts: list[str]) -> list[float]:
     timeout = RERANK.get("timeoutSeconds", 30)
     if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not (0 < timeout < 1e6):
         timeout = 30
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with _open_api(req, timeout) as r:
         answer = json.load(r)
     items = answer.get("data") if isinstance(answer.get("data"), list) else answer.get("results")
     if not isinstance(items, list):

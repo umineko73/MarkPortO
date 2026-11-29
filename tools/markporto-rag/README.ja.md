@@ -34,14 +34,14 @@ MarkPortO が書く RAG用チャンク（`<名前>_chunks.jsonl`）を検索す�
 |---|---|---|
 | `roots` | （なし） | 検索するフォルダ。下の `*_chunks.jsonl` をすべて読む。`%USERPROFILE%` などの環境変数も使える |
 | `embedding.enabled` | `true` | `false` でキーワードだけ |
-| `embedding.url` | `http://127.0.0.1:1234/v1` | OpenAI 互換の埋め込みの API（LM Studio。Ollama は `http://localhost:11434/v1`） |
+| `embedding.url` | `http://localhost:1234/v1` | OpenAI 互換の埋め込みの API（LM Studio。Ollama は `http://localhost:11434/v1`） |
 | `embedding.model` | `text-embedding-multilingual-e5-small` | 埋め込みのモデル |
 | `embedding.apiKeyEnv` | `""` | 鍵が要る API のとき、**鍵を入れた環境変数の名前**（鍵そのものは JSON に書かない） |
 | `embedding.queryPrefix` / `passagePrefix` | `"query: "` / `"passage: "` | 質問とチャンクの文字の頭に付ける文字。e5 系のモデルの決まり。**ほかのモデルは、そのモデルの説明書のとおりにする**（いらないものは `""`。Nomic のように別の文字を使うものもある） |
 | `embedding.queryParams` / `passageParams` | `{}` / `{}` | 要求に足す項目（質問のとき / チャンクのとき）。Voyage AI は `{"input_type": "query"}` / `{"input_type": "document"}` |
 | `embedding.passageChars` / `passageOverlap` | `400` / `50` | これより長いチャンクは、この文字数ずつに分けて埋め込む（分けた部分のどれかが質問に近ければ、そのチャンクが見つかる）/ 分けた部分の重なり（書かないときは 50。`passageChars` が 200 より短いときはその4分の1）。e5-small は512トークンまでしか読まないので 400。クラウドのモデルは長く読めるので 2000 などにできる |
 | `embedding.timeoutSeconds` / `retrySeconds` | `120` / `30` | API を待つ秒数 / API につながらなかったとき、次の検索で試し直すまでの秒数（その間はキーワードだけ） |
-| `embedding.batchSize` | `64` | 埋め込みの API に1回で送るチャンクの数（小さい文書はまとめて送る）。まとめて送ると要求回数が減る。適した大きさはモデルと実行環境による。CPU だけの PC で時間切れになるなら下げる |
+| `embedding.batchSize` | `64` | 埋め込みの API に1回で送るチャンクの数（小さい文書はまとめて送る）。LM Studio は1回ごとの手間が大きく、16 より 64 のほうが3倍ほど速かった。CPU だけの PC で時間切れになるなら下げる |
 | `embedding.waitSeconds` | `10` | 埋め込みを作っている途中の検索が、終わるのを待つ秒数（過ぎたらキーワードだけで答える） |
 | `cacheDir` | `%LOCALAPPDATA%\markporto-rag\cache` | 埋め込みを残す場所（jsonl が変わったときだけ計算し直す） |
 | `textChars` / `maxResults` | `1500` / `20` | 検索の結果に入れる本文の長さ / 返す件数の上限 |
@@ -49,8 +49,6 @@ MarkPortO が書く RAG用チャンク（`<名前>_chunks.jsonl`）を検索す�
 | `readChars` | `20000` | `read_chunk` で、前後のチャンクの本文を合わせて何文字まで返すか（読むチャンクそのものは、いつも全部） |
 | `recheckSeconds` | `300` | この秒数ごとに、ファイルの中身でも変わったかを確かめる（大きさと時刻を保ったままの上書き・同期でも読み直す）。`0` で確かめない |
 | `rerank.enabled` ほか | `false` | 並べ直しのモデル（下の「クラウドの API」） |
-
-既存のローカル LM Studio 設定で毎回約2秒待つ場合は、`embedding.url` の `http://localhost:1234/v1` を `http://127.0.0.1:1234/v1` に変えてください。IPv6への接続失敗待ちを避けられます。URLはキャッシュの識別に使うため、変更後は一度埋め込みを作り直します。別PCのサーバーには、そのPCのアドレスを使ってください。
 
 ### クラウドの API（埋め込み・並べ直し）
 
