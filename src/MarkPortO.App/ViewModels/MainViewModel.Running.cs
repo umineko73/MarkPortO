@@ -574,36 +574,9 @@ public sealed partial class MainViewModel
             snapshot.Steps.Step3 = false; // nothing is read with the VLM: no connection is needed, and no step is added
         }
 
-        var errors = snapshot.ValidateForRun();
-        if (errors.Count > 0)
+        if (!CanRun(snapshot, out var vlm))
         {
-            SetStatus(() => UiText.Get("Status_CheckSettings", string.Join(" / ", errors)));
-            if (snapshot.Input.Types.Count == 0)
-            {
-                OpenCondition("types");
-            }
-            else if (snapshot.Images.Dpi is < SettingsLimits.MinDpi or > SettingsLimits.MaxDpi)
-            {
-                OpenCondition("dpi");
-            }
-
             return;
-        }
-
-        // The VLM connection is made when a connection is chosen: step 3 may be on, or an earlier run may have used it.
-        VlmSetup? vlm = null;
-        if (!string.IsNullOrWhiteSpace(snapshot.Vlm.Selected))
-        {
-            var (setup, setupError) = VlmSetupFactory.Create(snapshot);
-            if (setup is null && snapshot.Steps.Step3)
-            {
-                var notReady = setupError ?? UiText.Get("Status_VlmNotReady");
-                SetStatus(() => notReady);
-                ShowStopped?.Invoke(notReady);
-                return;
-            }
-
-            vlm = setup;
         }
 
         var engine = EngineFactory.Create(snapshot.Engine);
@@ -683,6 +656,47 @@ public sealed partial class MainViewModel
         {
             await RefreshPreviousAsync(showFiles: false, jobId: jobId);
         }
+    }
+
+    /// <summary>
+    /// Whether the run can start with these settings: when it cannot, the status says why (and the conditions open at the item, or a dialog
+    /// tells the reason). <paramref name="vlm"/> is the VLM connection, made when one is chosen: step 3 may be on, or an earlier run may
+    /// have used it.
+    /// </summary>
+    private bool CanRun(AppSettings snapshot, out VlmSetup? vlm)
+    {
+        vlm = null;
+        var errors = snapshot.ValidateForRun();
+        if (errors.Count > 0)
+        {
+            SetStatus(() => UiText.Get("Status_CheckSettings", string.Join(" / ", errors)));
+            if (snapshot.Input.Types.Count == 0)
+            {
+                OpenCondition("types");
+            }
+            else if (snapshot.Images.Dpi is < SettingsLimits.MinDpi or > SettingsLimits.MaxDpi)
+            {
+                OpenCondition("dpi");
+            }
+
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(snapshot.Vlm.Selected))
+        {
+            var (setup, setupError) = VlmSetupFactory.Create(snapshot);
+            if (setup is null && snapshot.Steps.Step3)
+            {
+                var notReady = setupError ?? UiText.Get("Status_VlmNotReady");
+                SetStatus(() => notReady);
+                ShowStopped?.Invoke(notReady);
+                return false;
+            }
+
+            vlm = setup;
+        }
+
+        return true;
     }
 
     private bool CanStart() =>

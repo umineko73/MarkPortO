@@ -67,108 +67,23 @@ public sealed partial class MainViewModel
 
         if (showFiles && jobId is null && !_restoreSuspended)
         {
-            // FR-156: the first input, and the output folder it was converted into.
-            var history = _store.Current.History;
-            var (first, missing) = await Task.Run(() =>
+            var (current, followed) = await FollowTheFirstInputAsync(version, folder, inputs, inputsChanged, notes);
+            if (!current)
             {
-                var found = PreviousState.FindFirst(folder, inputs, history, out var gone);
-                return (found, gone);
-            });
-            if (version != _scanVersion || IsRunning)
-            {
-                return;
+                return; // out of date
             }
 
-            if (first is { Remembered: true } && !inputsChanged)
-            {
-                first = null; // the output folder was chosen: it is kept until the inputs change
-            }
-            else if (first is { Remembered: true } remembered)
-            {
-                folder = remembered.Output;
-                _store.Update(s => s.Output.Folder = remembered.Output);
-                Raise(nameof(OutputFolder));
-                notes.Add(UiText.Get("Status_OutputSwitched", remembered.Output));
-            }
-            else if (first is null && missing is not null && inputsChanged)
-            {
-                notes.Add(UiText.Get("Status_OutputMissing", missing));
-            }
-
-            // FR-158: the conditions follow the first; they come back when no file of the list has a record.
-            var key = first is null ? null : HistorySettings.Normalize(first.Input) + "|" + HistorySettings.Normalize(folder);
-            if (_readFirstAgain || !string.Equals(key, _firstKey, StringComparison.OrdinalIgnoreCase))
-            {
-                if (first is not null)
-                {
-                    var input = first.Input;
-                    var output = folder;
-                    var recorded = await Task.Run(() => PreviousState.ConditionsOf(output, input));
-                    if (version != _scanVersion || IsRunning)
-                    {
-                        return; // a newer refresh reads them (the key is set only by the one that puts them back)
-                    }
-
-                    _firstKey = key;
-                    _readFirstAgain = false;
-
-                    if (recorded is not null)
-                    {
-                        if (!_store.ShowConditions(recorded.Conditions))
-                        {
-                            notes.Add(UiText.Get("Status_ConnectionMissing", recorded.Conditions.Connection));
-                        }
-
-                        if (recorded.OthersDiffer > 0)
-                        {
-                            notes.Add(UiText.Get("Status_OtherConditions", recorded.OthersDiffer));
-                        }
-
-                        RaiseAllConditions();
-                    }
-                }
-                else
-                {
-                    _firstKey = key;
-                    _readFirstAgain = false;
-                    if (_store.RevertConditions())
-                    {
-                        RaiseAllConditions();
-                    }
-                }
-            }
+            folder = followed;
         }
 
-        var current = _store.Current;
-        IReadOnlyList<DocumentKind> types = [.. current.Input.Types];
-        var (recurse, layout, step2, step3) = (current.Input.Recurse, current.Output.FolderLayout, current.Steps.Step2, current.Steps.Step3);
+        var settings = _store.Current;
+        IReadOnlyList<DocumentKind> types = [.. settings.Input.Types];
+        var (recurse, layout, step2, step3) = (settings.Input.Recurse, settings.Output.FolderLayout, settings.Steps.Step2, settings.Steps.Step3);
 
         // The run of the inputs of the screen (FR-130). Without a run to resume or retry, the newest run that finished is shown (FR-129).
         // "other": the output folder has a run of other inputs that can be resumed; it is not shown, but the status tells where to find it.
         var entries = await Task.Run(() => FileStates.Find(folder, inputs, types, recurse, layout, step2, step3));
-        var (run, finished, other) = await Task.Run(() =>
-        {
-            if (jobId is { } id)
-            {
-                // The run that has just ended, whatever its inputs (a run of a past output is resumed with other inputs on the screen).
-                var store = new StateStore(folder);
-                var ran = store.LoadJob(id) is { } job ? PreviousRunFinder.ForJob(store, job) : null;
-                return (ran is { CanResume: true } or { CanRetryFailed: true } ? ran : null, (PreviousRun?)null, false);
-            }
-
-            if (inputs.Count == 0)
-            {
-                return (null, null, false);
-            }
-
-            if (PreviousRunFinder.Find(folder, inputs) is { } found)
-            {
-                return (found, null, false);
-            }
-
-            var done = PreviousRunFinder.LatestCompleted(folder, inputs);
-            return ((PreviousRun?)null, done, done is null && PreviousRunFinder.Find(folder) is not null);
-        });
+        var (run, finished, other) = await Task.Run(() => FindRuns(folder, inputs, jobId));
         if (version != _scanVersion || IsRunning)
         {
             return;
@@ -179,89 +94,206 @@ public sealed partial class MainViewModel
         ScheduleElsewhereCheck();
         if (showFiles && jobId is null && entries.Count > 0)
         {
-            // FR-157: each file of the inputs with its last record.
-            Files.Clear();
-            foreach (var entry in entries)
-            {
-                Files.Add(new FileItemViewModel(entry, OutputRoot));
-            }
-
-            string? text = null;
-            if (entries.Any(e => e.Document is not null))
-            {
-                var counted = entries.Where(e => e.State != FileState.RunningElsewhere).ToList();
-                var (done, resume, fresh, changed) = (
-                    counted.Count(e => e.State is FileState.Done or FileState.DonePartlyFailed),
-                    counted.Count(e => e.CanResume),
-                    counted.Count(e => e.State == FileState.NotConverted),
-                    counted.Count(e => e.State == FileState.Changed));
-                var elsewhere = entries.Count - counted.Count;
-                text = UiText.Get("Status_Files", done, resume, fresh, changed)
-                    + (elsewhere > 0 ? " " + UiText.Get("Status_Files_Elsewhere", elsewhere) : string.Empty);
-            }
-            else if (other)
-            {
-                text = UiText.Get("Status_Previous_Other");
-            }
-
-            if (notes.Count > 0)
-            {
-                text = string.Join(" ", notes) + (text is null ? string.Empty : " " + text);
-            }
-
-            if (text is not null)
-            {
-                var before = _statusSource;
-                var keepEarlier = appendToStatus && Status != UiText.Get("Status_Ready");
-                SetStatus(() => keepEarlier ? $"{before()} / {text}" : text);
-            }
-            else if (!appendToStatus)
-            {
-                SetStatus(() => UiText.Get("Status_Ready"));
-            }
+            ShowEntries(entries, other, notes, appendToStatus);
         }
         else if (showFiles)
         {
-            Files.Clear();
-            if (finished is not null)
-            {
-                foreach (var document in finished.Documents)
-                {
-                    Files.Add(new FileItemViewModel(FileStatusProjector.Project(document), OutputRoot));
-                }
-
-                var count = finished.Documents.Count;
-                var before = _statusSource;
-                var keepEarlier = appendToStatus && Status != UiText.Get("Status_Ready");
-                SetStatus(() => keepEarlier ? $"{before()} / {UiText.Get("Status_Previous_Done", count)}" : UiText.Get("Status_Previous_Done", count));
-            }
-            else if (run is not null)
-            {
-                foreach (var document in run.Documents)
-                {
-                    Files.Add(new FileItemViewModel(FileStatusProjector.Project(document), OutputRoot));
-                }
-
-                string Text() => run.CanResume
-                    ? UiText.Get("Status_Previous_Resume", run.DoneCount, run.FailedCount, run.UnfinishedCount)
-                    : UiText.Get("Status_Previous_Retry", run.DoneCount, run.FailedCount, run.UnfinishedCount);
-                var before = _statusSource;
-                var keepEarlier = appendToStatus && Status != UiText.Get("Status_Ready");
-                SetStatus(() => keepEarlier ? $"{before()} / {Text()}" : Text());
-            }
-            else if (other)
-            {
-                var before = _statusSource;
-                var keepEarlier = appendToStatus && Status != UiText.Get("Status_Ready");
-                SetStatus(() => keepEarlier ? $"{before()} / {UiText.Get("Status_Previous_Other")}" : UiText.Get("Status_Previous_Other"));
-            }
-            else if (!appendToStatus)
-            {
-                SetStatus(() => UiText.Get("Status_Ready")); // the text about the conversion that was shown is out of date
-            }
+            ShowRun(run, finished, other, appendToStatus);
         }
 
         UpdateRunCommands();
+    }
+
+    /// <summary>
+    /// FR-156, FR-158: the output folder follows the first input, and the conditions follow its record. Returns the output folder (it may
+    /// be null, as settings.json may say), and whether this refresh is still current: not when a newer one has begun (or a run) meanwhile.
+    /// </summary>
+    private async Task<(bool Current, string Folder)> FollowTheFirstInputAsync(int version, string folder, IReadOnlyList<string> inputs, bool inputsChanged, List<string> notes)
+    {
+        // FR-156: the first input, and the output folder it was converted into.
+        var history = _store.Current.History;
+        var (first, missing) = await Task.Run(() =>
+        {
+            var found = PreviousState.FindFirst(folder, inputs, history, out var gone);
+            return (found, gone);
+        });
+        if (version != _scanVersion || IsRunning)
+        {
+            return (false, folder);
+        }
+
+        if (first is { Remembered: true } && !inputsChanged)
+        {
+            first = null; // the output folder was chosen: it is kept until the inputs change
+        }
+        else if (first is { Remembered: true } remembered)
+        {
+            folder = remembered.Output;
+            _store.Update(s => s.Output.Folder = remembered.Output);
+            Raise(nameof(OutputFolder));
+            notes.Add(UiText.Get("Status_OutputSwitched", remembered.Output));
+        }
+        else if (first is null && missing is not null && inputsChanged)
+        {
+            notes.Add(UiText.Get("Status_OutputMissing", missing));
+        }
+
+        // FR-158: the conditions follow the first; they come back when no file of the list has a record.
+        var key = first is null ? null : HistorySettings.Normalize(first.Input) + "|" + HistorySettings.Normalize(folder);
+        if (_readFirstAgain || !string.Equals(key, _firstKey, StringComparison.OrdinalIgnoreCase))
+        {
+            if (first is not null)
+            {
+                var input = first.Input;
+                var output = folder;
+                var recorded = await Task.Run(() => PreviousState.ConditionsOf(output, input));
+                if (version != _scanVersion || IsRunning)
+                {
+                    return (false, folder); // a newer refresh reads them (the key is set only by the one that puts them back)
+                }
+
+                _firstKey = key;
+                _readFirstAgain = false;
+
+                if (recorded is not null)
+                {
+                    if (!_store.ShowConditions(recorded.Conditions))
+                    {
+                        notes.Add(UiText.Get("Status_ConnectionMissing", recorded.Conditions.Connection));
+                    }
+
+                    if (recorded.OthersDiffer > 0)
+                    {
+                        notes.Add(UiText.Get("Status_OtherConditions", recorded.OthersDiffer));
+                    }
+
+                    RaiseAllConditions();
+                }
+            }
+            else
+            {
+                _firstKey = key;
+                _readFirstAgain = false;
+                if (_store.RevertConditions())
+                {
+                    RaiseAllConditions();
+                }
+            }
+        }
+
+        return (true, folder);
+    }
+
+    /// <summary>The run of these inputs to resume or retry, else the newest that finished, and whether a run of other inputs can be resumed.</summary>
+    private static (PreviousRun? Run, PreviousRun? Finished, bool Other) FindRuns(string folder, IReadOnlyList<string> inputs, Guid? jobId)
+    {
+        if (jobId is { } id)
+        {
+            // The run that has just ended, whatever its inputs (a run of a past output is resumed with other inputs on the screen).
+            var store = new StateStore(folder);
+            var ran = store.LoadJob(id) is { } job ? PreviousRunFinder.ForJob(store, job) : null;
+            return (ran is { CanResume: true } or { CanRetryFailed: true } ? ran : null, (PreviousRun?)null, false);
+        }
+
+        if (inputs.Count == 0)
+        {
+            return (null, null, false);
+        }
+
+        if (PreviousRunFinder.Find(folder, inputs) is { } found)
+        {
+            return (found, null, false);
+        }
+
+        var done = PreviousRunFinder.LatestCompleted(folder, inputs);
+        return ((PreviousRun?)null, done, done is null && PreviousRunFinder.Find(folder) is not null);
+    }
+
+    /// <summary>Each file of the inputs with its last record in the list (FR-157), and how many of them are in each state.</summary>
+    private void ShowEntries(IReadOnlyList<FileEntry> entries, bool other, List<string> notes, bool appendToStatus)
+    {
+        // FR-157: each file of the inputs with its last record.
+        Files.Clear();
+        foreach (var entry in entries)
+        {
+            Files.Add(new FileItemViewModel(entry, OutputRoot));
+        }
+
+        string? text = null;
+        if (entries.Any(e => e.Document is not null))
+        {
+            var counted = entries.Where(e => e.State != FileState.RunningElsewhere).ToList();
+            var (done, resume, fresh, changed) = (
+                counted.Count(e => e.State is FileState.Done or FileState.DonePartlyFailed),
+                counted.Count(e => e.CanResume),
+                counted.Count(e => e.State == FileState.NotConverted),
+                counted.Count(e => e.State == FileState.Changed));
+            var elsewhere = entries.Count - counted.Count;
+            text = UiText.Get("Status_Files", done, resume, fresh, changed)
+                + (elsewhere > 0 ? " " + UiText.Get("Status_Files_Elsewhere", elsewhere) : string.Empty);
+        }
+        else if (other)
+        {
+            text = UiText.Get("Status_Previous_Other");
+        }
+
+        if (notes.Count > 0)
+        {
+            text = string.Join(" ", notes) + (text is null ? string.Empty : " " + text);
+        }
+
+        if (text is not null)
+        {
+            SetStatusAfter(() => text, appendToStatus);
+        }
+        else if (!appendToStatus)
+        {
+            SetStatus(() => UiText.Get("Status_Ready"));
+        }
+    }
+
+    /// <summary>No file of the inputs is listed: the files of the run of them that finished, or of the one that can go on.</summary>
+    private void ShowRun(PreviousRun? run, PreviousRun? finished, bool other, bool appendToStatus)
+    {
+        Files.Clear();
+        if (finished is not null)
+        {
+            foreach (var document in finished.Documents)
+            {
+                Files.Add(new FileItemViewModel(FileStatusProjector.Project(document), OutputRoot));
+            }
+
+            var count = finished.Documents.Count;
+            SetStatusAfter(() => UiText.Get("Status_Previous_Done", count), appendToStatus);
+        }
+        else if (run is not null)
+        {
+            foreach (var document in run.Documents)
+            {
+                Files.Add(new FileItemViewModel(FileStatusProjector.Project(document), OutputRoot));
+            }
+
+            string Text() => run.CanResume
+                ? UiText.Get("Status_Previous_Resume", run.DoneCount, run.FailedCount, run.UnfinishedCount)
+                : UiText.Get("Status_Previous_Retry", run.DoneCount, run.FailedCount, run.UnfinishedCount);
+            SetStatusAfter(Text, appendToStatus);
+        }
+        else if (other)
+        {
+            SetStatusAfter(() => UiText.Get("Status_Previous_Other"), appendToStatus);
+        }
+        else if (!appendToStatus)
+        {
+            SetStatus(() => UiText.Get("Status_Ready")); // the text about the conversion that was shown is out of date
+        }
+    }
+
+    /// <summary>Shows the text, after the one shown when <paramref name="appendToStatus"/> is set (and something else than "ready" is shown).</summary>
+    private void SetStatusAfter(Func<string> text, bool appendToStatus)
+    {
+        var before = _statusSource;
+        var keepEarlier = appendToStatus && Status != UiText.Get("Status_Ready");
+        SetStatus(() => keepEarlier ? $"{before()} / {text()}" : text());
     }
 
     /// <summary>
