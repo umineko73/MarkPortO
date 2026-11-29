@@ -31,6 +31,12 @@ from .cache import KEEP_ERRORS, cache_slot, embedding_signature, find_kept, writ
 from .chunks import parse, tokens
 
 
+
+def of_two_models(names: set[str]) -> bool:
+    """Whether the vectors are of two models, by the names the API answered with ("a/e5" and "e5" are the same model)."""
+    return any(not same_model(x, y) for x in names for y in names)
+
+
 # ---- reading ----------------------------------------------------------------
 
 
@@ -235,29 +241,43 @@ class Index:
         with_rows = [e for e in self.ordered if e.chunks and e.rows is not None]
         names = {e.model for e in with_rows if e.model}
         dims = {rows_dim(e.rows) for e in with_rows}
-        mixed = enabled and (any(not same_model(x, y) for x in names for y in names) or len(dims) > 1)
-        all_there = enabled and not self.without_vectors()
-        if mixed and all_there:
-            # Two models (the API answered as another one for a while): all made again by the model that answers now; if they are
-            # still of two models, again after retrySeconds counted from now (never sooner than a second), by the thread itself.
-            now = time.monotonic()
-            if not self.remade or (self.retry_at and now >= self.retry_at):
-                self.remade = True
-                self.retry_at = 0.0
-                self.remake_all()
-                with_rows, names, dims, mixed = [], set(), set(), False
-            elif not self.retry_at:
-                self.retry_at = now + background_retry_seconds()
-        elif not mixed and all_there:
-            self.remade = False
-            self.retry_at = 0.0
+        mixed = enabled and (of_two_models(names) or len(dims) > 1)
+        if enabled and not self.without_vectors() and self.remake_if_mixed(mixed):
+            names, dims, mixed = set(), set(), False
         self.mixed = mixed
         pending = self.without_vectors() if enabled else []
-        self.pending = sum(e.count - e.done for e in pending)
+        self.count_pending()
         self.parts_total = sum(e.count for e in self.ordered) if enabled else 0
         self.embedding_ok = enabled and bool(self.chunks) and not pending and not mixed
         self.dimension = next(iter(dims)) if len(dims) == 1 else None
         self.answered = fullest(names) if self.embedding_ok else None
+        self.make_matrix()
+        self.gather_warnings(pending, names, dims, mixed)
+        if pending and (self.worker is None or not self.worker.is_alive()):
+            self.worker = threading.Thread(target=self.work, name="markporto-rag-embed", daemon=True)
+            self.worker.start()
+        COND.notify_all()
+
+    def remake_if_mixed(self, mixed: bool) -> bool:
+        """Called when every file has its vectors. Vectors of two models (the API answered as another one for a while): all are made
+        again by the model that answers now; if they are still of two models, again after retrySeconds counted from now (never sooner
+        than a second), by the thread itself. True: they are made again now."""
+        if not mixed:
+            self.remade = False
+            self.retry_at = 0.0
+            return False
+        now = time.monotonic()
+        if not self.remade or (self.retry_at and now >= self.retry_at):
+            self.remade = True
+            self.retry_at = 0.0
+            self.remake_all()
+            return True
+        if not self.retry_at:
+            self.retry_at = now + background_retry_seconds()
+        return False
+
+    def make_matrix(self) -> None:
+        """The vectors of all the chunks in one matrix, made again when a file changed; none while the search by meaning is off."""
         if not self.embedding_ok:
             self.matrix = None
             self.owner = None
@@ -267,6 +287,9 @@ class Index:
             owner = [e.offset + j for e in self.ordered if e.chunks for j in e.owner]
             self.owner = np.asarray(owner, dtype=np.int64) if np is not None else owner
             self.matrix_dirty = False
+
+    def gather_warnings(self, pending: list[Entry], names: set[str], dims: set[int], mixed: bool) -> None:
+        """The warnings of the files and of the embeddings; logged when they change."""
         warnings = (list(self.scan_warnings) + [w for e in self.ordered for w in e.warnings] + list(self.unread.values())
                     + [e.embed_warning for e in pending if e.embed_warning])
         if len(dims) > 1:
@@ -277,10 +300,6 @@ class Index:
             for w in warnings:
                 log("markporto-rag: " + w)
         self.warnings = warnings
-        if pending and (self.worker is None or not self.worker.is_alive()):
-            self.worker = threading.Thread(target=self.work, name="markporto-rag-embed", daemon=True)
-            self.worker.start()
-        COND.notify_all()
 
     def work(self):
         """The embedding thread: a pack of small files, or one large file batch by batch, without holding COND while the API works."""
@@ -372,7 +391,7 @@ class Index:
     def prepare(sizes: list[int], got: list[list[float]], models: set[str]) -> list | None:
         """The rows of each file of a pack, of these sizes (None for a file with a vector that is not of numbers), or None when the
         vectors are of two models or of different dimensions. Called without COND."""
-        if any(not same_model(x, y) for x in models for y in models) or not valid_vectors(got, sum(sizes)):
+        if of_two_models(models) or not valid_vectors(got, sum(sizes)):
             return None
         prepared = []
         start = 0
