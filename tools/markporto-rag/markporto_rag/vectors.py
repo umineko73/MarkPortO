@@ -48,7 +48,8 @@ def same_model(asked: str, answered) -> bool:
 
 
 def answered_name(model) -> str | None:
-    """The name of the model that answered, to be compared with another answer as it is (the publisher too): None when the API does not say."""
+    """The name of the model that answered, to be compared with another answer as it is (the publisher too): None when the API does not
+    say."""
     if not isinstance(model, str) or not model.strip():
         return None
     s = model.strip().lower()
@@ -83,7 +84,8 @@ def valid_vectors(vectors, count: int) -> bool:
 
 
 def embed(texts: list[str], params: dict | None = None) -> tuple[list[list[float]], str | None]:
-    """The vectors of the texts, and the model that answered (as the API says it). params: more of the request (queryParams, passageParams)."""
+    """The vectors of the texts, and the model that answered (as the API says it). params: more of the request (queryParams,
+    passageParams)."""
     headers = {"Content-Type": "application/json"}
     if EMB.get("apiKeyEnv") and os.environ.get(EMB["apiKeyEnv"]):
         headers["Authorization"] = "Bearer " + os.environ[EMB["apiKeyEnv"]]
@@ -99,7 +101,8 @@ def embed(texts: list[str], params: dict | None = None) -> tuple[list[list[float
     if not isinstance(data, list) or len(data) != len(texts):
         raise ValueError(f"the embedding API gave {len(data) if isinstance(data, list) else 'no'} vectors for {len(texts)} texts")
     indexes = [d.get("index") if isinstance(d, dict) else None for d in data]
-    if sorted(i for i in indexes if isinstance(i, int) and not isinstance(i, bool)) != list(range(len(texts))):  # each text once: else a vector would go to another text
+    # each text once: else a vector would go to another text
+    if sorted(i for i in indexes if isinstance(i, int) and not isinstance(i, bool)) != list(range(len(texts))):
         raise ValueError(f"the embedding API gave the indexes {indexes} for {len(texts)} texts")
     vectors = [d["embedding"] for d in sorted(data, key=lambda d: d["index"])]
     if not valid_vectors(vectors, len(texts)):

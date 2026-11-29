@@ -41,7 +41,8 @@ DEFAULTS = {
         "queryParams": {},  # more of the request, for a question: {"input_type": "query"} for Voyage AI
         "passageParams": {},  # ... for the text of a chunk: {"input_type": "document"}
         "passageChars": 400,  # a chunk longer than this is embedded in parts of it (e5-small reads 512 tokens; a cloud model reads more)
-        # "passageOverlap": the characters of the end of a part that the next one begins with; not written: 50, less for a short passageChars
+        # "passageOverlap": the characters of the end of a part that the next one begins with; not written: 50, less for a short
+        # passageChars
         "timeoutSeconds": 120,
         "retrySeconds": 30,
         "batchSize": 64,
@@ -59,7 +60,8 @@ DEFAULTS = {
     "textChars": 1500,
     "readChars": 20000,  # read_chunk: the most text of the chunks around the one asked for
     "maxResults": 20,
-    "meaningCandidates": 50,  # the chunks nearest by meaning that a search takes (not every chunk: those far from the question are not results)
+    # the chunks nearest by meaning that a search takes (not every chunk: those far from the question are not results)
+    "meaningCandidates": 50,
     "recheckSeconds": 300,  # the files are compared by their bytes this often too (a copy that keeps the size and the time); 0: never
 }
 
@@ -131,7 +133,8 @@ EMB = CONFIG["embedding"]
 RERANK = CONFIG["rerank"]
 
 
-CACHE = Path(os.path.expandvars(CONFIG["cacheDir"])) if CONFIG["cacheDir"] else Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "markporto-rag" / "cache"
+CACHE = (Path(os.path.expandvars(CONFIG["cacheDir"])) if CONFIG["cacheDir"]
+         else Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "markporto-rag" / "cache")
 
 
 def root_labels(roots: list[Path]) -> list[str]:

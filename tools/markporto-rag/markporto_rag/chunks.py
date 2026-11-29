@@ -42,7 +42,8 @@ def usable(c: dict) -> bool:
     optional_str = ("prev", "next", "path", "sheet")
     return (isinstance(c.get("id"), str) and c["id"] != "" and isinstance(c.get("source"), str) and isinstance(c.get("markdown"), str)
             and is_str_list(c.get("headings")) and isinstance(c.get("kind"), str) and isinstance(c.get("text"), str)
-            and (c.get("pages") is None or (isinstance(c["pages"], list) and all(isinstance(p, int) and not isinstance(p, bool) for p in c["pages"])))
+            and (c.get("pages") is None
+                 or (isinstance(c["pages"], list) and all(isinstance(p, int) and not isinstance(p, bool) for p in c["pages"])))
             and is_str_list(c.get("pageImages", []))
             and all(c.get(k) is None or isinstance(c[k], str) for k in optional_str))
 

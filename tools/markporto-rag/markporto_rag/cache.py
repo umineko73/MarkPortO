@@ -34,10 +34,10 @@ from .vectors import answered_name, as_rows, normalized, np, rows_dim, valid_vec
 KEEP_ERRORS: list[str] = []  # kept files that could not be written (--build-cache does not end as a success then)
 
 
-CACHE_MAGIC = b"MPRAG1\n"
+CACHE_MAGIC = b"MPRAG1\n"  # the kept vectors of one file: this line, a line of JSON (digest, model, count, dim), then float32 little-endian
 
 
-TMP_PREFIX = "markporto-rag."  # the temporary files of kept vectors: only these are cleaned (cacheDir may be a folder of other files too)  # the kept vectors of one file: this line, a line of JSON (digest, model, count, dim), then float32 little-endian
+TMP_PREFIX = "markporto-rag."  # the temporary files of kept vectors: only these are cleaned (cacheDir may be a folder of other files too)
 
 
 def rows_from_bytes(body: bytes, count: int, dim: int):
@@ -83,8 +83,8 @@ def cache_file(key: str, suffix: str) -> Path:
 def embedding_signature() -> bytes:
     """What the vectors of a file depend on besides its text: the API (its URL as written, without a "/" at the end), the model, and how
     the chunks are cut and prefixed. The same as 0.4.7 and before, so the vectors kept then are taken over."""
-    return json.dumps([EMB["url"].rstrip("/"), EMB["model"], EMB["passagePrefix"], EMB["passageChars"], passage_overlap(), EMB["passageParams"], "parts 2"],
-                      sort_keys=True).encode()
+    return json.dumps([EMB["url"].rstrip("/"), EMB["model"], EMB["passagePrefix"], EMB["passageChars"], passage_overlap(),
+                       EMB["passageParams"], "parts 2"], sort_keys=True).encode()
 
 
 def cache_slot(path: str) -> str:

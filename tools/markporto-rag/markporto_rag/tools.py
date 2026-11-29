@@ -29,7 +29,8 @@ try:  # mcp 2.x renamed FastMCP to MCPServer; the use is the same
 except ImportError:
     from mcp.server.fastmcp import FastMCP
 
-from .config import CONFIG, CONFIG_ERROR, EMB, RERANK, ROOTS, background_retry_seconds, check_embedding_config, check_rerank_config, log, retry_seconds, whole_setting, whole_setting_of
+from .config import (CONFIG, CONFIG_ERROR, EMB, RERANK, ROOTS, background_retry_seconds, check_embedding_config, check_rerank_config, log,
+                     retry_seconds, whole_setting, whole_setting_of)
 from .vectors import OtherModel, embed, normalized, np, rerank, same_model
 from .chunks import tokens, where
 from .index import COND, INDEX, TOOLS
@@ -170,7 +171,8 @@ def meaning_ranks(query: str, idx: list[int]) -> tuple[dict[int, int] | None, st
     if INDEX.pending and EMB.get("enabled", True):
         done = INDEX.parts_total - INDEX.pending
         note = (f"The documents are being embedded ({done} of {INDEX.parts_total} parts of chunks); keywords only until it is done."
-                if time.monotonic() >= INDEX.api_down_until else "The embedding API could not be reached a moment ago; keywords only until it is tried again.")
+                if time.monotonic() >= INDEX.api_down_until
+                else "The embedding API could not be reached a moment ago; keywords only until it is tried again.")
     elif INDEX.embedding_ok and time.monotonic() < INDEX.api_down_until:
         note = "The embedding API could not be reached a moment ago; keywords only until it is tried again."
     elif INDEX.embedding_ok:
@@ -180,8 +182,8 @@ def meaning_ranks(query: str, idx: list[int]) -> tuple[dict[int, int] | None, st
             qn = normalized(qv)
             answered, dimension = INDEX.answered, INDEX.dimension
             if (answered and not same_model(answered, by)) or len(qv) != dimension:
-                # The API answers now as the model of the configuration (else OtherModel), the kept vectors are of another one (the model was
-                # changed under the same name): they are made again, by the embedding thread - once; if the question still differs from
+                # The API answers now as the model of the configuration (else OtherModel), the kept vectors are of another one (the model
+                # was changed under the same name): they are made again, by the embedding thread - once; if the question still differs from
                 # the documents made again, not before retrySeconds (else every search would send all of them again).
                 now = time.monotonic()
                 again = INDEX.question_remade_at is None or now >= INDEX.question_remade_at + background_retry_seconds()
@@ -191,7 +193,8 @@ def meaning_ranks(query: str, idx: list[int]) -> tuple[dict[int, int] | None, st
                     INDEX.evaluate()
                 note = (f"The question was embedded by {by or EMB['model']} ({len(qv)} dimensions), the documents by "
                         f"{answered or 'another model'} ({dimension}): keywords only; "
-                        + ("the documents are embedded again." if again else "the documents were embedded again a moment ago and still differ."))
+                        + ("the documents are embedded again." if again
+                           else "the documents were embedded again a moment ago and still differ."))
                 log("markporto-rag: " + note)
             elif qn is not None and any(qn):  # a question of length 0 tells nothing by meaning
                 ranks = semantic_ranks(qn, idx)
@@ -199,14 +202,16 @@ def meaning_ranks(query: str, idx: list[int]) -> tuple[dict[int, int] | None, st
         except OtherModel as ex:
             note = f"{ex}. Keywords only."
             log("markporto-rag: " + note)
-        except Exception as ex:  # not waited for again at each question: the documents' vectors are kept, the API is tried after retrySeconds
+        # not waited for again at each question: the documents' vectors are kept, the API is tried after retrySeconds
+        except Exception as ex:
             INDEX.api_down_until = time.monotonic() + retry_seconds()
             note = "The embedding API could not be reached; keywords only."
             log(f"markporto-rag: query embedding failed ({ex})")
     return ranks, note
 
 
-def reranked_order(query: str, fused: list[tuple[float, int]], note: str | None) -> tuple[list[tuple[float, int]], dict[int, float], str | None]:
+def reranked_order(query: str, fused: list[tuple[float, int]],
+                   note: str | None) -> tuple[list[tuple[float, int]], dict[int, float], str | None]:
     """The results put in order by the rerank API, when it is on (else as they are), the score it gave each, and the note."""
     reranked: dict[int, float] = {}  # the score the rerank API gave each chunk it put in order
     if RERANK.get("enabled", False) and len(fused) > 1:

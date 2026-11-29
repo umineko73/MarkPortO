@@ -115,7 +115,8 @@ class Index:
         self.remade = False  # the vectors of two models were made again once already; still mixed: wait retry_at
         self.question_remade_at: float | None = None  # the documents were made again for a question of another model, then
         self.writing = 0  # kept files being written (waited for at the end)
-        self.api_down_until = 0.0  # the API could not be reached: no call to it (documents or questions) before this; files changing keep it
+        # the API could not be reached: no call to it (documents or questions) before this; files changing keep it
+        self.api_down_until = 0.0
         self.worker: threading.Thread | None = None
         self.owner = None  # the chunk (in self.chunks) of each row of self.matrix
         self.parts_total = 0  # the vectors of all the files
@@ -186,7 +187,8 @@ class Index:
         root_index = max((i for i, r in enumerate(ROOTS) if path.is_relative_to(r)), key=lambda i: len(ROOTS[i].parts), default=None)
         rel = path.relative_to(ROOTS[root_index]).as_posix() if root_index is not None else path.name
         label = LABELS[root_index] if root_index is not None else ""
-        base = f"{label}/{rel}" if label else rel  # the document part of the keys: one for each file, though two folders have the same place
+        # the document part of the keys: one for each file, though two folders have the same place
+        base = f"{label}/{rel}" if label else rel
         try:
             raw = path.read_bytes()
             lines = raw.decode("utf-8-sig").splitlines()
