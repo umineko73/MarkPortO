@@ -19,8 +19,10 @@ using MarkPortO.Core.Markdown;
 namespace MarkPortO.Core.Ooxml;
 
 /// <summary>
-/// Finds the page (of the PDF that Excel or LibreOffice printed) that each row of a sheet is on, by looking for the text of the rows one after another in
-/// the text of the PDF, the way <see cref="DocxPageAssigner"/> does it for the rows of a table of a docx (FR-090). A long sheet is printed on
+/// Finds the page (of the PDF that Excel or LibreOffice printed) that each row of a sheet is on, by looking for the text of the rows one
+/// after another in
+/// the text of the PDF, the way <see cref="DocxPageAssigner"/> does it for the rows of a table of a docx (FR-090). A long sheet is printed
+/// on
 /// several pages, one below the other; the text that Step1 takes is cut at the same places.
 /// </summary>
 public static class ExcelRowPages
@@ -29,7 +31,8 @@ public static class ExcelRowPages
     private const int MinimumWindow = 1000;
 
     /// <summary>
-    /// The page (0-based, in <paramref name="pageTexts"/>) of each row of the sheet. A row without text, or one that is not found, is on the page of the
+    /// The page (0-based, in <paramref name="pageTexts"/>) of each row of the sheet. A row without text, or one that is not found, is on
+    /// the page of the
     /// row before it.
     /// </summary>
     public static int[] Assign(SheetContent sheet, int fromIndex, int toIndex, IReadOnlyList<string> pageTexts)

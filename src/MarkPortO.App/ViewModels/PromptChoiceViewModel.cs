@@ -19,7 +19,8 @@ using MarkPortO.Core.Settings;
 
 namespace MarkPortO.App.ViewModels;
 
-/// <summary>The choice of the prompt of one kind of file on the main screen (FR-115): the standard one, or one of those with a name.</summary>
+/// <summary>The choice of the prompt of one kind of file on the main screen (FR-115): the standard one, or one of those with a
+/// name.</summary>
 public sealed class PromptChoiceViewModel(DocumentKind kind, SettingsStore store) : ObservableObject
 {
     public string Label => kind switch

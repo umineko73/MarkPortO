@@ -24,8 +24,10 @@ using MarkPortO.Core.Pipeline;
 namespace MarkPortO.App;
 
 /// <summary>
-/// The documents of the earlier runs in an output folder, one row for each file with its newest run (FR-119). A file that was converted more than
-/// once has its runs in the box below, to pick by the time; the buttons act on the run that is chosen there (preview, open the folder in Explorer, open it on the main window). With several files
+/// The documents of the earlier runs in an output folder, one row for each file with its newest run (FR-119). A file that was converted
+/// more than
+/// once has its runs in the box below, to pick by the time; the buttons act on the run that is chosen there (preview, open the folder in
+/// Explorer, open it on the main window). With several files
 /// chosen, each file's newest run is used and there is no preview (FR-128). Only reads; the preview and the main window are the caller's.
 /// </summary>
 public partial class PastOutputsWindow : Window
@@ -39,7 +41,8 @@ public partial class PastOutputsWindow : Window
     /// <param name="open">Opens the preview of a document.</param>
     /// <param name="resumable">The runs that can be resumed or retried (FR-121).</param>
     /// <param name="load">
-    /// Puts the documents in the inputs and the file list of the main window, without converting; the second value is the run to resume, when
+    /// Puts the documents in the inputs and the file list of the main window, without converting; the second value is the run to resume,
+    /// when
     /// one file of a run that can be resumed is chosen. False when that is not possible now (a conversion runs).
     /// </param>
     public PastOutputsWindow(
@@ -150,7 +153,8 @@ public partial class PastOutputsWindow : Window
 
     private async void OnLoadClick(object sender, RoutedEventArgs e)
     {
-        // Several files: the newest run of each (FR-128). One file: the run chosen in the box, and that run is resumed when it can be (FR-121).
+        // Several files: the newest run of each (FR-128). One file: the run chosen in the box, and that run is resumed when it can be
+        // (FR-121).
         IReadOnlyList<PastDocument> documents = IsMultiple ? [.. SelectedRows.Select(r => r.Latest)] : Chosen is { } chosen ? [chosen] : [];
         if (documents.Count == 0)
         {
@@ -163,7 +167,8 @@ public partial class PastOutputsWindow : Window
         }
         else
         {
-            MessageBox.Show(this, UiText.Get("Past_LoadFailed"), UiText.Get("Past_Title"), MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(this, UiText.Get("Past_LoadFailed"), UiText.Get("Past_Title"), MessageBoxButton.OK,
+                MessageBoxImage.Information);
         }
     }
 
@@ -180,7 +185,8 @@ public partial class PastOutputsWindow : Window
     private void OnFolderClick(object sender, RoutedEventArgs e)
     {
         var folders = IsMultiple
-            ? SelectedRows.Where(r => r.Latest.FolderFound).Select(r => r.Latest.Document.OutputFolder).Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+            ? SelectedRows.Where(r => r.Latest.FolderFound).Select(r
+                => r.Latest.Document.OutputFolder).Distinct(StringComparer.OrdinalIgnoreCase).ToList()
             : Chosen is { FolderFound: true } chosen ? [chosen.Document.OutputFolder] : [];
         foreach (var folder in folders)
         {

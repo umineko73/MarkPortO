@@ -34,7 +34,8 @@ public static class RereadMarks
     }
 
     /// <summary>
-    /// Puts a mark on the pages (their numbers in the output), or takes it off, and saves the document. Pages that cannot be marked are left alone.
+    /// Puts a mark on the pages (their numbers in the output), or takes it off, and saves the document. Pages that cannot be marked are
+    /// left alone.
     /// Returns false when the document is not in the saved state of <paramref name="store"/> (nothing is changed then).
     /// </summary>
     public static bool Set(StateStore store, DocumentRecord document, IEnumerable<int> pageIndexes, bool marked)
@@ -59,13 +60,17 @@ public static class RereadMarks
         Set(store, document, Markable(document).Select(p => p.Index), marked);
 
     /// <summary>
-    /// The pages that were read with other settings than those of now (FR-139): the model, or the prompt, differs from what the page records (a page read before the
-    /// pages recorded this has the record of its file). A setting that is not known (no connection, or nothing recorded) is not compared. Pages that failed are not
+    /// The pages that were read with other settings than those of now (FR-139): the model, or the prompt, differs from what the page
+    /// records (a page read before the
+    /// pages recorded this has the record of its file). A setting that is not known (no connection, or nothing recorded) is not compared.
+    /// Pages that failed are not
     /// out of date: they were not read.
     /// </summary>
-    /// <param name="model">The model that a reading would use now (<see cref="Step3Settings.ModelText(Settings.ConnectionProfile?)"/>); null: not compared.</param>
+    /// <param name="model">The model that a reading would use now (<see cref="Step3Settings.ModelText(Settings.ConnectionProfile?)"/>);
+    /// null: not compared.</param>
     /// <param name="prompt">The prompt of the kind of this document now (<see cref="Step3Settings.PromptText"/>).</param>
-    /// <param name="mode">How Step3 uses the VLM now (FR-150); null: not compared. A page read before this was recorded was read whole.</param>
+    /// <param name="mode">How Step3 uses the VLM now (FR-150); null: not compared. A page read before this was recorded was read
+    /// whole.</param>
     public static IEnumerable<PageRecord> Stale(DocumentRecord document, string? model, string prompt, Step3Mode? mode = null) =>
         Markable(document).Where(p =>
         {

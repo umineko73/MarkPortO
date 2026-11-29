@@ -32,7 +32,8 @@ public static class ConversionRecord
 {
     public const string FileName = "conversion.json";
 
-    /// <summary>The version of the form. It goes up when the meaning of an item changes or an item is taken away, not when one is added.</summary>
+    /// <summary>The version of the form. It goes up when the meaning of an item changes or an item is taken away, not when one is
+    /// added.</summary>
     public const int SchemaVersion = 1;
 
     public const string FailedWarning = "ConversionRecordFailed";
@@ -66,7 +67,8 @@ public static class ConversionRecord
         {
             if (!document.Warnings.Any(w => w.Code == FailedWarning))
             {
-                document.Warnings.Add(new Warning(FailedWarning, Loc.T("The record of the conversion (conversion.json) could not be written: {0}", ex.Message)));
+                document.Warnings.Add(new Warning(FailedWarning,
+                    Loc.T("The record of the conversion (conversion.json) could not be written: {0}", ex.Message)));
             }
         }
     }
@@ -75,7 +77,8 @@ public static class ConversionRecord
     /// What changes the record (the steps, a failure, the files): it is written again only when this changes, not at every page read.
     /// </summary>
     public static string Signature(DocumentRecord document) =>
-        string.Join('|', document.Step1, document.Step2, document.Step3, document.Error?.Step, document.SheetFiles?.Count, document.OutputFolder);
+        string.Join('|', document.Step1, document.Step2, document.Step3, document.Error?.Step, document.SheetFiles?.Count,
+            document.OutputFolder);
 
     /// <summary>The JSON of the record (contracts/conversion-json.md).</summary>
     public static string Render(JobState job, DocumentRecord document)
@@ -149,7 +152,8 @@ public static class ConversionRecord
             return "completed";
         }
 
-        return document.Step1 == StepStatus.Interrupted || document.Step2 == StepStatus.Interrupted || document.Step3 == StepStatus.Interrupted
+        return document.Step1 == StepStatus.Interrupted || document.Step2 == StepStatus.Interrupted
+            || document.Step3 == StepStatus.Interrupted
             ? "interrupted"
             : "running";
     }

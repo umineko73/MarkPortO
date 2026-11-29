@@ -113,7 +113,8 @@ public sealed class PipelineHost<TItem>
             var next = stepIndex + 1 < _steps.Count ? channels[stepIndex + 1] : null;
 
             var workers = Enumerable.Range(0, Math.Max(1, step.Concurrency))
-                .Select(_ => Task.Run(() => WorkAsync(stepIndex, step, channels[stepIndex], next, cancellationToken), CancellationToken.None))
+                .Select(_ => Task.Run(() => WorkAsync(stepIndex, step, channels[stepIndex], next, cancellationToken),
+                    CancellationToken.None))
                 .ToArray();
 
             tasks.Add(Task.Run(async () =>

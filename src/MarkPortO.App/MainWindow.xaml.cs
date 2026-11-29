@@ -39,8 +39,10 @@ public partial class MainWindow : Window
         {
             PickFolder = PickFolder,
             PickFiles = PickFiles,
-            Confirm = text => MessageBox.Show(this, text, UiText.Get("Confirm_Title"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes,
-            ConfirmAdd = text => MessageBox.Show(this, text, UiText.Get("Confirm_AddTitle"), MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK,
+            Confirm = text => MessageBox.Show(this, text, UiText.Get("Confirm_Title"), MessageBoxButton.YesNo,
+                MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes,
+            ConfirmAdd = text => MessageBox.Show(this, text, UiText.Get("Confirm_AddTitle"), MessageBoxButton.OKCancel,
+                MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK,
             ShowStopped = text => MessageBox.Show(this, text, UiText.Get("Stopped_Title"), MessageBoxButton.OK, MessageBoxImage.Warning),
             ShowConnectionSettings = ShowConnectionSettings,
             ShowExtractorSettings = ShowExtractorSettings,
@@ -90,7 +92,8 @@ public partial class MainWindow : Window
         }
 
         e.Cancel = true;
-        if (MessageBox.Show(this, UiText.Get("Close_RunningConfirm"), UiText.Get("Close_Title"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+        if (MessageBox.Show(this, UiText.Get("Close_RunningConfirm"), UiText.Get("Close_Title"), MessageBoxButton.YesNo,
+            MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
         {
             return;
         }
@@ -111,7 +114,8 @@ public partial class MainWindow : Window
         App.ExitNow();
     }
 
-    private void OnLanguageClick(object sender, RoutedEventArgs e) => _viewModel.SetLanguage((string)((System.Windows.Controls.MenuItem)sender).Tag);
+    private void OnLanguageClick(object sender, RoutedEventArgs e)
+        => _viewModel.SetLanguage((string)((System.Windows.Controls.MenuItem)sender).Tag);
 
     private void OnInputSelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e) =>
         _viewModel.SetSelectedInputs(((System.Windows.Controls.ListBox)sender).SelectedItems.Cast<string>());
@@ -145,8 +149,10 @@ public partial class MainWindow : Window
         }
     }
 
-    // The folder and the Markdown files of the chosen document: the shell opens them (the folder in Explorer, a file in the program set for .md).
-    private void OnOpenFolderClick(object sender, RoutedEventArgs e) => OpenWithShell(_viewModel.Selected is { HasOutputFolder: true } item ? item.OutputFolderPath : null);
+    // The folder and the Markdown files of the chosen document: the shell opens them (the folder in Explorer, a file in the program set for
+    // .md).
+    private void OnOpenFolderClick(object sender, RoutedEventArgs e)
+        => OpenWithShell(_viewModel.Selected is { HasOutputFolder: true } item ? item.OutputFolderPath : null);
 
     /// <summary>The "▼" next to the main button: the other ways to convert, under the button.</summary>
     private void OnMoreRunClick(object sender, RoutedEventArgs e)
@@ -167,9 +173,11 @@ public partial class MainWindow : Window
     private async void OnReconvertClick(object sender, RoutedEventArgs e) =>
         await _viewModel.ReconvertAsync([.. FileGrid.SelectedItems.OfType<FileItemViewModel>()]);
 
-    private void OnOpenMarkdownClick(object sender, RoutedEventArgs e) => OpenWithShell(_viewModel.Selected is { HasMarkdown: true } item ? item.MarkdownPath : null);
+    private void OnOpenMarkdownClick(object sender, RoutedEventArgs e)
+        => OpenWithShell(_viewModel.Selected is { HasMarkdown: true } item ? item.MarkdownPath : null);
 
-    private void OnOpenVlmClick(object sender, RoutedEventArgs e) => OpenWithShell(_viewModel.Selected is { HasVlm: true } item ? item.VlmPath : null);
+    private void OnOpenVlmClick(object sender, RoutedEventArgs e)
+        => OpenWithShell(_viewModel.Selected is { HasVlm: true } item ? item.VlmPath : null);
 
     private void OpenWithShell(string? path)
     {
@@ -284,7 +292,8 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
             // A record of the output that cannot be read (a broken job.json, for example): said, not a crash.
-            MessageBox.Show(this, UiText.Get("Past_Unreadable", folder, ex.Message), UiText.Get("Past_Title"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, UiText.Get("Past_Unreadable", folder, ex.Message), UiText.Get("Past_Title"),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -306,7 +315,8 @@ public partial class MainWindow : Window
             var records = PastOutputs.LoadRecords(chosen);
             if (records.Count == 0)
             {
-                MessageBox.Show(this, UiText.Get("Past_NotOutput"), UiText.Get("Past_Title"), MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(this, UiText.Get("Past_NotOutput"), UiText.Get("Past_Title"), MessageBoxButton.OK,
+                    MessageBoxImage.Information);
                 return;
             }
 
@@ -372,7 +382,8 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private void OnThemeClick(object sender, RoutedEventArgs e) => _viewModel.SetTheme((string)((System.Windows.Controls.MenuItem)sender).Tag);
+    private void OnThemeClick(object sender, RoutedEventArgs e)
+        => _viewModel.SetTheme((string)((System.Windows.Controls.MenuItem)sender).Tag);
 
     // ---- work sets (FR-159) and the history of output folders (FR-156) ----
 
@@ -416,10 +427,14 @@ public partial class MainWindow : Window
     private void OnManageWorkSetsClick(object sender, RoutedEventArgs e)
     {
         var list = new System.Windows.Controls.ListBox { MinHeight = 160, MinWidth = 320, Margin = new Thickness(0, 0, 0, 8) };
-        var rename = new System.Windows.Controls.Button { Content = UiText.Get("Preset_Rename"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
-        var delete = new System.Windows.Controls.Button { Content = UiText.Get("Preset_Delete"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
-        var close = new System.Windows.Controls.Button { Content = UiText.Get("Prompts_Close"), Padding = new Thickness(16, 3, 16, 3), IsCancel = true, IsDefault = true };
-        var empty = new System.Windows.Controls.TextBlock { Text = UiText.Get("Menu_WorkSetNone"), Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap };
+        var rename = new System.Windows.Controls.Button { Content = UiText.Get("Preset_Rename"), Padding = new Thickness(10, 3, 10, 3),
+            Margin = new Thickness(0, 0, 6, 0) };
+        var delete = new System.Windows.Controls.Button { Content = UiText.Get("Preset_Delete"), Padding = new Thickness(10, 3, 10, 3),
+            Margin = new Thickness(0, 0, 6, 0) };
+        var close = new System.Windows.Controls.Button { Content = UiText.Get("Prompts_Close"), Padding = new Thickness(16, 3, 16, 3),
+            IsCancel = true, IsDefault = true };
+        var empty = new System.Windows.Controls.TextBlock { Text = UiText.Get("Menu_WorkSetNone"),
+            Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap };
         var buttons = new System.Windows.Controls.StackPanel
         {
             Orientation = System.Windows.Controls.Orientation.Horizontal,
@@ -448,7 +463,8 @@ public partial class MainWindow : Window
         list.SelectionChanged += (_, _) => rename.IsEnabled = delete.IsEnabled = list.SelectedItem is not null;
         rename.Click += (_, _) =>
         {
-            if (list.SelectedItem is not string old || AskName(UiText.Get("Preset_Rename"), old, old, _viewModel.WorkSetExists) is not { } name || name == old)
+            if (list.SelectedItem is not string old || AskName(UiText.Get("Preset_Rename"), old, old,
+                _viewModel.WorkSetExists) is not { } name || name == old)
             {
                 return;
             }
@@ -476,7 +492,8 @@ public partial class MainWindow : Window
     private sealed record OutputHistoryRow(string Input, string Output, string At, string State, bool CanOpen);
 
     /// <summary>
-    /// The list of the output folders remembered for the inputs (FR-156): what they are used for, and they can be forgotten one by one or all
+    /// The list of the output folders remembered for the inputs (FR-156): what they are used for, and they can be forgotten one by one or
+    /// all
     /// (the results of the conversions stay).
     /// </summary>
     private void OnOutputHistoryClick(object sender, RoutedEventArgs e)
@@ -511,9 +528,11 @@ public partial class MainWindow : Window
             });
         }
 
-        var about = new System.Windows.Controls.TextBlock { Text = UiText.Get("History_About"), TextWrapping = TextWrapping.Wrap, Width = 860, Margin = new Thickness(0, 0, 0, 8) };
+        var about = new System.Windows.Controls.TextBlock { Text = UiText.Get("History_About"), TextWrapping = TextWrapping.Wrap,
+            Width = 860, Margin = new Thickness(0, 0, 0, 8) };
         var empty = new System.Windows.Controls.TextBlock { Text = UiText.Get("History_Empty"), Margin = new Thickness(0, 0, 0, 8) };
-        var open = new System.Windows.Controls.Button { Content = UiText.Get("History_Open"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
+        var open = new System.Windows.Controls.Button { Content = UiText.Get("History_Open"), Padding = new Thickness(10, 3, 10, 3),
+            Margin = new Thickness(0, 0, 6, 0) };
         var view = new System.Windows.Controls.Button
         {
             Content = UiText.Get("History_View"),
@@ -522,10 +541,14 @@ public partial class MainWindow : Window
             Margin = new Thickness(0, 0, 18, 0),
         };
         System.Windows.Controls.ToolTipService.SetShowOnDisabled(view, true);
-        var find = new System.Windows.Controls.Button { Content = UiText.Get("History_Find"), ToolTip = UiText.Get("History_FindTip"), Padding = new Thickness(10, 3, 10, 3) };
-        var forget = new System.Windows.Controls.Button { Content = UiText.Get("History_Forget"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
-        var clear = new System.Windows.Controls.Button { Content = UiText.Get("History_ForgetAll"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
-        var close = new System.Windows.Controls.Button { Content = UiText.Get("Prompts_Close"), Padding = new Thickness(16, 3, 16, 3), IsCancel = true, IsDefault = true };
+        var find = new System.Windows.Controls.Button { Content = UiText.Get("History_Find"), ToolTip = UiText.Get("History_FindTip"),
+            Padding = new Thickness(10, 3, 10, 3) };
+        var forget = new System.Windows.Controls.Button { Content = UiText.Get("History_Forget"),
+            Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
+        var clear = new System.Windows.Controls.Button { Content = UiText.Get("History_ForgetAll"),
+            Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
+        var close = new System.Windows.Controls.Button { Content = UiText.Get("Prompts_Close"), Padding = new Thickness(16, 3, 16, 3),
+            IsCancel = true, IsDefault = true };
         var right = new System.Windows.Controls.StackPanel
         {
             Orientation = System.Windows.Controls.Orientation.Horizontal,
@@ -570,9 +593,11 @@ public partial class MainWindow : Window
         }
 
         // Going back changes the screen: not while a conversion runs. The results can be looked at any time.
-        bool CanOpenSelected() => _viewModel.CanEdit && grid.SelectedItems.Count == 1 && grid.SelectedItem is OutputHistoryRow { CanOpen: true };
+        bool CanOpenSelected() => _viewModel.CanEdit && grid.SelectedItems.Count == 1
+            && grid.SelectedItem is OutputHistoryRow { CanOpen: true };
 
-        bool CanViewSelected() => grid.SelectedItems.Count == 1 && grid.SelectedItem is OutputHistoryRow row && System.IO.Directory.Exists(row.Output);
+        bool CanViewSelected() => grid.SelectedItems.Count == 1 && grid.SelectedItem is OutputHistoryRow row
+            && System.IO.Directory.Exists(row.Output);
 
         // The screen goes back to the input chosen and its output folder; the list closes.
         void Open()
@@ -585,7 +610,8 @@ public partial class MainWindow : Window
             if (!_viewModel.OpenFromHistory(row.Input, row.Output))
             {
                 var gone = !(System.IO.File.Exists(row.Input) || System.IO.Directory.Exists(row.Input)) ? row.Input : row.Output;
-                MessageBox.Show(dialog, UiText.Get("History_OpenGone", gone), UiText.Get("History_Open"), MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(dialog, UiText.Get("History_OpenGone", gone), UiText.Get("History_Open"),
+                    MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -623,7 +649,8 @@ public partial class MainWindow : Window
         dialog.Closed += (_, _) => _viewModel.PropertyChanged -= OnModelChanged;
         grid.MouseDoubleClick += (_, e) =>
         {
-            if (e.OriginalSource is DependencyObject source && System.Windows.Controls.ItemsControl.ContainerFromElement(grid, source) is System.Windows.Controls.DataGridRow)
+            if (e.OriginalSource is DependencyObject source && System.Windows.Controls.ItemsControl.ContainerFromElement(grid,
+                source) is System.Windows.Controls.DataGridRow)
             {
                 Open();
             }
@@ -651,12 +678,15 @@ public partial class MainWindow : Window
         dialog.ShowDialog();
     }
 
-    /// <summary>A name asked in a small window (a work set); null when cancelled. <paramref name="current"/>: the name being renamed.</summary>
+    /// <summary>A name asked in a small window (a work set); null when cancelled. <paramref name="current"/>: the name being
+    /// renamed.</summary>
     private string? AskName(string title, string initial, string? current, Func<string, bool> exists)
     {
         var box = new System.Windows.Controls.TextBox { Text = initial, MinWidth = 320, Margin = new Thickness(0, 0, 0, 6) };
-        var error = new System.Windows.Controls.TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, MinHeight = 18, Margin = new Thickness(0, 0, 0, 6) };
-        var ok = new System.Windows.Controls.Button { Content = UiText.Get("Prompts_Ok"), IsDefault = true, Width = 80, Margin = new Thickness(0, 0, 8, 0) };
+        var error = new System.Windows.Controls.TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick,
+            TextWrapping = TextWrapping.Wrap, MinHeight = 18, Margin = new Thickness(0, 0, 0, 6) };
+        var ok = new System.Windows.Controls.Button { Content = UiText.Get("Prompts_Ok"), IsDefault = true,
+            Width = 80, Margin = new Thickness(0, 0, 8, 0) };
         var cancel = new System.Windows.Controls.Button { Content = UiText.Get("Prompts_Cancel"), IsCancel = true, Width = 80 };
         var buttons = new System.Windows.Controls.StackPanel
         {
@@ -732,10 +762,14 @@ public partial class MainWindow : Window
     private void OnManagePresetsClick(object sender, RoutedEventArgs e)
     {
         var list = new System.Windows.Controls.ListBox { MinHeight = 160, MinWidth = 320, Margin = new Thickness(0, 0, 0, 8) };
-        var rename = new System.Windows.Controls.Button { Content = UiText.Get("Preset_Rename"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
-        var delete = new System.Windows.Controls.Button { Content = UiText.Get("Preset_Delete"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
-        var close = new System.Windows.Controls.Button { Content = UiText.Get("Prompts_Close"), Padding = new Thickness(16, 3, 16, 3), IsCancel = true, IsDefault = true };
-        var empty = new System.Windows.Controls.TextBlock { Text = UiText.Get("Preset_None"), Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap };
+        var rename = new System.Windows.Controls.Button { Content = UiText.Get("Preset_Rename"), Padding = new Thickness(10, 3, 10, 3),
+            Margin = new Thickness(0, 0, 6, 0) };
+        var delete = new System.Windows.Controls.Button { Content = UiText.Get("Preset_Delete"), Padding = new Thickness(10, 3, 10, 3),
+            Margin = new Thickness(0, 0, 6, 0) };
+        var close = new System.Windows.Controls.Button { Content = UiText.Get("Prompts_Close"), Padding = new Thickness(16, 3, 16, 3),
+            IsCancel = true, IsDefault = true };
+        var empty = new System.Windows.Controls.TextBlock { Text = UiText.Get("Preset_None"), Margin = new Thickness(0, 0, 0, 8),
+            TextWrapping = TextWrapping.Wrap };
         var buttons = new System.Windows.Controls.StackPanel
         {
             Orientation = System.Windows.Controls.Orientation.Horizontal,
@@ -788,12 +822,15 @@ public partial class MainWindow : Window
         dialog.ShowDialog();
     }
 
-    /// <summary>A name for a preset of the user, asked in a small window; null when it is cancelled. A built-in name or another preset's name (when renaming) is refused.</summary>
+    /// <summary>A name for a preset of the user, asked in a small window; null when it is cancelled. A built-in name or another preset's
+    /// name (when renaming) is refused.</summary>
     private string? AskPresetName(string title, string initial, string? current)
     {
         var box = new System.Windows.Controls.TextBox { Text = initial, MinWidth = 320, Margin = new Thickness(0, 0, 0, 6) };
-        var error = new System.Windows.Controls.TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, MinHeight = 18, Margin = new Thickness(0, 0, 0, 6) };
-        var ok = new System.Windows.Controls.Button { Content = UiText.Get("Prompts_Ok"), IsDefault = true, Width = 80, Margin = new Thickness(0, 0, 8, 0) };
+        var error = new System.Windows.Controls.TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick,
+            TextWrapping = TextWrapping.Wrap, MinHeight = 18, Margin = new Thickness(0, 0, 0, 6) };
+        var ok = new System.Windows.Controls.Button { Content = UiText.Get("Prompts_Ok"), IsDefault = true,
+            Width = 80, Margin = new Thickness(0, 0, 8, 0) };
         var cancel = new System.Windows.Controls.Button { Content = UiText.Get("Prompts_Cancel"), IsCancel = true, Width = 80 };
         var buttons = new System.Windows.Controls.StackPanel
         {
@@ -828,7 +865,8 @@ public partial class MainWindow : Window
             {
                 error.Text = UiText.Get("Preset_NameInvalid");
             }
-            else if (current is not null && !string.Equals(name, current, StringComparison.OrdinalIgnoreCase) && _viewModel.PresetExists(name))
+            else if (current is not null && !string.Equals(name, current, StringComparison.OrdinalIgnoreCase)
+                && _viewModel.PresetExists(name))
             {
                 error.Text = UiText.Get("Prompts_NameDuplicate");
             }
@@ -855,11 +893,13 @@ public partial class MainWindow : Window
             var path = System.IO.Path.Combine(AppContext.BaseDirectory, name);
             if (!System.IO.File.Exists(path))
             {
-                MessageBox.Show(this, UiText.Get("Licenses_NotFound", path), UiText.Get("About_Title"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, UiText.Get("Licenses_NotFound", path), UiText.Get("About_Title"),
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
                 continue;
             }
 
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("notepad.exe", "\"" + path + "\"") { UseShellExecute = true });
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("notepad.exe",
+                "\"" + path + "\"") { UseShellExecute = true });
         }
     }
 

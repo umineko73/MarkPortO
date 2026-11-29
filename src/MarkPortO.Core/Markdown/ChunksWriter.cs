@@ -23,10 +23,12 @@ using MarkPortO.Core.Localization;
 
 namespace MarkPortO.Core.Markdown;
 
-/// <summary>Writes the chunks for retrieval of a document as JSON Lines, <c>&lt;name&gt;_chunks.jsonl</c> (FR-152, contracts/chunks-format.md).</summary>
+/// <summary>Writes the chunks for retrieval of a document as JSON Lines, <c>&lt;name&gt;_chunks.jsonl</c> (FR-152,
+/// contracts/chunks-format.md).</summary>
 public static class ChunksWriter
 {
-    /// <summary>The version of the format of a line. It goes up when the meaning of an item changes or an item is taken away, not when one is added.</summary>
+    /// <summary>The version of the format of a line. It goes up when the meaning of an item changes or an item is taken away, not when one
+    /// is added.</summary>
     public const int SchemaVersion = 1;
 
     public const string FailedWarning = "ChunksFailed";
@@ -43,7 +45,8 @@ public static class ChunksWriter
         Jobs.OutputNamer.Sanitize(nameWithoutExtension) + "_chunks.jsonl";
 
     /// <summary>
-    /// Writes the file of the chunks when the document asks for it, or removes the file of an earlier run when it does not. A file that cannot be
+    /// Writes the file of the chunks when the document asks for it, or removes the file of an earlier run when it does not. A file that
+    /// cannot be
     /// written is a warning: the Markdown is there, so the document does not fail.
     /// </summary>
     public static void Write(DocumentRecord document) =>
@@ -111,7 +114,8 @@ public static class ChunksWriter
         return name.Replace('\\', '/');
     }
 
-    /// <summary>The lines of the file: one chunk on each line, each line ends with LF. A document without chunks gives an empty text.</summary>
+    /// <summary>The lines of the file: one chunk on each line, each line ends with LF. A document without chunks gives an empty
+    /// text.</summary>
     public static string Render(DocumentRecord document) =>
         Render(document, MarkdownRenderer.MarkdownFileName(Path.GetFileNameWithoutExtension(document.SourcePath)), pages: null);
 
@@ -121,7 +125,8 @@ public static class ChunksWriter
         var path = RelativePath(document);
         var source = Path.GetFileName(document.SourcePath);
         var modified = document.Fingerprint.LastWriteUtcTicks > 0
-            ? new DateTime(document.Fingerprint.LastWriteUtcTicks, DateTimeKind.Utc).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)
+            ? new DateTime(document.Fingerprint.LastWriteUtcTicks, DateTimeKind.Utc).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'",
+                CultureInfo.InvariantCulture)
             : null;
         var images = document.Pages.Where(p => p.ImageFile.Length > 0).ToDictionary(p => p.Index, p => p.ImageFile);
 

@@ -113,7 +113,8 @@ public partial class PreviewWindow : Window
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e) => Dispatcher.BeginInvoke(UpdateControls);
 
-    private void OnFilesChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => Dispatcher.BeginInvoke(UpdateControls);
+    private void OnFilesChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+        => Dispatcher.BeginInvoke(UpdateControls);
 
     /// <summary>The files that the window can go through: the files of the list that have pages, in the order of the list.</summary>
     private List<FileItemViewModel> Neighbours() => [.. _viewModel.Files.Where(f => f.CanPreview || ReferenceEquals(f, _item))];
@@ -124,10 +125,12 @@ public partial class PreviewWindow : Window
         var index = files.IndexOf(_item);
         PrevFileButton.IsEnabled = index > 0;
         NextFileButton.IsEnabled = index >= 0 && index < files.Count - 1;
-        Title = index >= 0 && files.Count > 1 ? UiText.Get("Preview_TitleOf", _item.FileName, index + 1, files.Count) : UiText.Get("Preview_Title", _item.FileName);
+        Title = index >= 0 && files.Count > 1 ? UiText.Get("Preview_TitleOf", _item.FileName, index + 1, files.Count)
+            : UiText.Get("Preview_Title", _item.FileName);
 
         var document = _item.Source;
-        var canEdit = !_viewModel.IsRunning && document is not null && _viewModel.Step3 && _viewModel.Files.Contains(_item); // a past output that is not in the list has no marks
+        var canEdit = !_viewModel.IsRunning && document is not null && _viewModel.Step3 && _viewModel.Files.Contains(_item);
+        // a past output that is not in the list has no marks
         MarkPageButton.IsEnabled = canEdit && PageList.SelectedItem is PreviewItem { CanMark: true };
         MarkFailedButton.IsEnabled = canEdit && document!.Pages.Any(p => p.ReadsInStep3 && p.Step3 == PageStep3Status.Failed);
     }
@@ -260,7 +263,8 @@ public partial class PreviewWindow : Window
         _requestedPage = null;
         if (FollowBox.IsChecked == true && pages.Count > 0)
         {
-            var finished = vlmOn ? pages.LastOrDefault(p => !p.IsDeleted && p.Step3 is PageStep3Status.Done or PageStep3Status.Failed) : pages[^1];
+            var finished = vlmOn ? pages.LastOrDefault(p => !p.IsDeleted && p.Step3 is PageStep3Status.Done or PageStep3Status.Failed)
+                : pages[^1];
             target = finished?.Index ?? target;
         }
 
@@ -308,7 +312,8 @@ public partial class PreviewWindow : Window
         var rendered = RenderedRadio.IsChecked == true;
         var text = PagePreview.WithoutVlm(page.Markdown);
         var key = $"{_item.Source?.DocId}:{page.Index}";
-        // The Markdown of an extractor is the same for every page: its key has no page, so that it stays where it is when the page changes (FR-114).
+        // The Markdown of an extractor is the same for every page: its key has no page, so that it stays where it is when the page changes
+        // (FR-114).
         var textKey = _item.Source?.Extractor is null ? key : $"{_item.Source.DocId}:whole";
         TextPane.Show(text.Length > 0 ? text : UiText.Get("Preview_NoMarkdown"), folder, rendered, textKey);
         var vlm = page.Vlm ?? (page.Step3 == PageStep3Status.Failed ? UiText.Get("Preview_VlmFailed") : UiText.Get("Preview_NoVlm"));
@@ -499,7 +504,8 @@ public partial class PreviewWindow : Window
 
         // The point of the image under the pointer (as a fraction of the image) stays under it.
         var before = anchorInViewer is { } anchor && PageImage.ActualWidth > 0 && PageImage.ActualHeight > 0
-            ? (X: (ImageScroll.HorizontalOffset + anchor.X - Math.Max(0, (ImageScroll.ViewportWidth - PageImage.ActualWidth) / 2)) / PageImage.ActualWidth,
+            ? (X: (ImageScroll.HorizontalOffset + anchor.X - Math.Max(0, (ImageScroll.ViewportWidth - PageImage.ActualWidth) / 2))
+                / PageImage.ActualWidth,
                Y: (ImageScroll.VerticalOffset + anchor.Y) / PageImage.ActualHeight)
             : ((double X, double Y)?)null;
         _imageZoom = zoom;
@@ -507,7 +513,8 @@ public partial class PreviewWindow : Window
         if (before is { } fraction && anchorInViewer is { } at)
         {
             ImageScroll.UpdateLayout();
-            ImageScroll.ScrollToHorizontalOffset((fraction.X * PageImage.ActualWidth) - at.X + Math.Max(0, (ImageScroll.ViewportWidth - PageImage.ActualWidth) / 2));
+            ImageScroll.ScrollToHorizontalOffset((fraction.X * PageImage.ActualWidth) - at.X + Math.Max(0,
+                (ImageScroll.ViewportWidth - PageImage.ActualWidth) / 2));
             ImageScroll.ScrollToVerticalOffset((fraction.Y * PageImage.ActualHeight) - at.Y);
         }
     }
@@ -581,7 +588,8 @@ public partial class PreviewWindow : Window
 
         var down = e.Delta < 0;
         var scroller = ScrollerOf(e.OriginalSource as DependencyObject);
-        var canScroll = scroller is not null && (down ? scroller.VerticalOffset < scroller.ScrollableHeight - 0.5 : scroller.VerticalOffset > 0.5);
+        var canScroll = scroller is not null && (down ? scroller.VerticalOffset < scroller.ScrollableHeight - 0.5
+            : scroller.VerticalOffset > 0.5);
         if (canScroll)
         {
             WheelGesture.Scrolled();
@@ -656,7 +664,8 @@ public partial class PreviewWindow : Window
                     PageStep3Status.Running => "  ▶",
                     _ => "  …",
                 };
-            return $"{page.Index}  {MarkPortO.Core.Localization.PageLabel.Text(page.Label, System.Globalization.CultureInfo.CurrentUICulture)}{mark}";
+            return $"{page.Index}  "
+                + $"{MarkPortO.Core.Localization.PageLabel.Text(page.Label, System.Globalization.CultureInfo.CurrentUICulture)}{mark}";
         }
     }
 }

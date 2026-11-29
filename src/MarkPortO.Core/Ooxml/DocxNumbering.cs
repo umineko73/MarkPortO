@@ -78,7 +78,8 @@ internal sealed partial class DocxNumbering
 
         // A list that restarts its count by an override of its own does not continue the count of the list it is made from.
         var restarts = instance.Elements<LevelOverride>().Any(o => o.StartOverrideNumberingValue is not null);
-        var key = restarts ? "n" + numberId.Value.ToString(CultureInfo.InvariantCulture) : "a" + abstractId!.Value.ToString(CultureInfo.InvariantCulture);
+        var key = restarts ? "n" + numberId.Value.ToString(CultureInfo.InvariantCulture)
+            : "a" + abstractId!.Value.ToString(CultureInfo.InvariantCulture);
         if (!_counters.TryGetValue(key, out var counters))
         {
             _counters[key] = counters = new int?[Levels];
@@ -93,7 +94,8 @@ internal sealed partial class DocxNumbering
         var definition = LevelOf(instance, abstractNum, level);
         var format = definition?.NumberingFormat?.Val;
         var text = definition?.LevelText?.Val?.Value;
-        if (definition is null || string.IsNullOrEmpty(text) || format is null || format == NumberFormatValues.Bullet || format == NumberFormatValues.None)
+        if (definition is null || string.IsNullOrEmpty(text) || format is null || format == NumberFormatValues.Bullet
+            || format == NumberFormatValues.None)
         {
             return null;
         }
@@ -103,14 +105,16 @@ internal sealed partial class DocxNumbering
         {
             var index = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) - 1;
             var value = counters[index] ?? StartOf(instance, abstractNum, index);
-            var levelFormat = legal ? NumberFormatValues.Decimal : LevelOf(instance, abstractNum, index)?.NumberingFormat?.Val?.Value ?? NumberFormatValues.Decimal;
+            var levelFormat = legal ? NumberFormatValues.Decimal : LevelOf(instance, abstractNum, index)?.NumberingFormat?.Val?.Value
+                ?? NumberFormatValues.Decimal;
             return Format(value, levelFormat);
         });
         return label.Trim().Length == 0 ? null : label.Trim();
     }
 
     /// <summary>
-    /// The left indent (twips) of a list paragraph: its own, else its style's, else the one of its level in the list. Word nests a list by a style such as
+    /// The left indent (twips) of a list paragraph: its own, else its style's, else the one of its level in the list. Word nests a list by
+    /// a style such as
     /// "List Bullet 2", which is a list of its own at level 0 that is indented more, not a deeper level of the same list.
     /// </summary>
     public int ListIndent(Paragraph paragraph)
@@ -131,16 +135,19 @@ internal sealed partial class DocxNumbering
 
         var (numberId, level) = Resolve(paragraph);
         var instance = _numbering?.Elements<NumberingInstance>().FirstOrDefault(n => n.NumberID?.Value == numberId);
-        var abstractNum = _numbering?.Elements<AbstractNum>().FirstOrDefault(a => a.AbstractNumberId?.Value == instance?.AbstractNumId?.Val?.Value);
+        var abstractNum = _numbering?.Elements<AbstractNum>().FirstOrDefault(a
+            => a.AbstractNumberId?.Value == instance?.AbstractNumId?.Val?.Value);
         if (instance is null || abstractNum is null)
         {
             return 0;
         }
 
-        return ToInt(LevelOf(instance, abstractNum, Math.Clamp(level, 0, Levels - 1))?.PreviousParagraphProperties?.Indentation?.Left?.Value) ?? 0;
+        return ToInt(LevelOf(instance, abstractNum,
+            Math.Clamp(level, 0, Levels - 1))?.PreviousParagraphProperties?.Indentation?.Left?.Value) ?? 0;
     }
 
-    private static int? ToInt(string? twips) => int.TryParse(twips, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : null;
+    private static int? ToInt(string? twips) => int.TryParse(twips, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
+        ? value : null;
 
     // The list and the level of a paragraph: its own, else its style's, else the style it is based on.
     private (int? NumberId, int Level) Resolve(Paragraph paragraph)
@@ -199,7 +206,8 @@ internal sealed partial class DocxNumbering
     private int? LinkedLevel(int numberId, IEnumerable<string?> styleIds)
     {
         var instance = _numbering?.Elements<NumberingInstance>().FirstOrDefault(n => n.NumberID?.Value == numberId);
-        var abstractNum = _numbering?.Elements<AbstractNum>().FirstOrDefault(a => a.AbstractNumberId?.Value == instance?.AbstractNumId?.Val?.Value);
+        var abstractNum = _numbering?.Elements<AbstractNum>().FirstOrDefault(a
+            => a.AbstractNumberId?.Value == instance?.AbstractNumId?.Val?.Value);
         if (abstractNum is null)
         {
             return null;
@@ -207,7 +215,8 @@ internal sealed partial class DocxNumbering
 
         foreach (var styleId in styleIds)
         {
-            var linked = abstractNum.Elements<Level>().FirstOrDefault(l => string.Equals(l.ParagraphStyleIdInLevel?.Val?.Value, styleId, StringComparison.OrdinalIgnoreCase));
+            var linked = abstractNum.Elements<Level>().FirstOrDefault(l
+                => string.Equals(l.ParagraphStyleIdInLevel?.Val?.Value, styleId, StringComparison.OrdinalIgnoreCase));
             if (linked?.LevelIndex?.Value is { } index)
             {
                 return index;
@@ -225,7 +234,8 @@ internal sealed partial class DocxNumbering
 
     private static int StartOf(NumberingInstance instance, AbstractNum abstractNum, int level)
     {
-        var overridden = instance.Elements<LevelOverride>().FirstOrDefault(o => o.LevelIndex?.Value == level)?.StartOverrideNumberingValue?.Val?.Value;
+        var overridden = instance.Elements<LevelOverride>().FirstOrDefault(o
+            => o.LevelIndex?.Value == level)?.StartOverrideNumberingValue?.Val?.Value;
         return overridden ?? LevelOf(instance, abstractNum, level)?.StartNumberingValue?.Val?.Value ?? 1;
     }
 

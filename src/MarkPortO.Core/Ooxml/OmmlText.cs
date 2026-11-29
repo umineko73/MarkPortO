@@ -19,15 +19,18 @@ using DocumentFormat.OpenXml;
 namespace MarkPortO.Core.Ooxml;
 
 /// <summary>
-/// An equation of Word (OMML) as a line of text (FR-142): a fraction is <c>a/b</c> (<c>(a+1)/(b+2)</c> when a part is longer than one word), a power
-/// <c>x^2</c>, an index <c>x_i</c>, a root <c>√(x)</c>, a sum or an integral with its limits. The text of the parts alone (<c>ab</c> for a fraction)
+/// An equation of Word (OMML) as a line of text (FR-142): a fraction is <c>a/b</c> (<c>(a+1)/(b+2)</c> when a part is longer than one
+/// word), a power
+/// <c>x^2</c>, an index <c>x_i</c>, a root <c>√(x)</c>, a sum or an integral with its limits. The text of the parts alone (<c>ab</c> for a
+/// fraction)
 /// would read as another word.
 /// </summary>
 public static class OmmlText
 {
     public static string Of(OpenXmlElement math) => Linear(math).Trim();
 
-    private static OpenXmlElement? Part(OpenXmlElement element, string name) => element.ChildElements.FirstOrDefault(c => c.LocalName == name);
+    private static OpenXmlElement? Part(OpenXmlElement element, string name)
+        => element.ChildElements.FirstOrDefault(c => c.LocalName == name);
 
     private static string Of(OpenXmlElement element, string name) => Part(element, name) is { } part ? Linear(part) : string.Empty;
 
@@ -66,7 +69,8 @@ public static class OmmlText
                 var symbol = Attribute(naryProperties, "chr", "∫");
                 var lower = Of(element, "sub");
                 var upper = Of(element, "sup");
-                return symbol + (lower.Length > 0 ? "_" + Group(lower) : string.Empty) + (upper.Length > 0 ? "^" + Group(upper) : string.Empty) + " " + Of(element, "e");
+                return symbol + (lower.Length > 0 ? "_" + Group(lower) : string.Empty) + (upper.Length > 0
+                    ? "^" + Group(upper) : string.Empty) + " " + Of(element, "e");
             case "limLow":
                 return Group(Of(element, "e")) + "_" + Group(Of(element, "lim"));
             case "limUpp":

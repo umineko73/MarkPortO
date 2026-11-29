@@ -37,9 +37,11 @@ public sealed partial class MainViewModel
     public IReadOnlyList<string> WorkSetNames =>
         [.. _store.Current.WorkSets.OrderByDescending(w => w.OpenedAt ?? w.UpdatedAt).Select(w => w.Name)];
 
-    public bool WorkSetExists(string name) => _store.Current.WorkSets.Any(w => string.Equals(w.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
+    public bool WorkSetExists(string name) => _store.Current.WorkSets.Any(w
+        => string.Equals(w.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Saves the inputs, the output folder and the conditions on the screen as a work set (one of the same name is replaced). Also while a conversion runs.</summary>
+    /// <summary>Saves the inputs, the output folder and the conditions on the screen as a work set (one of the same name is replaced). Also
+    /// while a conversion runs.</summary>
     public void SaveWorkSet(string name)
     {
         var trimmed = name.Trim();
@@ -78,7 +80,8 @@ public sealed partial class MainViewModel
         }
     });
 
-    public void DeleteWorkSet(string name) => _store.Update(s => s.WorkSets.RemoveAll(w => string.Equals(w.Name, name, StringComparison.OrdinalIgnoreCase)));
+    public void DeleteWorkSet(string name)
+        => _store.Update(s => s.WorkSets.RemoveAll(w => string.Equals(w.Name, name, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>
     /// Opens a work set (FR-159): the inputs, the output folder and the conditions of the screen are first put back to empty and to the
@@ -87,7 +90,8 @@ public sealed partial class MainViewModel
     /// </summary>
     public bool OpenWorkSet(string name)
     {
-        if (IsRunning || _store.Current.WorkSets.FirstOrDefault(w => string.Equals(w.Name, name, StringComparison.OrdinalIgnoreCase)) is not { } set)
+        if (IsRunning || _store.Current.WorkSets.FirstOrDefault(w
+            => string.Equals(w.Name, name, StringComparison.OrdinalIgnoreCase)) is not { } set)
         {
             return false;
         }
@@ -177,7 +181,8 @@ public sealed partial class MainViewModel
         return Task.CompletedTask;
     }
 
-    /// <summary>Adds what was dropped on the list of inputs: folders, and the files of the supported kinds. Ignored while a conversion runs.</summary>
+    /// <summary>Adds what was dropped on the list of inputs: folders, and the files of the supported kinds. Ignored while a conversion
+    /// runs.</summary>
     public void DropInputs(IEnumerable<string> paths)
     {
         if (IsRunning)
@@ -185,10 +190,12 @@ public sealed partial class MainViewModel
             return;
         }
 
-        _ = AddInputsAsync([.. paths.Where(path => System.IO.Directory.Exists(path) || (System.IO.File.Exists(path) && IsSupportedFile(path)))]);
+        _ = AddInputsAsync([.. paths.Where(path => System.IO.Directory.Exists(path)
+            || (System.IO.File.Exists(path) && IsSupportedFile(path)))]);
     }
 
-    /// <summary>Sets the output folder to the folder that was dropped (for a file, the folder it is in). Ignored while a conversion runs.</summary>
+    /// <summary>Sets the output folder to the folder that was dropped (for a file, the folder it is in). Ignored while a conversion
+    /// runs.</summary>
     public void DropOutput(IEnumerable<string> paths)
     {
         if (IsRunning)
@@ -197,7 +204,8 @@ public sealed partial class MainViewModel
         }
 
         var path = paths.FirstOrDefault();
-        var folder = path is null ? null : System.IO.Directory.Exists(path) ? path : System.IO.File.Exists(path) ? System.IO.Path.GetDirectoryName(path) : null;
+        var folder = path is null ? null : System.IO.Directory.Exists(path) ? path
+            : System.IO.File.Exists(path) ? System.IO.Path.GetDirectoryName(path) : null;
         if (!string.IsNullOrEmpty(folder))
         {
             OutputFolder = folder;
@@ -244,7 +252,8 @@ public sealed partial class MainViewModel
 
     private void RaiseOptions()
     {
-        foreach (var name in new[] { nameof(XlsxOptionsEnabled), nameof(PptxOptionsEnabled), nameof(PdfOptionsEnabled), nameof(XlsxOptionsTip), nameof(PptxOptionsTip), nameof(PdfOptionsTip) })
+        foreach (var name in new[] { nameof(XlsxOptionsEnabled), nameof(PptxOptionsEnabled), nameof(PdfOptionsEnabled),
+            nameof(XlsxOptionsTip), nameof(PptxOptionsTip), nameof(PdfOptionsTip) })
         {
             Raise(name);
         }

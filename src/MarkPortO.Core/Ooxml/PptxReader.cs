@@ -37,37 +37,46 @@ public static class PptxReader
     /// <summary>The size of the slide (EMU), and whether the text of the shapes that are outside of it is written (FR-086).</summary>
     private sealed record SlideContext(long Width, long Height, bool IncludeOffSlide, PictureCollector? Pictures)
     {
-        /// <summary>The drawn shapes of the slide that is being read, to be cut out as one picture where they are near one another (FR-136).</summary>
+        /// <summary>The drawn shapes of the slide that is being read, to be cut out as one picture where they are near one another
+        /// (FR-136).</summary>
         public List<PendingCut>? Cuts { get; init; }
 
-        /// <summary>The pictures of the slide, written when the cuts are placed: one that lies within a cut shape is in its picture already (FR-133, FR-136).</summary>
+        /// <summary>The pictures of the slide, written when the cuts are placed: one that lies within a cut shape is in its picture already
+        /// (FR-133, FR-136).</summary>
         public List<PendingPicture> Pictures2 { get; init; } = [];
 
         /// <summary>Inside a group that is cut out as one picture: its pictures are in that picture.</summary>
         public bool InCutGroup { get; init; }
     }
 
-    /// <summary>A picture of the slide that is not yet written: where it is (EMU), how to collect it, its alternative text and the place of its mark in the body.</summary>
-    private sealed record PendingPicture((double Left, double Top, double Right, double Bottom)? Box, Func<string?> Collect, string? Description, int BodyIndex, bool Media = false);
+    /// <summary>A picture of the slide that is not yet written: where it is (EMU), how to collect it, its alternative text and the place of
+    /// its mark in the body.</summary>
+    private sealed record PendingPicture((double Left, double Top, double Right, double Bottom)? Box,
+        Func<string?> Collect, string? Description, int BodyIndex, bool Media = false);
 
-    /// <summary>A drawn shape that may be cut out: where it is on the slide (in EMU, with its turn), the place of its mark in the body, and its alternative text.</summary>
+    /// <summary>A drawn shape that may be cut out: where it is on the slide (in EMU, with its turn), the place of its mark in the body, and
+    /// its alternative text.</summary>
     private sealed record PendingCut(double X, double Y, double Width, double Height, double Degrees, string? Description, int BodyIndex);
 
     /// <summary>The mark of a cut that has been merged into the one before it (it is taken out of the body).</summary>
     private const string MergedCut = "merged";
 
     /// <param name="includeHidden">Include hidden slides (FR-010a).</param>
-    /// <param name="includeOffSlideText">Write the text of the shapes that lie outside the slide, as a quote of its own (FR-086); when false they are left out.</param>
+    /// <param name="includeOffSlideText">Write the text of the shapes that lie outside the slide, as a quote of its own (FR-086); when
+    /// false they are left out.</param>
     /// <param name="emphasis">Mark text in bold or italic (FR-101); a paragraph all in bold (italic), and a title, is not marked.</param>
-    /// <param name="pictures">Collects the pictures, which are then written with the mark of their file (FR-133); null: a picture is written by its alternative text only.</param>
-    public static IReadOnlyList<SlideContent> Read(string path, bool includeHidden, bool includeOffSlideText = true, bool emphasis = false, PictureCollector? pictures = null)
+    /// <param name="pictures">Collects the pictures, which are then written with the mark of their file (FR-133); null: a picture is
+    /// written by its alternative text only.</param>
+    public static IReadOnlyList<SlideContent> Read(string path, bool includeHidden, bool includeOffSlideText = true,
+        bool emphasis = false, PictureCollector? pictures = null)
     {
         OoxmlPackage.EnsureOpens(path, DocumentKind.Pptx);
         _marking = emphasis;
         try
         {
             using var document = PresentationDocument.Open(path, isEditable: false);
-            var presentationPart = document.PresentationPart ?? throw new InvalidDocumentException(Loc.T("The presentation has no main part."));
+            var presentationPart = document.PresentationPart
+                ?? throw new InvalidDocumentException(Loc.T("The presentation has no main part."));
             var slideIds = presentationPart.Presentation?.SlideIdList?.Elements<SlideId>().ToList() ?? [];
 
             var size = presentationPart.Presentation?.SlideSize;
@@ -106,7 +115,8 @@ public static class PptxReader
         return
         [
             .. (presentationPart.Presentation?.SlideIdList?.Elements<SlideId>() ?? [])
-                .Select(id => presentationPart.GetPartById(id.RelationshipId!.Value!) is SlidePart part && part.Slide?.Show?.Value == false),
+                .Select(id => presentationPart.GetPartById(id.RelationshipId!.Value!) is SlidePart part
+                    && part.Slide?.Show?.Value == false),
         ];
     }
 
@@ -125,7 +135,8 @@ public static class PptxReader
 
         // Charts and SmartArt of the slide, then the speaker notes (FR-072).
         var hiddenCharts = HiddenObjects.HiddenChartIds(part.Slide);
-        foreach (var chart in part.ChartParts.Where(c => !hiddenCharts.Contains(part.GetIdOfPart(c))).Select(ChartReader.Read).OfType<ChartInfo>())
+        foreach (var chart in part.ChartParts.Where(c
+            => !hiddenCharts.Contains(part.GetIdOfPart(c))).Select(ChartReader.Read).OfType<ChartInfo>())
         {
             body.Add(chart.ToMarkdown());
         }
@@ -162,8 +173,10 @@ public static class PptxReader
         return new SlideContent(number, hidden, title, markdown.ToString());
     }
 
-    // off: the container is outside the slide. check: the position of the shapes is the position on the slide (not inside a group, where it is the group's own).
-    private static void Walk(OpenXmlElement container, ref string title, List<string> body, SlidePart part, SlideContext context, bool off, bool check)
+    // off: the container is outside the slide. check: the position of the shapes is the position on the slide (not inside a group, where it
+    // is the group's own).
+    private static void Walk(OpenXmlElement container, ref string title, List<string> body, SlidePart part,
+        SlideContext context, bool off, bool check)
     {
         foreach (var element in container.ChildElements)
         {
@@ -176,7 +189,8 @@ public static class PptxReader
             switch (element)
             {
                 case AlternateContent alternate:
-                    // A shape that older versions cannot show (an equation, whose Fallback is only its picture): the Choice is the shape itself.
+                    // A shape that older versions cannot show (an equation, whose Fallback is only its picture): the Choice is the shape
+                    // itself.
                     if (alternate.Elements<AlternateContentChoice>().FirstOrDefault() is { } choice)
                     {
                         Walk(choice, ref title, body, part, context, off, check);
@@ -184,12 +198,14 @@ public static class PptxReader
 
                     break;
                 case Shape shape:
-                    if (!(off || (check && IsOffSlide(shape.ShapeProperties?.Transform2D?.Offset, shape.ShapeProperties?.Transform2D?.Extents, context))))
+                    if (!(off || (check && IsOffSlide(shape.ShapeProperties?.Transform2D?.Offset,
+                        shape.ShapeProperties?.Transform2D?.Extents, context))))
                     {
                         // A drawn shape on the slide is cut out of the image of the slide, before its text (FR-136).
                         if (check && IsDrawnShape(shape))
                         {
-                            AddShapeCut(shape.ShapeProperties?.Transform2D, shape.NonVisualShapeProperties?.NonVisualDrawingProperties?.Description?.Value, body, context);
+                            AddShapeCut(shape.ShapeProperties?.Transform2D,
+                                shape.NonVisualShapeProperties?.NonVisualDrawingProperties?.Description?.Value, body, context);
                         }
 
                         ReadShape(shape, ref title, body, part);
@@ -201,7 +217,8 @@ public static class PptxReader
 
                     break;
                 case GraphicFrame frame:
-                    if (context.IncludeOffSlide || !(off || (check && IsOffSlide(frame.Transform?.Offset, frame.Transform?.Extents, context))))
+                    if (context.IncludeOffSlide
+                        || !(off || (check && IsOffSlide(frame.Transform?.Offset, frame.Transform?.Extents, context))))
                     {
                         ReadTable(frame, body, part);
                     }
@@ -209,16 +226,20 @@ public static class PptxReader
                     break;
                 case ConnectionShape connector:
                     // A connector has no text; a long one that is not straight across (a diagonal) is a drawn shape too (FR-136).
-                    if (check && !off && !IsOffSlide(connector.ShapeProperties?.Transform2D?.Offset, connector.ShapeProperties?.Transform2D?.Extents, context))
+                    if (check && !off && !IsOffSlide(connector.ShapeProperties?.Transform2D?.Offset,
+                        connector.ShapeProperties?.Transform2D?.Extents, context))
                     {
-                        AddShapeCut(connector.ShapeProperties?.Transform2D, connector.NonVisualConnectionShapeProperties?.NonVisualDrawingProperties?.Description?.Value, body, context);
+                        AddShapeCut(connector.ShapeProperties?.Transform2D,
+                            connector.NonVisualConnectionShapeProperties?.NonVisualDrawingProperties?.Description?.Value, body, context);
                     }
 
                     break;
                 case GroupShape group:
-                    var groupOff = off || (check && IsOffSlide(group.GroupShapeProperties?.TransformGroup?.Offset, group.GroupShapeProperties?.TransformGroup?.Extents, context));
+                    var groupOff = off || (check && IsOffSlide(group.GroupShapeProperties?.TransformGroup?.Offset,
+                        group.GroupShapeProperties?.TransformGroup?.Extents, context));
 
-                    // A group on the slide is cut out as one picture, before the texts of its shapes (FR-136); its shapes are not cut out one by one.
+                    // A group on the slide is cut out as one picture, before the texts of its shapes (FR-136); its shapes are not cut out
+                    // one by one.
                     if (check && !groupOff)
                     {
                         var transform = group.GroupShapeProperties?.TransformGroup;
@@ -231,18 +252,22 @@ public static class PptxReader
                         // The pictures in a group that is cut out are in the picture of the group.
                         var groupSize = group.GroupShapeProperties?.TransformGroup?.Extents;
                         var cutAsGroup = check && !groupOff && context.Cuts is not null
-                            && groupSize?.Cx?.Value >= PictureCollector.MinShapeSidePoints * EmuPerPoint && groupSize.Cy?.Value >= PictureCollector.MinShapeSidePoints * EmuPerPoint;
-                        Walk(group, ref title, body, part, cutAsGroup ? context with { InCutGroup = true } : context, groupOff, check: false);
+                            && groupSize?.Cx?.Value >= PictureCollector.MinShapeSidePoints * EmuPerPoint
+                                && groupSize.Cy?.Value >= PictureCollector.MinShapeSidePoints * EmuPerPoint;
+                        Walk(group, ref title, body, part, cutAsGroup ? context with { InCutGroup = true } : context,
+                            groupOff, check: false);
                     }
 
                     break;
                 case Picture picture:
-                    if (!context.IncludeOffSlide && (off || (check && IsOffSlide(picture.ShapeProperties?.Transform2D?.Offset, picture.ShapeProperties?.Transform2D?.Extents, context))))
+                    if (!context.IncludeOffSlide && (off || (check && IsOffSlide(picture.ShapeProperties?.Transform2D?.Offset,
+                        picture.ShapeProperties?.Transform2D?.Extents, context))))
                     {
                         break;
                     }
 
-                    // A picture is written by its alternative text (FR-072), and with the mark of its file when the pictures are saved (FR-133).
+                    // A picture is written by its alternative text (FR-072), and with the mark of its file when the pictures are saved
+                    // (FR-133).
                     // A video or a sound is not a picture: the picture of it is only its cover.
                     var drawingProperties = picture.NonVisualPictureProperties?.NonVisualDrawingProperties;
                     if (context.InCutGroup)
@@ -296,23 +321,28 @@ public static class PptxReader
         AddShapeCut(transform?.Offset, transform?.Extents, transform?.Rotation?.Value, description, body, context);
 
     /// <summary>
-    /// Notes a drawn shape that may be cut out of the image of the slide (FR-136). Its mark is written by <see cref="PlaceShapeCuts"/> when the whole slide
+    /// Notes a drawn shape that may be cut out of the image of the slide (FR-136). Its mark is written by <see cref="PlaceShapeCuts"/> when
+    /// the whole slide
     /// has been read, because shapes that are near one another are cut out as one picture.
     /// </summary>
-    private static void AddShapeCut(A.Offset? offset, A.Extents? extents, int? rotation, string? description, List<string> body, SlideContext context)
+    private static void AddShapeCut(A.Offset? offset, A.Extents? extents, int? rotation, string? description,
+        List<string> body, SlideContext context)
     {
         if (context.Cuts is null || offset?.X is null || offset.Y is null || extents?.Cx is null || extents.Cy is null)
         {
             return;
         }
 
-        context.Cuts.Add(new PendingCut(offset.X.Value, offset.Y.Value, extents.Cx.Value, extents.Cy.Value, (rotation ?? 0) / 60000.0, description, body.Count));
+        context.Cuts.Add(new PendingCut(offset.X.Value, offset.Y.Value, extents.Cx.Value, extents.Cy.Value,
+            (rotation ?? 0) / 60000.0, description, body.Count));
         body.Add(string.Empty); // the place of its mark
     }
 
     /// <summary>
-    /// Writes the marks of the drawn shapes of a slide. Shapes that are within <see cref="PictureCollector.GroupGapPoints"/> of one another (a loose group: boxes and the arrows
-    /// between them) are cut out as one picture, in the place of the first of them. A shape that is alone is cut out when it is half an inch or more on each side;
+    /// Writes the marks of the drawn shapes of a slide. Shapes that are within <see cref="PictureCollector.GroupGapPoints"/> of one another
+    /// (a loose group: boxes and the arrows
+    /// between them) are cut out as one picture, in the place of the first of them. A shape that is alone is cut out when it is half an
+    /// inch or more on each side;
     /// a shape that covers most of the slide (a background) is always alone.
     /// </summary>
     private static void PlaceShapeCuts(List<string> body, SlideContext context)
@@ -338,16 +368,19 @@ public static class PptxReader
             return (Left: centreX - width / 2, Top: centreY - height / 2, Right: centreX + width / 2, Bottom: centreY + height / 2);
         }).ToList();
 
-        // A picture is near shapes, or near another picture, as a shape is: they are cut out together. A video, or a picture without a place, stays alone.
+        // A picture is near shapes, or near another picture, as a shape is: they are cut out together. A video, or a picture without a
+        // place, stays alone.
         var cutCount = cuts.Count;
         foreach (var picture in context.Pictures2)
         {
             boxes.Add(picture.Box is { } pictureBox && !picture.Media ? pictureBox : (double.NaN, double.NaN, double.NaN, double.NaN));
         }
 
-        bool Backdrop(int i) => (boxes[i].Right - boxes[i].Left) * (boxes[i].Bottom - boxes[i].Top) >= BackdropShare * context.Width * context.Height;
+        bool Backdrop(int i) => (boxes[i].Right - boxes[i].Left) * (boxes[i].Bottom - boxes[i].Top) >= BackdropShare
+            * context.Width * context.Height;
 
-        // Shapes that are near one another are one cluster (ShapeGrouping: on the same row however far apart across); a background stays alone.
+        // Shapes that are near one another are one cluster (ShapeGrouping: on the same row however far apart across); a background stays
+        // alone.
         var clusters = ShapeGrouping.Groups([.. boxes.Select(b => (b.Top, b.Bottom))], gap, i => !pictures.GroupShapes || Backdrop(i));
 
         var consumed = new HashSet<int>(); // the pictures that are in the picture of a cluster
@@ -370,7 +403,8 @@ public static class PptxReader
                 var only = cuts[list[0]];
                 area = only.Width < minimum || only.Height < minimum
                     ? null
-                    : ShapeAreas.Of(only.X, only.Y, only.Width, only.Height, only.Degrees, RoomPoints * EmuPerPoint, context.Width, context.Height);
+                    : ShapeAreas.Of(only.X, only.Y, only.Width, only.Height, only.Degrees, RoomPoints * EmuPerPoint,
+                        context.Width, context.Height);
             }
             else
             {
@@ -410,9 +444,11 @@ public static class PptxReader
             }
 
             var picture = context.Pictures2[k];
-            var inside = picture.Box is { } b && placed.Any(p => b.Left >= p.Left - gap / 4 && b.Top >= p.Top - gap / 4 && b.Right <= p.Right + gap / 4 && b.Bottom <= p.Bottom + gap / 4);
+            var inside = picture.Box is { } b && placed.Any(p => b.Left >= p.Left - gap / 4 && b.Top >= p.Top - gap / 4
+                && b.Right <= p.Right + gap / 4 && b.Bottom <= p.Bottom + gap / 4);
             var mark = inside ? null : picture.Collect();
-            var markdown = inside ? string.Empty : PictureCollector.Markdown(picture.Description, mark, picture.Box is { } wide ? PictureCollector.PixelsOfEmu(wide.Right - wide.Left) : null);
+            var markdown = inside ? string.Empty : PictureCollector.Markdown(picture.Description,
+                mark, picture.Box is { } wide ? PictureCollector.PixelsOfEmu(wide.Right - wide.Left) : null);
             body[picture.BodyIndex] = markdown.Length > 0 ? markdown : MergedCut;
         }
 
@@ -431,7 +467,8 @@ public static class PptxReader
         picture.NonVisualPictureProperties?.ApplicationNonVisualDrawingProperties?.Descendants<OpenXmlElement>()
             .Any(e => e.LocalName is "videoFile" or "audioFile" or "quickTimeFile" or "media") == true;
 
-    // A shape that lies wholly outside the slide: a memo on the pasteboard. A shape that is partly on the slide is seen on it, so it is not one.
+    // A shape that lies wholly outside the slide: a memo on the pasteboard. A shape that is partly on the slide is seen on it, so it is not
+    // one.
     private static bool IsOffSlide(A.Offset? offset, A.Extents? extents, SlideContext context)
     {
         if (offset?.X is null || offset.Y is null || extents?.Cx is null || extents.Cy is null)
@@ -449,7 +486,8 @@ public static class PptxReader
         var ignoredTitle = string.Empty;
         var lines = new List<string>();
         ReadShape(shape, ref ignoredTitle, lines, part);
-        var texts = lines.SelectMany(block => block.Split('\n')).Select(line => line.Trim().TrimStart('-', ' ')).Where(line => line.Length > 0).ToList();
+        var texts = lines.SelectMany(block => block.Split('\n')).Select(line => line.Trim().TrimStart('-', ' ')).Where(line
+            => line.Length > 0).ToList();
         if (texts.Count == 0 && ignoredTitle.Length > 0)
         {
             texts.Add(MarkdownText.Escape(ignoredTitle));
@@ -479,7 +517,8 @@ public static class PptxReader
                 continue;
             }
 
-            lines.AddRange(shape.TextBody.Elements<A.Paragraph>().Select(p => ParagraphText(p).Trim().Replace("\n", " ", StringComparison.Ordinal)).Where(t => t.Length > 0));
+            lines.AddRange(shape.TextBody.Elements<A.Paragraph>().Select(p
+                => ParagraphText(p).Trim().Replace("\n", " ", StringComparison.Ordinal)).Where(t => t.Length > 0));
         }
 
         return lines.Count == 0 ? string.Empty : string.Join("\n>\n", lines.Select(l => "> **Notes**: " + MarkdownText.Escape(l)));
@@ -496,7 +535,8 @@ public static class PptxReader
                     .Select(e => e.InnerText)).Trim())
             .Where(t => t.Length > 0)
             .ToList();
-        return lines.Count == 0 ? string.Empty : string.Join("\n", lines.Select(l => "- " + MarkdownText.Escape(l).Replace("\n", " ", StringComparison.Ordinal)));
+        return lines.Count == 0 ? string.Empty
+            : string.Join("\n", lines.Select(l => "- " + MarkdownText.Escape(l).Replace("\n", " ", StringComparison.Ordinal)));
     }
 
     private static void ReadShape(Shape shape, ref string title, List<string> body, SlidePart part)
@@ -588,7 +628,8 @@ public static class PptxReader
         }
         else
         {
-            // The paragraphs of a text box are paragraphs (a blank line between them: one newline joins them in Markdown); the items of a list go together.
+            // The paragraphs of a text box are paragraphs (a blank line between them: one newline joins them in Markdown); the items of a
+            // list go together.
             var text = new StringBuilder(lines[0]);
             for (var i = 1; i < lines.Count; i++)
             {
@@ -614,7 +655,8 @@ public static class PptxReader
             rows.Add([.. row.Elements<A.TableCell>().Select(cell =>
                 cell.VerticalMerge?.Value == true ? MarkdownText.MergedUp
                 : cell.HorizontalMerge?.Value == true ? MarkdownText.MergedLeft
-                    : string.Join('\n', cell.TextBody?.Elements<A.Paragraph>().Select(p => ParagraphText(p, part).Trim()).Where(t => t.Length > 0) ?? []))]);
+                    : string.Join('\n', cell.TextBody?.Elements<A.Paragraph>().Select(p => ParagraphText(p, part).Trim()).Where(t
+                        => t.Length > 0) ?? []))]);
         }
 
         // FR-060: the first row is a header when the table has the "header row" option.
@@ -640,7 +682,8 @@ public static class PptxReader
     // A paragraph of code: not a list item, and all its text in a fixed-width font.
     private static bool IsCodeParagraph(A.Paragraph paragraph)
     {
-        if (paragraph.ParagraphProperties?.GetFirstChild<A.CharacterBullet>() is not null || paragraph.ParagraphProperties?.GetFirstChild<A.AutoNumberedBullet>() is not null)
+        if (paragraph.ParagraphProperties?.GetFirstChild<A.CharacterBullet>() is not null
+            || paragraph.ParagraphProperties?.GetFirstChild<A.AutoNumberedBullet>() is not null)
         {
             return false;
         }
@@ -669,7 +712,8 @@ public static class PptxReader
         return builder.ToString().Split('\n');
     }
 
-    // Whether the slides that are being read are written with the marks of bold and italic (set by Read; the reading of a file is on one thread).
+    // Whether the slides that are being read are written with the marks of bold and italic (set by Read; the reading of a file is on one
+    // thread).
     [ThreadStatic]
     private static bool _marking;
 
@@ -691,7 +735,8 @@ public static class PptxReader
             switch (child)
             {
                 case A.Run run when part is not null && LinkOf(run, part) is { } address && run.Text?.Text is { Length: > 0 } label:
-                    builder.Append('[').Append(Marked(run, part, label.Replace("]", "\\]", StringComparison.Ordinal), boldAllowed, italicAllowed)).Append("](").Append(address).Append(')');
+                    builder.Append('[').Append(Marked(run, part, label.Replace("]", "\\]", StringComparison.Ordinal),
+                        boldAllowed, italicAllowed)).Append("](").Append(address).Append(')');
                     break;
                 case A.Run run:
                     builder.Append(Marked(run, part, run.Text?.Text ?? string.Empty, boldAllowed, italicAllowed));
@@ -717,7 +762,8 @@ public static class PptxReader
         return part is null ? builder.ToString() : CodeText.Merge(TextEmphasis.Merge(Strikethrough.Merge(builder.ToString())));
     }
 
-    // A run with a strikethrough is written between ~~ (FR-092), bold between ** and italic between * (FR-101); in the plain text (no slide part) it is as it is.
+    // A run with a strikethrough is written between ~~ (FR-092), bold between ** and italic between * (FR-101); in the plain text (no slide
+    // part) it is as it is.
     private static string Marked(A.Run run, SlidePart? part, string text, bool boldAllowed, bool italicAllowed)
     {
         if (part is null)
@@ -729,7 +775,8 @@ public static class PptxReader
         {
             // Code is code: no bold or italic in it.
             text = CodeText.Wrap(text);
-            return run.RunProperties?.Strike?.Value is { } codeStrike && codeStrike != A.TextStrikeValues.NoStrike ? Strikethrough.Wrap(text) : text;
+            return run.RunProperties?.Strike?.Value is { } codeStrike && codeStrike != A.TextStrikeValues.NoStrike
+                ? Strikethrough.Wrap(text) : text;
         }
 
         if (italicAllowed && IsItalic(run))

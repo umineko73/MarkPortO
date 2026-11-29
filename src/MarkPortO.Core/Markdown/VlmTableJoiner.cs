@@ -21,19 +21,24 @@ using MarkPortO.Core.Localization;
 namespace MarkPortO.Core.Markdown;
 
 /// <summary>
-/// Joins a table that runs over several pages in the results of the VLM (FR-089). The VLM reads one page at a time, so the rows of the later
-/// pages come as a table of their own (often with the header row written again, or without any header, which is no table at all), and the marks of the
-/// pages (the page, the VLM block, the usage) stand between the parts. Here the rows of the later pages are put under the table of the page where it
+/// Joins a table that runs over several pages in the results of the VLM (FR-089). The VLM reads one page at a time, so the rows of the
+/// later
+/// pages come as a table of their own (often with the header row written again, or without any header, which is no table at all), and the
+/// marks of the
+/// pages (the page, the VLM block, the usage) stand between the parts. Here the rows of the later pages are put under the table of the page
+/// where it
 /// starts, so that the marks come after the whole table, and the later page says where its rows went.
 /// </summary>
 /// <remarks>
-/// Which pages go on with a table is known from the text that Step1 took (FR-078: the part of a table on a later page). Only a page whose result
+/// Which pages go on with a table is known from the text that Step1 took (FR-078: the part of a table on a later page). Only a page whose
+/// result
 /// starts with table lines, after a page whose result ends with table lines, with the same number of columns, is joined.
 /// </remarks>
 internal static partial class VlmTableJoiner
 {
     /// <summary>
-    /// The result of the pages that changed (the page that holds the whole table, and the pages that gave rows to it), by the number of the page.
+    /// The result of the pages that changed (the page that holds the whole table, and the pages that gave rows to it), by the number of the
+    /// page.
     /// A page that is not in it keeps its result as it is.
     /// </summary>
     public static IReadOnlyDictionary<int, string> Join(DocumentRecord document, IReadOnlyList<int> effectivePages, string language)
@@ -43,7 +48,8 @@ internal static partial class VlmTableJoiner
         var codeContinuation = new HashSet<int>();
         for (var i = 0; i < document.Blocks.Count; i++)
         {
-            if (document.Blocks[i] is { Kind: BlockKind.Table or BlockKind.SheetTable, JoinedToPage: not null } && document.Step1Tables == Step1TablesMode.Off)
+            if (document.Blocks[i] is { Kind: BlockKind.Table or BlockKind.SheetTable, JoinedToPage: not null }
+                && document.Step1Tables == Step1TablesMode.Off)
             {
                 continuation.Add(effectivePages[i]);
             }
@@ -86,7 +92,8 @@ internal static partial class VlmTableJoiner
                 string merged = string.Empty;
                 if (continuation.Contains(page.Index) && AlreadyWritten(page, holder, TextOf(holder)))
                 {
-                    // The VLM was given the rows of this page with the page where the table starts, and wrote them there: if it wrote them here
+                    // The VLM was given the rows of this page with the page where the table starts, and wrote them there: if it wrote them
+                    // here
                     // again, they are taken off.
                     merged = TextOf(holder);
                     rest = string.Join('\n', lines[leading..]).Trim('\n', '\r', ' ');
@@ -97,15 +104,18 @@ internal static partial class VlmTableJoiner
                     rest = string.Join('\n', lines[leading..]).Trim('\n', '\r', ' ');
                     note = "> " + Loc.M("The rows of this table are joined to the table on page {0}.", language, ownerPage);
                 }
-                else if (codeContinuation.Contains(page.Index) && page.CodeWrittenBefore && holder.ContinuedCodeSent && EndsWithCode(TextOf(holder)))
+                else if (codeContinuation.Contains(page.Index) && page.CodeWrittenBefore && holder.ContinuedCodeSent
+                    && EndsWithCode(TextOf(holder)))
                 {
-                    // The rest of a code block was given with the page where it starts, and written there: a code block at the top of this page is
+                    // The rest of a code block was given with the page where it starts, and written there: a code block at the top of this
+                    // page is
                     // the same lines written again, and is taken off.
                     merged = TextOf(holder);
                     rest = WithoutLeadingCode(page.VlmText.Trim());
                     note = "> " + Loc.M("The rest of this code is joined to the code on page {0}.", language, ownerPage);
                 }
-                else if (paragraphContinuation.Contains(page.Index) && ParagraphJoin.TryJoin(TextOf(holder), page.VlmText.Trim(), out merged, out var remainder))
+                else if (paragraphContinuation.Contains(page.Index) && ParagraphJoin.TryJoin(TextOf(holder),
+                    page.VlmText.Trim(), out merged, out var remainder))
                 {
                     rest = remainder;
                     note = "> " + Loc.M("The rest of this paragraph is joined to the paragraph on page {0}.", language, ownerPage);
@@ -137,8 +147,10 @@ internal static partial class VlmTableJoiner
     }
 
     /// <summary>
-    /// The rows of the page are already in the table of the page where it starts: that page was read with them in its text, this page was told so, and the
-    /// result of that page ends with a table that is long enough to hold them (the header row, the separator and a row of its own besides). If the VLM left
+    /// The rows of the page are already in the table of the page where it starts: that page was read with them in its text, this page was
+    /// told so, and the
+    /// result of that page ends with a table that is long enough to hold them (the header row, the separator and a row of its own besides).
+    /// If the VLM left
     /// them out, the rows of this page are joined as usual.
     /// </summary>
     private static bool AlreadyWritten(PageRecord page, PageRecord holder, string holderText)
@@ -158,7 +170,8 @@ internal static partial class VlmTableJoiner
         return count >= holder.ContinuedRowsSent + 3;
     }
 
-    /// <summary>The rows of <paramref name="lines"/> (the start of the result of the next page) are put under the table at the end of <paramref name="ownerText"/>.</summary>
+    /// <summary>The rows of <paramref name="lines"/> (the start of the result of the next page) are put under the table at the end of
+    /// <paramref name="ownerText"/>.</summary>
     internal static bool TryJoin(string ownerText, string[] lines, out string merged)
     {
         merged = ownerText;
@@ -304,7 +317,8 @@ internal static partial class VlmTableJoiner
         a.Count == b.Count && a.Zip(b).All(pair => Normalize(pair.First) == Normalize(pair.Second));
 
     /// <summary>
-    /// A header that is written again: the same cells, except one when there are three columns or more. The VLM reads the header of a page from its
+    /// A header that is written again: the same cells, except one when there are three columns or more. The VLM reads the header of a page
+    /// from its
     /// image, where a header of two rows or of joined cells ("数量" under "設置") is another text than in the first page.
     /// </summary>
     private static bool SameHeader(List<string> a, List<string> b)

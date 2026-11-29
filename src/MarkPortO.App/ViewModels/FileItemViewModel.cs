@@ -28,7 +28,8 @@ public sealed class FileItemViewModel : ObservableObject
 
     private readonly Func<string> _outputRoot;
 
-    /// <param name="outputRoot">The output folder that is set now; the column of the output shows the folder of the document under it.</param>
+    /// <param name="outputRoot">The output folder that is set now; the column of the output shows the folder of the document under
+    /// it.</param>
     public FileItemViewModel(FileRow row, Func<string>? outputRoot = null)
     {
         _row = row;
@@ -99,7 +100,8 @@ public sealed class FileItemViewModel : ObservableObject
         }
     }
 
-    /// <summary>The Markdown to open: with an xlsx written sheet by sheet (FR-153) there are several, so the output folder is opened.</summary>
+    /// <summary>The Markdown to open: with an xlsx written sheet by sheet (FR-153) there are several, so the output folder is
+    /// opened.</summary>
     public string MarkdownPath => IsPerSheet ? OutputFolderPath : NamedFile(MarkdownRenderer.MarkdownFileName);
 
     public string VlmPath => IsPerSheet ? OutputFolderPath : NamedFile(MarkdownRenderer.VlmFileName);
@@ -124,7 +126,8 @@ public sealed class FileItemViewModel : ObservableObject
     /// <summary>The reason of a failure.</summary>
     public string Message => _row.Message;
 
-    /// <summary>The state of the document that the row was made from, for the preview (FR-068). Null for a row of the file list that has no record yet.</summary>
+    /// <summary>The state of the document that the row was made from, for the preview (FR-068). Null for a row of the file list that has no
+    /// record yet.</summary>
     public MarkPortO.Core.Jobs.Models.DocumentRecord? Source => _row.Source;
 
     /// <summary>The preview can be opened when the document has pages (Step 1 has made them).</summary>
@@ -139,8 +142,10 @@ public sealed class FileItemViewModel : ObservableObject
     /// <summary>The pages, for the detail view.</summary>
     public IReadOnlyList<PageRow> Pages => _row.Pages;
 
-    /// <summary>The colour of the mark before the state: <c>done</c>, <c>partly</c> (some pages failed), <c>failed</c>, <c>running</c> or <c>idle</c>.</summary>
-    public string StateKind => Entry is { State: not (FileState.Done or FileState.DonePartlyFailed or FileState.Failed) } ? "idle" : _row.State switch
+    /// <summary>The colour of the mark before the state: <c>done</c>, <c>partly</c> (some pages failed), <c>failed</c>, <c>running</c> or
+    /// <c>idle</c>.</summary>
+    public string StateKind => Entry is { State: not (FileState.Done or FileState.DonePartlyFailed or FileState.Failed) }
+        ? "idle" : _row.State switch
     {
         FileDisplayState.Done => "done",
         FileDisplayState.DoneWithPageFailures => "partly",
@@ -156,7 +161,8 @@ public sealed class FileItemViewModel : ObservableObject
     public double Step3Percent => _row.Step3Total > 0 ? 100.0 * Math.Min(_row.Step3Read, _row.Step3Total) / _row.Step3Total : 0;
 
     /// <summary>
-    /// The usage in short: the total of the tokens (and the cost), or the text as it is (<c>none (not sent)</c>, <c>unavailable</c>). The whole of it is in
+    /// The usage in short: the total of the tokens (and the cost), or the text as it is (<c>none (not sent)</c>, <c>unavailable</c>). The
+    /// whole of it is in
     /// <see cref="UsageText"/>, shown as the tooltip.
     /// </summary>
     public string UsageShort => ShortUsage(_row.UsageText);
@@ -169,7 +175,8 @@ public sealed class FileItemViewModel : ObservableObject
             return usage;
         }
 
-        var tokens = long.Parse(total.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture).ToString("N0", System.Globalization.CultureInfo.CurrentCulture);
+        var tokens = long.Parse(total.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture).ToString("N0",
+            System.Globalization.CultureInfo.CurrentCulture);
         var cost = System.Text.RegularExpressions.Regex.Match(usage, @"\bcost=(\S+)");
         return cost.Success ? $"{tokens} tokens  {cost.Groups[1].Value}" : $"{tokens} tokens";
     }

@@ -43,7 +43,8 @@ public sealed class AppSettings
     /// <summary>External commands that write Markdown for a file (FR-110).</summary>
     public List<ExtractorProfile> Extractors { get; set; } = [];
 
-    /// <summary>The presets of the conversion that the user saved (FR-151); the built-in ones are in <see cref="ConversionPreset.BuiltIn"/>.</summary>
+    /// <summary>The presets of the conversion that the user saved (FR-151); the built-in ones are in
+    /// <see cref="ConversionPreset.BuiltIn"/>.</summary>
     public List<ConversionPreset> Presets { get; set; } = [];
 
     /// <summary>The preset that was chosen last (FR-151); empty when none was ("custom").</summary>
@@ -90,7 +91,8 @@ public sealed class AppSettings
 
         if (Images.Dpi is < SettingsLimits.MinDpi or > SettingsLimits.MaxDpi)
         {
-            errors.Add(Loc.T("images.dpi: must be between {0} and {1} (was {2}).", SettingsLimits.MinDpi, SettingsLimits.MaxDpi, Images.Dpi));
+            errors.Add(Loc.T("images.dpi: must be between {0} and {1} (was {2}).", SettingsLimits.MinDpi,
+                SettingsLimits.MaxDpi, Images.Dpi));
         }
 
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -138,7 +140,8 @@ public sealed class AppSettings
 
             if (connection.MaxImageSide != 0 && connection.MaxImageSide < SettingsLimits.MinImageSide)
             {
-                errors.Add(Loc.T("{0}.maxImageSide: must be 0 or at least {1} (was {2}).", prefix, SettingsLimits.MinImageSide, connection.MaxImageSide));
+                errors.Add(Loc.T("{0}.maxImageSide: must be 0 or at least {1} (was {2}).", prefix,
+                    SettingsLimits.MinImageSide, connection.MaxImageSide));
             }
 
             if (connection.MaxLinesPerRead < 0)
@@ -148,7 +151,8 @@ public sealed class AppSettings
 
             if (connection.TimeoutSeconds is < SettingsLimits.MinTimeoutSeconds or > SettingsLimits.MaxTimeoutSeconds)
             {
-                errors.Add(Loc.T("{0}.timeoutSeconds: must be between {1} and {2} (was {3}).", prefix, SettingsLimits.MinTimeoutSeconds, SettingsLimits.MaxTimeoutSeconds, connection.TimeoutSeconds));
+                errors.Add(Loc.T("{0}.timeoutSeconds: must be between {1} and {2} (was {3}).", prefix,
+                    SettingsLimits.MinTimeoutSeconds, SettingsLimits.MaxTimeoutSeconds, connection.TimeoutSeconds));
             }
         }
 
@@ -167,7 +171,8 @@ public sealed class AppSettings
 
             if (preset.Dpi is < SettingsLimits.MinDpi or > SettingsLimits.MaxDpi)
             {
-                errors.Add(Loc.T("presets: the DPI of '{0}' must be between {1} and {2} (was {3}).", preset.Name, SettingsLimits.MinDpi, SettingsLimits.MaxDpi, preset.Dpi));
+                errors.Add(Loc.T("presets: the DPI of '{0}' must be between {1} and {2} (was {3}).",
+                    preset.Name, SettingsLimits.MinDpi, SettingsLimits.MaxDpi, preset.Dpi));
             }
         }
 
@@ -190,7 +195,8 @@ public sealed class AppSettings
                     || name.Contains('\r', StringComparison.Ordinal)
                     || name.Contains("--", StringComparison.Ordinal))
                 {
-                    errors.Add(Loc.T("vlm.prompts.{0}Variants: the name '{1}' cannot be used (empty, 'standard', a line break or '--').", kindName, item.Name));
+                    errors.Add(Loc.T("vlm.prompts.{0}Variants: the name '{1}' cannot be used (empty, 'standard', a line break or '--').",
+                        kindName, item.Name));
                 }
                 else if (!seen.Add(name))
                 {
@@ -226,7 +232,8 @@ public sealed class AppSettings
 
         if (!IsPlainExecutable(connection.Executable))
         {
-            errors.Add(Loc.T("{0}.executable: must be the name or the path of the command, without arguments (was '{1}').", prefix, connection.Executable));
+            errors.Add(Loc.T("{0}.executable: must be the name or the path of the command, without arguments (was '{1}').",
+                prefix, connection.Executable));
         }
 
         if (connection.Effort is not ("" or "low" or "medium" or "high"))
@@ -236,7 +243,8 @@ public sealed class AppSettings
 
         if (connection.Parallel is < 1 or > SettingsLimits.MaxParallel)
         {
-            errors.Add(Loc.T("{0}.parallel: must be between 1 and {1} (was {2}).", prefix, SettingsLimits.MaxParallel, connection.Parallel));
+            errors.Add(Loc.T("{0}.parallel: must be between 1 and {1} (was {2}).", prefix, SettingsLimits.MaxParallel,
+                connection.Parallel));
         }
     }
 
@@ -259,7 +267,8 @@ public sealed class AppSettings
         }
 
         return !text.Any(char.IsWhiteSpace)
-            || (Path.IsPathRooted(text) && new[] { ".exe", ".cmd", ".bat", ".com" }.Any(e => text.EndsWith(e, StringComparison.OrdinalIgnoreCase)));
+            || (Path.IsPathRooted(text) && new[] { ".exe", ".cmd", ".bat", ".com" }.Any(e
+                => text.EndsWith(e, StringComparison.OrdinalIgnoreCase)));
     }
 
     /// <summary>Extra rules checked when a run starts.</summary>
@@ -344,32 +353,39 @@ public sealed class InputSettings
     /// <summary>Include hidden slides of a presentation (pptx) (FR-010a).</summary>
     public bool IncludeHiddenSlides { get; set; }
 
-    /// <summary>Write the text of the shapes that lie outside a slide (memos on the pasteboard), as a quote of its own (pptx, FR-086).</summary>
+    /// <summary>Write the text of the shapes that lie outside a slide (memos on the pasteboard), as a quote of its own (pptx,
+    /// FR-086).</summary>
     public bool IncludeOffSlideText { get; set; } = true;
 
-    /// <summary>Write text in bold between ** and text in italic between * (docx, pptx, xlsx, FR-101). A paragraph or a cell that is all in bold (italic), and a heading, is not marked.</summary>
+    /// <summary>Write text in bold between ** and text in italic between * (docx, pptx, xlsx, FR-101). A paragraph or a cell that is all in
+    /// bold (italic), and a heading, is not marked.</summary>
     public bool Emphasis { get; set; } = true;
 
     /// <summary>Use the text layer of a PDF as the text of its pages, next to the page images (pdf, FR-076).</summary>
     public bool UsePdfText { get; set; } = true;
 
-    /// <summary>Save the pictures of a docx, pptx or xlsx in <c>pictures/</c> and refer to them from the Markdown (FR-133). Off: a picture is written by its alternative text only.</summary>
+    /// <summary>Save the pictures of a docx, pptx or xlsx in <c>pictures/</c> and refer to them from the Markdown (FR-133). Off: a picture
+    /// is written by its alternative text only.</summary>
     public bool ExtractPictures { get; set; }
 
     /// <summary>Cut diagrams from Word, PowerPoint, and Excel page images into <c>pictures/</c> (FR-136).</summary>
     public bool ExtractShapes { get; set; }
 
     /// <summary>
-    /// Cut the shapes and pictures that belong together out as one picture (<see cref="Ooxml.ShapeGrouping"/>): those near one another up and down
-    /// (<see cref="ShapeGroupGapPoints"/>) or on the same row, on a slide, a Word page (of several paragraphs too) or a sheet. Off: each shape is
+    /// Cut the shapes and pictures that belong together out as one picture (<see cref="Ooxml.ShapeGrouping"/>): those near one another up
+    /// and down
+    /// (<see cref="ShapeGroupGapPoints"/>) or on the same row, on a slide, a Word page (of several paragraphs too) or a sheet. Off: each
+    /// shape is
     /// cut out alone, and the pictures stay pictures.
     /// </summary>
     public bool GroupNearShapes { get; set; } = true;
 
     /// <summary>
-    /// How near (in points, up and down) the shapes and pictures of a slide, and the drawings of a Word page, are to be cut out as one picture with
+    /// How near (in points, up and down) the shapes and pictures of a slide, and the drawings of a Word page, are to be cut out as one
+    /// picture with
     /// <see cref="GroupNearShapes"/> (on the same row, however far apart across). Only in
-    /// settings.json; 0 to 720, another value (one that is not a number, too large to be one, or out of the range) is the default (24), so that it
+    /// settings.json; 0 to 720, another value (one that is not a number, too large to be one, or out of the range) is the default (24), so
+    /// that it
     /// can always be saved again and used.
     /// </summary>
     public double ShapeGroupGapPoints
@@ -392,16 +408,19 @@ public sealed class OutputSettings
     /// </summary>
     public bool SameFolder { get; set; }
 
-    /// <summary>Write the description of the structure ("About this Markdown") at the top of the Markdown (FR-151). A reader of the document may not want it.</summary>
+    /// <summary>Write the description of the structure ("About this Markdown") at the top of the Markdown (FR-151). A reader of the
+    /// document may not want it.</summary>
     public bool StructureNote { get; set; } = true;
 
     /// <summary>Write the chunks for retrieval (RAG) next to the Markdown, as <c>&lt;name&gt;_chunks.jsonl</c> (FR-152).</summary>
     public bool Chunks { get; set; }
 
-    /// <summary>Where the output of a folder that was given goes (FR-154): in a folder of its name (the default), or straight into the output folder.</summary>
+    /// <summary>Where the output of a folder that was given goes (FR-154): in a folder of its name (the default), or straight into the
+    /// output folder.</summary>
     public FolderLayout FolderLayout { get; set; }
 
-    /// <summary>An xlsx is written as one Markdown for each sheet, <c>&lt;book&gt;_&lt;sheet&gt;.md</c>, in the folder of the book (FR-153).</summary>
+    /// <summary>An xlsx is written as one Markdown for each sheet, <c>&lt;book&gt;_&lt;sheet&gt;.md</c>, in the folder of the book
+    /// (FR-153).</summary>
     public bool ExcelPerSheet { get; set; }
 }
 
@@ -443,7 +462,8 @@ public sealed class StepSettings
 {
     public bool Step2 { get; set; } = true;
 
-    /// <summary>How the page image of a page is written in the Markdown (FR-149): as a comment that a viewer does not show, or as an image.</summary>
+    /// <summary>How the page image of a page is written in the Markdown (FR-149): as a comment that a viewer does not show, or as an
+    /// image.</summary>
     public PageImageStyle PageImage { get; set; } = PageImageStyle.Reference;
 
     public bool Step3 { get; set; }
@@ -451,7 +471,8 @@ public sealed class StepSettings
     /// <summary>Write the VLM results to a separate file, <c>name_vlm.md</c>, not into the Markdown of the document (FR-058).</summary>
     public bool VlmSeparate { get; set; }
 
-    /// <summary>On a page whose text has a table (Step1), the tables of the VLM result are replaced by the tables of Step1 or left out (FR-105).</summary>
+    /// <summary>On a page whose text has a table (Step1), the tables of the VLM result are replaced by the tables of Step1 or left out
+    /// (FR-105).</summary>
     public Step1TablesMode Step1Tables { get; set; }
 
     /// <summary>Leave the tables that the VLM wrote again on a page out of the Markdown (FR-124).</summary>
@@ -540,7 +561,8 @@ public sealed class ConnectionProfile
     /// <summary>The most lines read in one request; 0 never splits a page (FR-041).</summary>
     public int MaxLinesPerRead { get; set; }
 
-    /// <summary>The longer side, in pixels, that a page image is scaled down to before it is sent to the VLM; 0 sends it as it is (FR-064).</summary>
+    /// <summary>The longer side, in pixels, that a page image is scaled down to before it is sent to the VLM; 0 sends it as it is
+    /// (FR-064).</summary>
     public int MaxImageSide { get; set; }
 
     /// <summary>For example <c>http://localhost:1234/v1</c>.</summary>
@@ -561,14 +583,16 @@ public sealed class PromptSettings
 {
     // Each default takes in the text that Step1 got from the document ({pagetext}, FR-061): the image tells the layout and
     // what the text cannot (figures, pictures), the text gives the exact characters.
-    /// <summary>The sentence of the defaults about Mermaid. The prompt for a cloud LLM puts a stronger one in its place (<see cref="PromptPresets"/>).</summary>
+    /// <summary>The sentence of the defaults about Mermaid. The prompt for a cloud LLM puts a stronger one in its place
+    /// (<see cref="PromptPresets"/>).</summary>
     public const string MermaidSentence = "図（フローチャート、構成図、シーケンス図など）は、構造が読み取れるなら Mermaid 記法（```mermaid のコードブロック）で書いて構いません。";
 
     public const string MermaidSentenceEn =
         " You may write a diagram (flowchart, architecture diagram, sequence diagram, etc.) in Mermaid syntax (a ```mermaid code block) "
             + "when its structure can be read.";
 
-    // A table that runs over pages is told by the supplement (PromptSupplement), page by page: here it would say the opposite on a page that
+    // A table that runs over pages is told by the supplement (PromptSupplement), page by page: here it would say the opposite on a page
+    // that
     // is given the rows of the next page.
     public const string DefaultDocx =
         "この画像は Word 文書の1ページです。次の「抽出テキスト」は、同じページから文書ファイルを直接読んで取り出した文字列です。画像のレイアウトを見ながら、抽出テキストの文字を正確に使って、見出し・段落・表の構造を保ったMarkdownで書き起こしてください。"
@@ -791,11 +815,13 @@ public sealed class PromptSettings
     /// <summary>The prompt for a picture that Step1 saved, for every kind of file (FR-150).</summary>
     public string Figure { get; set; } = DefaultFigure;
 
-    /// <summary>The prompt for the pictures to send. One that was never edited (the built-in one, in either language) follows the language.</summary>
+    /// <summary>The prompt for the pictures to send. One that was never edited (the built-in one, in either language) follows the
+    /// language.</summary>
     public string FigureFor(string language) =>
         string.IsNullOrWhiteSpace(Figure) || Figure == DefaultFigure || Figure == DefaultFigureEn ? DefaultFigureFor(language) : Figure;
 
-    // The prompts with a name, besides the standard one above, and the one that is used (FR-115). A settings file without them gets the built-in examples.
+    // The prompts with a name, besides the standard one above, and the one that is used (FR-115). A settings file without them gets the
+    // built-in examples.
     public PromptVariants DocxVariants { get; set; } = PromptVariants.Seeded();
 
     public PromptVariants XlsxVariants { get; set; } = PromptVariants.Seeded();
@@ -823,7 +849,8 @@ public sealed class PromptSettings
         }
 
         var found = VariantsOf(kind).Find(name!)
-            ?? throw new PromptNotFoundException(Loc.T("The prompt '{0}' of {1} was not found in the settings.", name!, kind.ToString().ToLowerInvariant()));
+            ?? throw new PromptNotFoundException(Loc.T("The prompt '{0}' of {1} was not found in the settings.",
+                name!, kind.ToString().ToLowerInvariant()));
         var text = found.TextIn(kind, language);
         return text.Length > 0 ? text : For(kind, language);
     }

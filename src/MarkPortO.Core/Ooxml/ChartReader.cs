@@ -20,10 +20,12 @@ using MarkPortO.Core.Markdown;
 
 namespace MarkPortO.Core.Ooxml;
 
-/// <summary>A chart of a workbook or a presentation: its kind, title, categories, and the values that the file keeps (FR-070, FR-072).</summary>
+/// <summary>A chart of a workbook or a presentation: its kind, title, categories, and the values that the file keeps (FR-070,
+/// FR-072).</summary>
 public sealed record ChartInfo(string Title, string Kind, IReadOnlyList<string> Categories, IReadOnlyList<ChartSeries> Series)
 {
-    /// <summary>The chart as a small Markdown table under a heading: the values are the ones saved in the file, so they are exact.</summary>
+    /// <summary>The chart as a small Markdown table under a heading: the values are the ones saved in the file, so they are
+    /// exact.</summary>
     public string ToMarkdown()
     {
         var heading = "#### Chart: " + (Title.Length > 0 ? MarkdownText.EscapeCell(Title) : "(untitled)") + " (" + Kind + ")";
@@ -46,7 +48,8 @@ public sealed record ChartInfo(string Title, string Kind, IReadOnlyList<string> 
 
 public sealed record ChartSeries(string Name, IReadOnlyList<string> Values);
 
-/// <summary>Reads a chart part by the names of its elements, so that every kind of chart (bar, line, pie, scatter, ...) is read the same way.</summary>
+/// <summary>Reads a chart part by the names of its elements, so that every kind of chart (bar, line, pie, scatter, ...) is read the same
+/// way.</summary>
 internal static class ChartReader
 {
     public static ChartInfo? Read(ChartPart part)
@@ -59,7 +62,8 @@ internal static class ChartReader
         var all = space.Descendants<OpenXmlElement>().ToList();
         var title = string.Concat(
             all.FirstOrDefault(e => e.LocalName == "title" && e.Parent?.LocalName == "chart")
-                ?.Descendants<OpenXmlElement>().Where(e => e.LocalName == "t" && e.NamespaceUri.Contains("drawingml", StringComparison.Ordinal)).Select(e => e.InnerText) ?? []);
+                ?.Descendants<OpenXmlElement>().Where(e => e.LocalName == "t"
+                    && e.NamespaceUri.Contains("drawingml", StringComparison.Ordinal)).Select(e => e.InnerText) ?? []);
 
         var kinds = all.Where(e => e.LocalName.EndsWith("Chart", StringComparison.Ordinal) && e.Parent?.LocalName == "plotArea")
             .Select(e => e.LocalName[..^"Chart".Length])
@@ -116,7 +120,8 @@ internal static class ChartReader
         var formatCode = applyFormat ? cache.ChildElements.FirstOrDefault(e => e.LocalName == "formatCode")?.InnerText : null;
         foreach (var point in cache.ChildElements.Where(e => e.LocalName == "pt"))
         {
-            var index = int.TryParse(point.GetAttributes().FirstOrDefault(a => a.LocalName == "idx").Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i) ? i : result.Count;
+            var index = int.TryParse(point.GetAttributes().FirstOrDefault(a => a.LocalName == "idx").Value,
+                NumberStyles.Integer, CultureInfo.InvariantCulture, out var i) ? i : result.Count;
             while (result.Count <= index)
             {
                 result.Add(string.Empty);
@@ -126,7 +131,8 @@ internal static class ChartReader
             if (applyFormat && double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
             {
                 // A value is written as the file shows it; one that has no format is written with 15 digits (4.4000000000000004 is 4.4).
-                text = (formatCode is not null ? XlsxNumberFormat.Format(number, formatCode) : null) ?? number.ToString("G15", CultureInfo.InvariantCulture);
+                text = (formatCode is not null ? XlsxNumberFormat.Format(number, formatCode) : null)
+                    ?? number.ToString("G15", CultureInfo.InvariantCulture);
             }
 
             result[index] = text;

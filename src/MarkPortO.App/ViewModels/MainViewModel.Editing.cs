@@ -43,7 +43,8 @@ public sealed partial class MainViewModel
     private bool ListIsNotConverted => Files.Count > 0 && Files.All(f => f.Entry is { State: FileState.NotConverted });
 
     /// <summary>
-    /// The types, the range and the conversion (engine, DPI). A resume does not use them (it goes on with those of its run), but they can be
+    /// The types, the range and the conversion (engine, DPI). A resume does not use them (it goes on with those of its run), but they can
+    /// be
     /// changed while it can be done: "Reconvert all" uses them (FR-129).
     /// </summary>
     public bool CanEditNewRun => !IsRunning;
@@ -56,7 +57,8 @@ public sealed partial class MainViewModel
     /// <summary>How the page image is written can be chosen while Step2 is on (FR-149).</summary>
     public bool CanEditPageImage => !IsRunning && Step2;
 
-    /// <summary>The pages that Step3 reads, as written (FR-097). Not kept in the settings: it is for the one file that is converted.</summary>
+    /// <summary>The pages that Step3 reads, as written (FR-097). Not kept in the settings: it is for the one file that is
+    /// converted.</summary>
     public string PageRangeText
     {
         get => _pageRangeText;
@@ -132,12 +134,15 @@ public sealed partial class MainViewModel
         ? System.Windows.Visibility.Visible
         : System.Windows.Visibility.Collapsed;
 
-    /// <summary>How long the screen waits (reading the files, checking the inputs) before it says so in the middle of the window: a short wait is not shown.</summary>
+    /// <summary>How long the screen waits (reading the files, checking the inputs) before it says so in the middle of the window: a short
+    /// wait is not shown.</summary>
     public static readonly TimeSpan WaitShownAfter = TimeSpan.FromMilliseconds(300);
 
     /// <summary>
-    /// The screen is waiting for something before it can be used again, for longer than <see cref="WaitShownAfter"/>: a message in the middle of
-    /// the window says what, and the window takes no clicks until it ends. Not while a conversion runs (it can be interrupted, and has its progress).
+    /// The screen is waiting for something before it can be used again, for longer than <see cref="WaitShownAfter"/>: a message in the
+    /// middle of
+    /// the window says what, and the window takes no clicks until it ends. Not while a conversion runs (it can be interrupted, and has its
+    /// progress).
     /// </summary>
     public bool ShowsWait
     {
@@ -163,7 +168,8 @@ public sealed partial class MainViewModel
     public string WaitMessage => _waitText();
 
     /// <summary>
-    /// Runs <paramref name="work"/>, the screen waiting for it: after <see cref="WaitShownAfter"/>, <paramref name="message"/> is in the middle of
+    /// Runs <paramref name="work"/>, the screen waiting for it: after <see cref="WaitShownAfter"/>, <paramref name="message"/> is in the
+    /// middle of
     /// the window until every wait has ended.
     /// </summary>
     internal async Task WhileWaitingAsync(Func<string> message, Func<Task> work)

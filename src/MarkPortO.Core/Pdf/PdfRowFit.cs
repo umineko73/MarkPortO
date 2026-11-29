@@ -19,8 +19,10 @@ using UglyToad.PdfPig.Content;
 namespace MarkPortO.Core.Pdf;
 
 /// <summary>
-/// How the rows of a printed sheet really lie on a page of its PDF (FR-136). The heights in the file are not always those that Excel prints with
-/// (a row of the default height is drawn a little taller), and the difference grows down the sheet. The rows whose text is found once on the page
+/// How the rows of a printed sheet really lie on a page of its PDF (FR-136). The heights in the file are not always those that Excel prints
+/// with
+/// (a row of the default height is drawn a little taller), and the difference grows down the sheet. The rows whose text is found once on
+/// the page
 /// tell where they are: <c>printed = Scale × worked-out + Offset</c>.
 /// </summary>
 public sealed record PdfRowFit(double Scale, double Offset, int Rows)
@@ -31,20 +33,24 @@ public sealed record PdfRowFit(double Scale, double Offset, int Rows)
     public double Map(double workedOut) => Scale * workedOut + Offset;
 
     /// <summary>
-    /// The fit of the rows of a page: each row is its text (one word without white space) and the worked-out place of its bottom, in points from
-    /// the top of the page (Excel puts the text at the bottom of the cell). A row whose text is on the page once (and is the text of no other row)
+    /// The fit of the rows of a page: each row is its text (one word without white space) and the worked-out place of its bottom, in points
+    /// from
+    /// the top of the page (Excel puts the text at the bottom of the cell). A row whose text is on the page once (and is the text of no
+    /// other row)
     /// is used. With one row the offset only is fitted; with none, or a fit that is not believable, null.
     /// </summary>
     public static PdfRowFit? Fit(Page page, IReadOnlyList<(string Text, double Bottom)> rows)
     {
         var texts = rows.Select(r => Normalize(r.Text)).ToList();
-        var unique = texts.GroupBy(t => t, StringComparer.Ordinal).Where(g => g.Key.Length > 0 && g.Count() == 1).Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
+        var unique = texts.GroupBy(t => t, StringComparer.Ordinal).Where(g => g.Key.Length > 0 && g.Count() == 1).Select(g
+            => g.Key).ToHashSet(StringComparer.Ordinal);
         if (unique.Count == 0)
         {
             return null;
         }
 
-        var words = page.GetWords().GroupBy(w => Normalize(w.Text), StringComparer.Ordinal).Where(g => unique.Contains(g.Key) && g.Count() == 1)
+        var words = page.GetWords().GroupBy(w => Normalize(w.Text), StringComparer.Ordinal).Where(g
+            => unique.Contains(g.Key) && g.Count() == 1)
             .ToDictionary(g => g.Key, g => page.Height - g.Single().BoundingBox.Bottom, StringComparer.Ordinal);
         var points = rows.Select((r, i) => (Worked: r.Bottom, Text: texts[i]))
             .Where(p => words.ContainsKey(p.Text))

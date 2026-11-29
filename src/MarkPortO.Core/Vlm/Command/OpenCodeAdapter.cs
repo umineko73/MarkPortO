@@ -84,7 +84,8 @@ public sealed class OpenCodeAdapter : ICommandAdapter
                     cost += AdapterSupport.Double(part["cost"]) ?? 0;
                     break;
                 case "error":
-                    error ??= AdapterSupport.Text(node["error"]?["data"]?["message"]) ?? AdapterSupport.Text(node["error"]?["message"]) ?? AdapterSupport.Text(node["error"]?["name"]);
+                    error ??= AdapterSupport.Text(node["error"]?["data"]?["message"]) ?? AdapterSupport.Text(node["error"]?["message"])
+                        ?? AdapterSupport.Text(node["error"]?["name"]);
                     break;
             }
         }

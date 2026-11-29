@@ -21,10 +21,13 @@ using DocumentFormat.OpenXml.Wordprocessing;
 namespace MarkPortO.Core.Vlm;
 
 /// <summary>
-/// The header, the footer and the page number that are printed on every page of a Word document (FR-100). The VLM sees them in the image and
+/// The header, the footer and the page number that are printed on every page of a Word document (FR-100). The VLM sees them in the image
+/// and
 /// writes them at the top and the bottom of the result of each page, where they stand between the parts of a table that runs over several
-/// pages, so that the parts are not joined (FR-089). The texts are known from the header and footer parts of the file; the lines of the result
-/// that are one of them (a wrong character or a page number that differs does not matter) are taken out of the top and the bottom of the result.
+/// pages, so that the parts are not joined (FR-089). The texts are known from the header and footer parts of the file; the lines of the
+/// result
+/// that are one of them (a wrong character or a page number that differs does not matter) are taken out of the top and the bottom of the
+/// result.
 /// </summary>
 public static partial class PageFurniture
 {
@@ -33,7 +36,8 @@ public static partial class PageFurniture
 
     private const double MinimumSimilarity = 0.7;
 
-    /// <summary>The texts of the headers and the footers of the file, in the form that <see cref="Strip"/> compares (see <see cref="Normalise"/>).</summary>
+    /// <summary>The texts of the headers and the footers of the file, in the form that <see cref="Strip"/> compares (see
+    /// <see cref="Normalise"/>).</summary>
     public static IReadOnlyList<string> Read(string docxPath)
     {
         var texts = new HashSet<string>(StringComparer.Ordinal);
@@ -82,7 +86,8 @@ public static partial class PageFurniture
         var filled = Enumerable.Range(0, lines.Length).Where(i => lines[i].Trim().Length > 0).ToList();
         var candidates = filled.Take(EdgeLines).Concat(filled.Skip(Math.Max(0, filled.Count - EdgeLines))).Distinct();
         var lonelyNumbers = furniture.Contains("#", StringComparer.Ordinal);
-        var drop = new HashSet<int>(candidates.Where(i => !lines[i].TrimStart().StartsWith('|') && IsFurniture(Normalise(lines[i]), furniture, lonelyNumbers)));
+        var drop = new HashSet<int>(candidates.Where(i => !lines[i].TrimStart().StartsWith('|')
+            && IsFurniture(Normalise(lines[i]), furniture, lonelyNumbers)));
         if (drop.Count == 0 || drop.Count == filled.Count)
         {
             return text;
@@ -111,7 +116,8 @@ public static partial class PageFurniture
     }
 
     /// <summary>
-    /// A line in the form that is compared: without the marks of Markdown, in one width, in lower case, without the white space, and with every
+    /// A line in the form that is compared: without the marks of Markdown, in one width, in lower case, without the white space, and with
+    /// every
     /// number written as <c>#</c> (a page number is another number on every page).
     /// </summary>
     public static string Normalise(string line)

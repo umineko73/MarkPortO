@@ -33,7 +33,8 @@ public enum Step1TablesMode
 }
 
 /// <summary>
-/// <c>off</c>, <c>replace</c> or <c>omit</c>. A file from the time when the setting was a switch has <c>true</c> (the tables were left out: <c>omit</c>)
+/// <c>off</c>, <c>replace</c> or <c>omit</c>. A file from the time when the setting was a switch has <c>true</c> (the tables were left out:
+/// <c>omit</c>)
 /// or <c>false</c>.
 /// </summary>
 public sealed class Step1TablesModeConverter : JsonConverter<Step1TablesMode>

@@ -24,11 +24,13 @@ namespace MarkPortO.Core.Pipeline;
 /// </summary>
 internal static class ReadingPlanner
 {
-    /// <summary>A page whose text of Step1 has fewer characters than this (blanks not counted), and no picture, is read whole: Step1 has (almost) nothing of it.</summary>
+    /// <summary>A page whose text of Step1 has fewer characters than this (blanks not counted), and no picture, is read whole: Step1 has
+    /// (almost) nothing of it.</summary>
     public const int MinStep1Characters = 20;
 
     /// <summary>A picture to read, and the block of the document that it is in.</summary>
-    /// <param name="Drawing">The picture is the page image, read for the drawn shapes of the block that Step1 has only the place of (a Word drawing).</param>
+    /// <param name="Drawing">The picture is the page image, read for the drawn shapes of the block that Step1 has only the place of (a Word
+    /// drawing).</param>
     public readonly record struct Picture(string File, int Block, bool Drawing = false);
 
     /// <summary>How the page is read, and the pictures to read when they are read one by one.</summary>
@@ -82,7 +84,8 @@ internal static class ReadingPlanner
             }
         }
 
-        // The drawn shapes of a Word page are only in the page image: it is read for them, once, and what is read goes after the first block that has them.
+        // The drawn shapes of a Word page are only in the page image: it is read for them, once, and what is read goes after the first
+        // block that has them.
         if (drawing >= 0 && page.ImageFile.Length > 0)
         {
             pictures.Add(new Picture(page.ImageFile, drawing, Drawing: true));
@@ -98,8 +101,10 @@ internal static class ReadingPlanner
             return new Plan(PageReading.None, []);
         }
 
-        // No block of Step1 starts on the page: what it has is the rest of a block of the page before (a paragraph, rows, code joined to it), or,
-        // when the page prints only a few lines, the end of a table row pushed over the page break (Step1 writes it with the row), and the header or
+        // No block of Step1 starts on the page: what it has is the rest of a block of the page before (a paragraph, rows, code joined to
+        // it), or,
+        // when the page prints only a few lines, the end of a table row pushed over the page break (Step1 writes it with the row), and the
+        // header or
         // the footer. Read whole, the VLM makes a table or a text out of the piece.
         if (blocks == 0 && (characters > 0 || page.TextLines is { Count: <= MaxLinesOfAPageOfPieces }))
         {
@@ -109,6 +114,7 @@ internal static class ReadingPlanner
         return new Plan(PageReading.Whole, []);
     }
 
-    /// <summary>The most lines (in the PDF) of a page with no block of Step1 that is taken as the rest of the page before (FR-150).</summary>
+    /// <summary>The most lines (in the PDF) of a page with no block of Step1 that is taken as the rest of the page before
+    /// (FR-150).</summary>
     public const int MaxLinesOfAPageOfPieces = 3;
 }

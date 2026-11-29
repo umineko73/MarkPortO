@@ -59,8 +59,10 @@ public partial class App : Application
     private static extern bool TerminateProcess(IntPtr process, uint exitCode);
 
     /// <summary>
-    /// Ends the process now, once the work of the program is done (the settings are written, the Office programs it started are stopped). The windows
-    /// are not taken down one by one: the teardown of the graphics (and of WebView2) is where the process used to stop with a fast fail and stay alive
+    /// Ends the process now, once the work of the program is done (the settings are written, the Office programs it started are stopped).
+    /// The windows
+    /// are not taken down one by one: the teardown of the graphics (and of WebView2) is where the process used to stop with a fast fail and
+    /// stay alive
     /// while Windows Error Reporting worked. Nothing is left to do after this.
     /// </summary>
     internal static void ExitNow(int exitCode = 0)
@@ -98,7 +100,8 @@ public partial class App : Application
         };
         watchdog.Start();
 
-        // A second guard outside the process: the thread above cannot run when the runtime itself is stuck (a collection that waits for a thread that
+        // A second guard outside the process: the thread above cannot run when the runtime itself is stuck (a collection that waits for a
+        // thread that
         // does not come back, a crash that Windows Error Reporting is still handling). It ends at once when the process has ended.
         try
         {

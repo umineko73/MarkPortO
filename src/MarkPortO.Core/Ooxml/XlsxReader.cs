@@ -24,12 +24,14 @@ using MarkPortO.Core.Jobs.Models;
 using MarkPortO.Core.Markdown;
 
 namespace MarkPortO.Core.Ooxml;
-/// <summary>A cell hidden by a merged range: it is in the first row of the range, and where the top-left cell of the range is (0-based in <see cref="SheetContent.Rows"/>).</summary>
+/// <summary>A cell hidden by a merged range: it is in the first row of the range, and where the top-left cell of the range is (0-based in
+/// <see cref="SheetContent.Rows"/>).</summary>
 public readonly record struct MergeMark(bool FirstRow, int OriginRow, int OriginColumn);
 
 
 /// <summary>An Excel table (<c>xl/tables</c>) of a sheet: its name, and its cells (0-based in <see cref="SheetContent.Rows"/>).</summary>
-/// <summary>A shared string of a workbook: its text, and for rich text its parts, each with whether it has a strikethrough (null: as the font of the cell).</summary>
+/// <summary>A shared string of a workbook: its text, and for rich text its parts, each with whether it has a strikethrough (null: as the
+/// font of the cell).</summary>
 internal sealed record SharedItem(string Plain, List<(string Text, bool? Struck, bool Bold, bool Italic)>? Runs)
 {
     /// <summary>
@@ -78,21 +80,27 @@ public sealed record SheetTable(string Name, int FirstRow, int LastRow, int Firs
 public sealed record SheetNote(int Row, int Column, string Text);
 
 /// <summary>
-/// A picture of the sheet (FR-135): the cell that its top-left corner is fixed to (0-based in <see cref="SheetContent.Rows"/>; the row can be outside
+/// A picture of the sheet (FR-135): the cell that its top-left corner is fixed to (0-based in <see cref="SheetContent.Rows"/>; the row can
+/// be outside
 /// the used range, the column is kept inside it), and its Markdown.
 /// </summary>
 public sealed record SheetPicture(int Row, int Column, string Markdown);
 
 /// <summary>
-/// A drawn shape of the sheet (FR-136), to be cut out of the page image: the number of its mark, the column (0-based in <see cref="SheetContent.Rows"/>,
-/// inside the used range) and the row of its top-left cell, and its box in points from the top left of the used range, turned by <paramref name="Degrees"/>.
-/// Shapes cut out together ("Group nearby shapes") are one, with the boxes of the shapes in it (<paramref name="Parts"/>, after they are turned), so
-/// that it can be cut out page by page when they are printed on more than one page; and the text of the picture (<paramref name="Description"/>).
+/// A drawn shape of the sheet (FR-136), to be cut out of the page image: the number of its mark, the column (0-based in
+/// <see cref="SheetContent.Rows"/>,
+/// inside the used range) and the row of its top-left cell, and its box in points from the top left of the used range, turned by
+/// <paramref name="Degrees"/>.
+/// Shapes cut out together ("Group nearby shapes") are one, with the boxes of the shapes in it (<paramref name="Parts"/>, after they are
+/// turned), so
+/// that it can be cut out page by page when they are printed on more than one page; and the text of the picture
+/// (<paramref name="Description"/>).
 /// </summary>
 public sealed record SheetShape(int Mark, int Row, int Column, double X, double Y, double Width, double Height, double Degrees,
     IReadOnlyList<SheetShapePart>? Parts = null, string? Description = null);
 
-/// <summary>One shape of a <see cref="SheetShape"/> of several: the row and column of its top-left cell, and the box that holds it after it is turned.</summary>
+/// <summary>One shape of a <see cref="SheetShape"/> of several: the row and column of its top-left cell, and the box that holds it after it
+/// is turned.</summary>
 public sealed record SheetShapePart(int Row, int Column, double X, double Y, double Width, double Height);
 
 /// <summary>The contents of one worksheet, limited to its used range.</summary>
@@ -114,10 +122,13 @@ public sealed class SheetContent
     /// <summary>Cell texts of the used range: <c>Rows[r][c]</c> is row <c>FirstRow + r</c>, column <c>FirstColumn + c</c>.</summary>
     public required string[][] Rows { get; init; }
 
-    /// <summary>The cells (0-based row and column in <see cref="Rows"/>) hidden by a merged cell: written as a mark in Markdown (FR-059).</summary>
-    public IReadOnlyDictionary<(int Row, int Column), MergeMark> HiddenByMerge { get; init; } = new Dictionary<(int Row, int Column), MergeMark>();
+    /// <summary>The cells (0-based row and column in <see cref="Rows"/>) hidden by a merged cell: written as a mark in Markdown
+    /// (FR-059).</summary>
+    public IReadOnlyDictionary<(int Row, int Column), MergeMark> HiddenByMerge { get;
+        init; } = new Dictionary<(int Row, int Column), MergeMark>();
 
-    /// <summary>The Excel tables of the sheet (FR-070). When they are stacked and cover the content beside them, each is written as a table of its own.</summary>
+    /// <summary>The Excel tables of the sheet (FR-070). When they are stacked and cover the content beside them, each is written as a table
+    /// of its own.</summary>
     public IReadOnlyList<SheetTable> Tables { get; init; } = [];
 
     /// <summary>The charts of the sheet (FR-070): written after the tables, in the first part of a sheet that is cut into parts.</summary>
@@ -126,41 +137,49 @@ public sealed class SheetContent
     /// <summary>The comments of the cells (FR-070): written after the tables.</summary>
     public IReadOnlyList<SheetNote> Notes { get; init; } = [];
 
-    /// <summary>The pictures of the sheet, when they are saved (FR-135), and the marks of its drawn shapes (FR-136): each before the first piece that starts below its row.</summary>
-    /// <summary>The pictures and drawn shapes, at their cells. Set again when shapes cut out together are cut out page by page (Step1Worker).</summary>
+    /// <summary>The pictures of the sheet, when they are saved (FR-135), and the marks of its drawn shapes (FR-136): each before the first
+    /// piece that starts below its row.</summary>
+    /// <summary>The pictures and drawn shapes, at their cells. Set again when shapes cut out together are cut out page by page
+    /// (Step1Worker).</summary>
     public IReadOnlyList<SheetPicture> Pictures { get; set; } = [];
 
-    /// <summary>The drawn shapes of the sheet that are cut out of the page images (FR-136); their marks are in <see cref="Pictures"/>.</summary>
+    /// <summary>The drawn shapes of the sheet that are cut out of the page images (FR-136); their marks are in
+    /// <see cref="Pictures"/>.</summary>
     public IReadOnlyList<SheetShape> Shapes { get; init; } = [];
 
     /// <summary>Height in points of each row of the used range (0 for a hidden row). Index 0 is <see cref="FirstRow"/>.</summary>
     public double[] RowHeightsPoints { get; init; } = [];
 
     /// <summary>
-    /// Width in points of each column of the used range with the default font of the workbook (a Japanese font is wider than Calibri), for the
+    /// Width in points of each column of the used range with the default font of the workbook (a Japanese font is wider than Calibri), for
+    /// the
     /// places of the drawn shapes (FR-136). The same as <see cref="ColumnWidthsPoints"/> when the shapes are not cut out.
     /// </summary>
     public double[] ShapeColumnWidthsPoints { get; init; } = [];
 
-    /// <summary>The rows (0-based in <see cref="Rows"/>) that are hidden: they are not in the image, so they are not in the Markdown either (FR-070).</summary>
+    /// <summary>The rows (0-based in <see cref="Rows"/>) that are hidden: they are not in the image, so they are not in the Markdown either
+    /// (FR-070).</summary>
     public IReadOnlySet<int> HiddenRows { get; init; } = new HashSet<int>();
 
     /// <summary>The columns (0-based in <see cref="Rows"/>) that are hidden (FR-070).</summary>
     public IReadOnlySet<int> HiddenColumns { get; init; } = new HashSet<int>();
 
     /// <summary>
-    /// The cells (0-based row and column in <see cref="Rows"/>) that have a border on at least one side, with or without a value (FR-122). A bordered
+    /// The cells (0-based row and column in <see cref="Rows"/>) that have a border on at least one side, with or without a value (FR-122).
+    /// A bordered
     /// cell is part of a table even when it is empty, so a column that has no values yet does not cut a table in two.
     /// </summary>
     public IReadOnlySet<(int Row, int Column)> Bordered { get; init; } = new HashSet<(int Row, int Column)>();
 
-    /// <summary>The cells (0-based row and column in <see cref="Rows"/>) whose format fills them with a colour other than white (FR-132).</summary>
+    /// <summary>The cells (0-based row and column in <see cref="Rows"/>) whose format fills them with a colour other than white
+    /// (FR-132).</summary>
     public IReadOnlySet<(int Row, int Column)> Filled { get; init; } = new HashSet<(int Row, int Column)>();
 
     /// <summary>The cells (0-based row and column in <see cref="Rows"/>) whose format writes them in bold (FR-132).</summary>
     public IReadOnlySet<(int Row, int Column)> Bold { get; init; } = new HashSet<(int Row, int Column)>();
 
-    /// <summary>The indent of the cells (0-based row and column in <see cref="Rows"/>) whose format indents the text (Format Cells &gt; Alignment &gt; Indent).</summary>
+    /// <summary>The indent of the cells (0-based row and column in <see cref="Rows"/>) whose format indents the text (Format Cells &gt;
+    /// Alignment &gt; Indent).</summary>
     public IReadOnlyDictionary<(int Row, int Column), int> Indents { get; init; } = new Dictionary<(int Row, int Column), int>();
 
     /// <summary>The first row is the header row of an Excel table (FR-060). A sheet has no header otherwise.</summary>
@@ -175,7 +194,8 @@ public sealed class SheetContent
 
     public double TotalWidthPoints => ColumnWidthsPoints.Sum();
 
-    /// <summary>For example <c>A:P</c> (column letters of used-range columns <paramref name="fromIndex"/> to <paramref name="toIndex"/>, 0-based).</summary>
+    /// <summary>For example <c>A:P</c> (column letters of used-range columns <paramref name="fromIndex"/> to <paramref name="toIndex"/>,
+    /// 0-based).</summary>
     public string ColumnRange(int fromIndex, int toIndex) =>
         $"{ExcelColumn.Name(FirstColumn + fromIndex)}:{ExcelColumn.Name(FirstColumn + toIndex)}";
 
@@ -184,14 +204,16 @@ public sealed class SheetContent
         string.Join("\n\n", ToMarkdownParts(fromIndex, toIndex, null).Select(part => part.Markdown).Where(markdown => markdown.Length > 0));
 
     /// <summary>
-    /// The same Markdown as pieces: a table that runs over several pages of the printed sheet is cut at the page breaks, one table for each page
+    /// The same Markdown as pieces: a table that runs over several pages of the printed sheet is cut at the page breaks, one table for each
+    /// page
     /// (FR-090). <paramref name="rowPages"/> is the page (0-based) of each row of the sheet; null puts everything on page 0.
     /// </summary>
     public IReadOnlyList<SheetPart> ToMarkdownParts(int fromIndex, int toIndex, IReadOnlyList<int>? rowPages)
     {
         var parts = new List<SheetPart>();
 
-        // The row where each piece starts, for the places of the pictures (FR-135); int.MinValue for the later pieces of a table, which no picture comes before.
+        // The row where each piece starts, for the places of the pictures (FR-135); int.MinValue for the later pieces of a table, which no
+        // picture comes before.
         var starts = new List<int>();
 
         // One table of the sheet, as one piece for each page that its rows are on.
@@ -225,7 +247,8 @@ public sealed class SheetContent
                     continue;
                 }
 
-                parts.Add(new SheetPart(page, !started && heading is not null ? heading + "\n\n" + markdown : markdown, IsTable: true, headPage));
+                parts.Add(new SheetPart(page, !started && heading is not null ? heading + "\n\n" + markdown : markdown,
+                    IsTable: true, headPage));
                 starts.Add(started ? int.MinValue : first);
                 started = true;
             }
@@ -239,13 +262,15 @@ public sealed class SheetContent
         {
             var page = rowPages is not null && row < rowPages.Count ? rowPages[row] : 0;
             var column = Enumerable.Range(fromIndex, toIndex - fromIndex + 1)
-                .FirstOrDefault(c => row < Rows.Length && c < Rows[row].Length && !HiddenColumns.Contains(c) && Rows[row][c].Trim().Length > 0, fromIndex);
+                .FirstOrDefault(c => row < Rows.Length && c < Rows[row].Length && !HiddenColumns.Contains(c)
+                    && Rows[row][c].Trim().Length > 0, fromIndex);
             if (indented)
             {
                 paragraphs.Add((parts.Count, column, Indents.TryGetValue((row, column), out var indent) ? indent : 0));
             }
 
-            parts.Add(new SheetPart(page, MarkdownText.Escape(text).Replace("\r", string.Empty, StringComparison.Ordinal).Trim(), IsTable: false, page));
+            parts.Add(new SheetPart(page, MarkdownText.Escape(text).Replace("\r", string.Empty, StringComparison.Ordinal).Trim(),
+                IsTable: false, page));
             starts.Add(row);
         }
 
@@ -258,7 +283,8 @@ public sealed class SheetContent
                 if (table is null)
                 {
                     // The rows between the tables, without the empty rows at their top and bottom.
-                    var filled = Enumerable.Range(first, last - first + 1).Where(r => !HiddenRows.Contains(r) && HasContent(r, fromIndex, toIndex)).ToList();
+                    var filled = Enumerable.Range(first, last - first + 1).Where(r
+                        => !HiddenRows.Contains(r) && HasContent(r, fromIndex, toIndex)).ToList();
                     if (filled.Count == 1 && SingleTextCell(filled[0], fromIndex, toIndex) is { } title)
                     {
                         AddParagraph(filled[0], title);
@@ -275,7 +301,8 @@ public sealed class SheetContent
                 var to = Math.Min(toIndex, table.LastColumn);
                 if (from <= to)
                 {
-                    AddTable(table.FirstRow, table.LastRow, from, to, table.HasHeader, skipEmptyRows: false, heading: "### " + MarkdownText.EscapeCell(table.Name));
+                    AddTable(table.FirstRow, table.LastRow, from, to, table.HasHeader, skipEmptyRows: false,
+                        heading: "### " + MarkdownText.EscapeCell(table.Name));
                 }
             }
         }
@@ -297,7 +324,8 @@ public sealed class SheetContent
 
             foreach (var region in regions)
             {
-                if (region.FirstRow == region.LastRow && (SingleTextCell(region.FirstRow, region.From, region.To) ?? LooseRowText(region.FirstRow, region.From, region.To)) is { } text)
+                if (region.FirstRow == region.LastRow && (SingleTextCell(region.FirstRow, region.From, region.To)
+                    ?? LooseRowText(region.FirstRow, region.From, region.To)) is { } text)
                 {
                     Flush();
                     AddParagraph(region.FirstRow, text, indented: !sideNotes.Contains(region));
@@ -320,7 +348,8 @@ public sealed class SheetContent
 
         var notes = Notes
             .Where(n => n.Column >= fromIndex && n.Column <= toIndex && !HiddenRows.Contains(n.Row) && !HiddenColumns.Contains(n.Column))
-            .Select(n => "> **" + ExcelColumn.Name(FirstColumn + n.Column) + (FirstRow + n.Row).ToString(CultureInfo.InvariantCulture) + "**: " + MarkdownText.EscapeCell(n.Text))
+            .Select(n => "> **" + ExcelColumn.Name(FirstColumn + n.Column) + (FirstRow + n.Row).ToString(CultureInfo.InvariantCulture)
+                + "**: " + MarkdownText.EscapeCell(n.Text))
             .ToList();
         if (notes.Count > 0)
         {
@@ -336,7 +365,8 @@ public sealed class SheetContent
     }
 
     /// <summary>
-    /// Puts the pictures of the columns of this part of the sheet (FR-135) among the pieces: each before the first piece that starts below its row,
+    /// Puts the pictures of the columns of this part of the sheet (FR-135) among the pieces: each before the first piece that starts below
+    /// its row,
     /// or after the last one. A picture is on the page where its row is printed.
     /// </summary>
     private void PlacePictures(List<SheetPart> parts, List<int> starts, int fromIndex, int toIndex, IReadOnlyList<int>? rowPages)
@@ -376,8 +406,10 @@ public sealed class SheetContent
     }
 
     /// <summary>
-    /// Indents the paragraphs that no table cuts from each other: by how many columns right of the leftmost of them their text starts (a list laid
-    /// out in columns), and by the indent of the format of the cell. Each step is two wide spaces (U+3000): spaces or a tab would make a code block.
+    /// Indents the paragraphs that no table cuts from each other: by how many columns right of the leftmost of them their text starts (a
+    /// list laid
+    /// out in columns), and by the indent of the format of the cell. Each step is two wide spaces (U+3000): spaces or a tab would make a
+    /// code block.
     /// </summary>
     private static void IndentParagraphs(List<SheetPart> parts, List<(int Part, int Column, int Indent)> paragraphs)
     {
@@ -386,7 +418,8 @@ public sealed class SheetContent
         {
             var end = start;
             while (end + 1 < paragraphs.Count
-                && Enumerable.Range(paragraphs[end].Part + 1, paragraphs[end + 1].Part - paragraphs[end].Part - 1).All(i => !parts[i].IsTable))
+                && Enumerable.Range(paragraphs[end].Part + 1, paragraphs[end + 1].Part - paragraphs[end].Part - 1).All(i
+                    => !parts[i].IsTable))
             {
                 end++;
             }
@@ -399,7 +432,8 @@ public sealed class SheetContent
                 if (steps > 0 && parts[part].Markdown.Length > 0)
                 {
                     var prefix = string.Concat(Enumerable.Repeat("　　", steps));
-                    parts[part] = parts[part] with { Markdown = prefix + parts[part].Markdown.Replace("\n", "\n" + prefix, StringComparison.Ordinal) };
+                    parts[part] = parts[part] with { Markdown = prefix + parts[part].Markdown.Replace("\n",
+                        "\n" + prefix, StringComparison.Ordinal) };
                 }
             }
 
@@ -408,9 +442,11 @@ public sealed class SheetContent
     }
 
     /// <summary>
-    /// The first row of a table drawn on the sheet is its header when the format says so (FR-132): every cell with text in it is filled with
+    /// The first row of a table drawn on the sheet is its header when the format says so (FR-132): every cell with text in it is filled
+    /// with
     /// a colour, or every one is bold, and no cell with text in the next row is. Only a clear case counts: without a difference in the
-    /// format, with a second row formatted the same way (a header of two rows, a filled first column), or with a cell of the first row merged
+    /// format, with a second row formatted the same way (a header of two rows, a filled first column), or with a cell of the first row
+    /// merged
     /// into the rows below, the table has no header row, as before.
     /// </summary>
     private bool HasFormattedHeader(int firstRow, int lastRow, int from, int to)
@@ -420,7 +456,8 @@ public sealed class SheetContent
             return false;
         }
 
-        var rows = Enumerable.Range(firstRow, Math.Min(lastRow, Rows.Length - 1) - firstRow + 1).Where(r => !HiddenRows.Contains(r)).ToList();
+        var rows = Enumerable.Range(firstRow, Math.Min(lastRow, Rows.Length - 1) - firstRow + 1).Where(r
+            => !HiddenRows.Contains(r)).ToList();
         if (rows.Count < 2 || !HasContent(rows[0], from, to))
         {
             return false;
@@ -452,7 +489,8 @@ public sealed class SheetContent
     }
 
     /// <summary>
-    /// The text of the row when it has one cell with text in the columns and that text is not a number: a title or a note, which is a sentence and
+    /// The text of the row when it has one cell with text in the columns and that text is not a number: a title or a note, which is a
+    /// sentence and
     /// not a table. <c>null</c> otherwise (no text, more than one cell, a number, a hidden row).
     /// </summary>
     private string? SingleTextCell(int row, int fromIndex, int toIndex)
@@ -482,12 +520,14 @@ public sealed class SheetContent
     }
 
     /// <summary>
-    /// The cells of a row that has text and no border, on a sheet that draws its tables with borders (a legend, a note), as one line of text.
+    /// The cells of a row that has text and no border, on a sheet that draws its tables with borders (a legend, a note), as one line of
+    /// text.
     /// <c>null</c> when the row has a border, one cell only (see <see cref="SingleTextCell"/>) or nothing but numbers.
     /// </summary>
     private string? LooseRowText(int row, int fromIndex, int toIndex)
     {
-        if (Bordered.Count == 0 || HiddenRows.Contains(row) || row >= Rows.Length || Enumerable.Range(fromIndex, toIndex - fromIndex + 1).Any(c => Bordered.Contains((row, c))))
+        if (Bordered.Count == 0 || HiddenRows.Contains(row) || row >= Rows.Length
+            || Enumerable.Range(fromIndex, toIndex - fromIndex + 1).Any(c => Bordered.Contains((row, c))))
         {
             return null;
         }
@@ -496,7 +536,8 @@ public sealed class SheetContent
             .Where(c => c < Rows[row].Length && !HiddenColumns.Contains(c) && Rows[row][c].Trim().Length > 0)
             .Select(c => Rows[row][c].Trim())
             .ToList();
-        return cells.Count > 1 && cells.Any(t => !t.All(ch => "0123456789.,-+$%()¥ ".Contains(ch, StringComparison.Ordinal))) ? string.Join("　", cells) : null;
+        return cells.Count > 1 && cells.Any(t => !t.All(ch => "0123456789.,-+$%()¥ ".Contains(ch, StringComparison.Ordinal)))
+            ? string.Join("　", cells) : null;
     }
 
     // A block with no text and no border (what is left of cells that the sheet does not show) is not a table.
@@ -505,7 +546,8 @@ public sealed class SheetContent
             || Enumerable.Range(fromIndex, toIndex - fromIndex + 1).Any(c => Bordered.Contains((r, c))));
 
     private int ContentCells(int row, int fromIndex, int toIndex) =>
-        Enumerable.Range(fromIndex, toIndex - fromIndex + 1).Count(c => c < Rows[row].Length && !HiddenColumns.Contains(c) && Rows[row][c].Trim().Length > 0);
+        Enumerable.Range(fromIndex, toIndex - fromIndex + 1).Count(c => c < Rows[row].Length && !HiddenColumns.Contains(c)
+            && Rows[row][c].Trim().Length > 0);
 
     private bool HasContent(int row, int fromIndex, int toIndex) =>
         !HiddenRows.Contains(row)
@@ -516,11 +558,13 @@ public sealed class SheetContent
     private bool IsFilled(int row, int column) =>
         !HiddenRows.Contains(row) && !HiddenColumns.Contains(column)
         && column < Rows[row].Length
-        && (Rows[row][column].Length > 0 || HiddenByMerge.ContainsKey((row, column)) || Overflow.Contains((row, column)) || Bordered.Contains((row, column)));
+        && (Rows[row][column].Length > 0 || HiddenByMerge.ContainsKey((row, column)) || Overflow.Contains((row, column))
+            || Bordered.Contains((row, column)));
 
     private HashSet<(int Row, int Column)>? overflow;
 
-    // The empty cells that the text of the cell on their left runs over: on the sheet the text is drawn across them, so they do not cut a block.
+    // The empty cells that the text of the cell on their left runs over: on the sheet the text is drawn across them, so they do not cut a
+    // block.
     private HashSet<(int Row, int Column)> Overflow => overflow ??= BuildOverflow();
 
     private HashSet<(int Row, int Column)> BuildOverflow()
@@ -531,14 +575,16 @@ public sealed class SheetContent
             for (var c = 0; c < Rows[r].Length && c < ColumnWidthsPoints.Length; c++)
             {
                 var text = Rows[r][c];
-                if (text.Length == 0 || text.Contains('\n', StringComparison.Ordinal) || text.All(ch => "0123456789.,-+$%()¥ ".Contains(ch, StringComparison.Ordinal)))
+                if (text.Length == 0 || text.Contains('\n', StringComparison.Ordinal) || text.All(ch
+                    => "0123456789.,-+$%()¥ ".Contains(ch, StringComparison.Ordinal)))
                 {
                     continue; // a number does not run over the cells beside it
                 }
 
                 var need = text.Sum(ch => ch < 256 ? 5.5 : 11.0);
                 var have = ColumnWidthsPoints[c];
-                for (var k = c + 1; have < need && k < Rows[r].Length && k < ColumnWidthsPoints.Length && Rows[r][k].Length == 0 && !HiddenByMerge.ContainsKey((r, k)); k++)
+                for (var k = c + 1; have < need && k < Rows[r].Length && k < ColumnWidthsPoints.Length
+                    && Rows[r][k].Length == 0 && !HiddenByMerge.ContainsKey((r, k)); k++)
                 {
                     covered.Add((r, k));
                     have += ColumnWidthsPoints[k];
@@ -590,7 +636,8 @@ public sealed class SheetContent
         }
     }
 
-    // On a sheet that draws its tables with borders, a row with text and no border at all is not a row of the table beside it: it is a title or
+    // On a sheet that draws its tables with borders, a row with text and no border at all is not a row of the table beside it: it is a
+    // title or
     // a note. A block is cut at such rows, and each of them is a block of one row (a paragraph when it is one cell of text).
     private List<(int FirstRow, int LastRow, int From, int To)> SplitByBorders(
         List<(int FirstRow, int LastRow, int From, int To)> regions,
@@ -605,11 +652,14 @@ public sealed class SheetContent
     }
 
     /// <summary>
-    /// The text with no border, left or right of the bordered columns of a table and right against them, is not a column of the table when it
-    /// is beside fewer than half of the bordered rows: notes written beside the table (FR-131). Each of its rows is cut off as a block of one
+    /// The text with no border, left or right of the bordered columns of a table and right against them, is not a column of the table when
+    /// it
+    /// is beside fewer than half of the bordered rows: notes written beside the table (FR-131). Each of its rows is cut off as a block of
+    /// one
     /// row (a line of text), the ones on the left before the table and the ones on the right after it. Text beside half of the rows or more
     /// stays in the table: the labels of a form whose fields only have a border, or a column of the table that has no border.
-    /// When the bordered columns have a header row that the format shows (FR-132) and the text beside it has no part in that format, the text
+    /// When the bordered columns have a header row that the format shows (FR-132) and the text beside it has no part in that format, the
+    /// text
     /// is notes however many rows it is beside: a column of the table would have its cell in the header row.
     /// </summary>
     private IEnumerable<(int FirstRow, int LastRow, int From, int To)> SplitSideNotes(
@@ -621,7 +671,8 @@ public sealed class SheetContent
         var columns = Enumerable.Range(from, to - from + 1).Where(c => !HiddenColumns.Contains(c)).ToList();
         var borderedRows = rows.Count(r => columns.Any(c => Bordered.Contains((r, c))));
         var borderedColumns = columns.Where(c => rows.Any(r => Bordered.Contains((r, c)))).ToList();
-        var header = borderedColumns.Count > 0 && rows.Count > 0 && HasFormattedHeader(first, last, borderedColumns[0], borderedColumns[^1]);
+        var header = borderedColumns.Count > 0 && rows.Count > 0 && HasFormattedHeader(first, last,
+            borderedColumns[0], borderedColumns[^1]);
         if (borderedColumns.Count == 0 || (borderedRows < 3 && !header))
         {
             yield return region;
@@ -672,7 +723,8 @@ public sealed class SheetContent
         }
     }
 
-    private List<(int FirstRow, int LastRow, int From, int To)> SplitRowsByBorders(List<(int FirstRow, int LastRow, int From, int To)> regions)
+    private List<(int FirstRow, int LastRow, int From, int To)> SplitRowsByBorders(List<(int FirstRow,
+        int LastRow, int From, int To)> regions)
     {
 
         var result = new List<(int FirstRow, int LastRow, int From, int To)>();
@@ -680,12 +732,16 @@ public sealed class SheetContent
         {
             // Below the first bordered row, only a row of one cell (a note) is cut off: a row of several cells there, such as a total row
             // that has no border, goes on with the table. Above it (a title, a legend) every row with text is cut off.
-            var firstBordered = Enumerable.Range(first, last - first + 1).FirstOrDefault(r => Enumerable.Range(from, to - from + 1).Any(c => Bordered.Contains((r, c))), -1);
-            // A block with no border at all, whose rows have several cells for three rows or more, is a table that is drawn without borders:
+            var firstBordered = Enumerable.Range(first, last - first + 1).FirstOrDefault(r
+                => Enumerable.Range(from, to - from + 1).Any(c => Bordered.Contains((r, c))), -1);
+            // A block with no border at all, whose rows have several cells for three rows or more, is a table that is drawn without
+            // borders:
             // it is not cut into lines (only a row of one cell in it, a title or a note, is).
-            var withoutBorders = firstBordered < 0 && Enumerable.Range(first, last - first + 1).Count(r => !HiddenRows.Contains(r) && ContentCells(r, from, to) > 1) < 3;
+            var withoutBorders = firstBordered < 0 && Enumerable.Range(first, last - first + 1).Count(r
+                => !HiddenRows.Contains(r) && ContentCells(r, from, to) > 1) < 3;
             var loose = Enumerable.Range(first, last - first + 1)
-                .Where(r => !HiddenRows.Contains(r) && HasContent(r, from, to) && !Enumerable.Range(from, to - from + 1).Any(c => Bordered.Contains((r, c)))
+                .Where(r => !HiddenRows.Contains(r) && HasContent(r, from, to) && !Enumerable.Range(from, to - from + 1).Any(c
+                    => Bordered.Contains((r, c)))
                     && (withoutBorders || r < firstBordered || ContentCells(r, from, to) == 1))
                 .ToHashSet();
             if (loose.Count == 0)
@@ -711,7 +767,8 @@ public sealed class SheetContent
                 var segmentStart = -1;
                 for (var c = from; c <= to + 1; c++)
                 {
-                    var has = c <= to && !HiddenColumns.Contains(c) && c < Rows[r].Length && (Rows[r][c].Length > 0 || HiddenByMerge.ContainsKey((r, c)));
+                    var has = c <= to && !HiddenColumns.Contains(c) && c < Rows[r].Length
+                        && (Rows[r][c].Length > 0 || HiddenByMerge.ContainsKey((r, c)));
                     if (has && segmentStart < 0)
                     {
                         segmentStart = c;
@@ -759,7 +816,8 @@ public sealed class SheetContent
 
     // Blocks of one row each, one below the other with their columns overlapping (the rows of a table that has an empty row between them),
     // are one table: a table of its own for every row only adds noise. Blocks of more than one row are kept as they are.
-    private static List<(int FirstRow, int LastRow, int From, int To, bool Joined)> JoinThinBlocks(List<(int FirstRow, int LastRow, int From, int To)> regions)
+    private static List<(int FirstRow, int LastRow, int From, int To,
+        bool Joined)> JoinThinBlocks(List<(int FirstRow, int LastRow, int From, int To)> regions)
     {
         var result = new List<(int FirstRow, int LastRow, int From, int To, bool Joined)>();
         foreach (var (first, last, from, to) in regions)
@@ -812,7 +870,8 @@ public sealed class SheetContent
         return spans;
     }
 
-    // The tables and the rows between them, from the top, when the tables are one above the other and nothing is beside them; otherwise null.
+    // The tables and the rows between them, from the top, when the tables are one above the other and nothing is beside them; otherwise
+    // null.
     private List<(int First, int Last, SheetTable? Table)>? StackedBlocks()
     {
         if (Tables.Count == 0)
@@ -864,7 +923,8 @@ public sealed class SheetContent
     }
 
     // The cells of rows firstRow..lastRow and columns fromIndex..toIndex as a Markdown table (hidden rows and columns left out).
-    private string Block(int firstRow, int lastRow, int fromIndex, int toIndex, bool hasHeader, bool skipEmptyRows = false, IReadOnlySet<int>? foldedColumns = null)
+    private string Block(int firstRow, int lastRow, int fromIndex, int toIndex, bool hasHeader, bool skipEmptyRows = false,
+        IReadOnlySet<int>? foldedColumns = null)
     {
         var rows = new List<IReadOnlyList<string>>();
         for (var r = firstRow; r <= lastRow && r < Rows.Length; r++)
@@ -912,8 +972,10 @@ public sealed class SheetContent
     }
 
     /// <summary>
-    /// The columns of a table that no cell starts in (FR-106): in every row the cell is hidden by a merged cell or empty, and in some row it is
-    /// hidden by a merged cell. A sheet laid out on a grid (Excel 方眼紙) merges narrow columns to make one wide cell; the columns that are only a
+    /// The columns of a table that no cell starts in (FR-106): in every row the cell is hidden by a merged cell or empty, and in some row
+    /// it is
+    /// hidden by a merged cell. A sheet laid out on a grid (Excel 方眼紙) merges narrow columns to make one wide cell; the columns that are
+    /// only a
     /// part of a wide cell have nothing to write. An empty column, with no merged cell in it, stays.
     /// </summary>
     private HashSet<int> FoldedColumns(int firstRow, int lastRow, int fromIndex, int toIndex, bool skipEmptyRows)
@@ -978,13 +1040,16 @@ public static partial class XlsxReader
 
     /// <param name="path">The workbook.</param>
     /// <param name="includeHidden">Include hidden sheets (FR-010a).</param>
-    // Whether the cells that are being read are written with the marks of bold and italic (set by Read; the reading of a file is on one thread).
+    // Whether the cells that are being read are written with the marks of bold and italic (set by Read; the reading of a file is on one
+    // thread).
     [ThreadStatic]
     private static bool _marking;
 
     /// <param name="emphasis">Mark the parts of a text in bold or italic (FR-101); a cell all in bold (italic) is not marked.</param>
-    /// <param name="pictures">Collects the pictures, which are then written with the mark of their file (FR-135); null: the pictures are not written.</param>
-    public static IReadOnlyList<SheetContent> Read(string path, bool includeHidden, bool emphasis = false, PictureCollector? pictures = null)
+    /// <param name="pictures">Collects the pictures, which are then written with the mark of their file (FR-135); null: the pictures are
+    /// not written.</param>
+    public static IReadOnlyList<SheetContent> Read(string path, bool includeHidden, bool emphasis = false,
+        PictureCollector? pictures = null)
     {
         _marking = emphasis;
         OoxmlPackage.EnsureOpens(path, DocumentKind.Xlsx);
@@ -1024,7 +1089,8 @@ public static partial class XlsxReader
 
             return result;
         }
-        catch (Exception ex) when (ex is DocumentFormat.OpenXml.Packaging.OpenXmlPackageException or InvalidDataException or System.Xml.XmlException)
+        catch (Exception ex) when (ex is DocumentFormat.OpenXml.Packaging.OpenXmlPackageException
+            or InvalidDataException or System.Xml.XmlException)
         {
             throw new InvalidDocumentException(Loc.T("The workbook could not be read."), ex);
         }
@@ -1129,7 +1195,8 @@ public static partial class XlsxReader
                 var ends = linkRange.Split(':');
                 var (lc1, lr1) = ExcelColumn.ParseReference(ends[0]);
                 var (lc2, lr2) = ends.Length == 2 ? ExcelColumn.ParseReference(ends[1]) : (lc1, lr1);
-                var address = uri.OriginalString.Replace(" ", "%20", StringComparison.Ordinal).Replace(")", "%29", StringComparison.Ordinal);
+                var address = uri.OriginalString.Replace(" ", "%20", StringComparison.Ordinal).Replace(")",
+                    "%29", StringComparison.Ordinal);
                 for (var lr = lr1; lr <= lr2; lr++)
                 {
                     for (var lc = lc1; lc <= lc2; lc++)
@@ -1201,8 +1268,10 @@ public static partial class XlsxReader
         var columnWidths = ColumnWidths(worksheet, minColumn, maxColumn);
         var rowHeights = RowHeights(worksheet, minRow, maxRow);
 
-        // The shapes are placed with the widths that the default font of the workbook gives (FR-136); the other uses keep the widths of Calibri.
-        var shapeColumnWidths = digitWidth == MaxDigitWidthPixels ? columnWidths : ColumnWidths(worksheet, minColumn, maxColumn, digitWidth);
+        // The shapes are placed with the widths that the default font of the workbook gives (FR-136); the other uses keep the widths of
+        // Calibri.
+        var shapeColumnWidths = digitWidth == MaxDigitWidthPixels ? columnWidths
+            : ColumnWidths(worksheet, minColumn, maxColumn, digitWidth);
         var (shapes, shapeMarks) = pictures is { CutShapes: true }
             ? ReadShapes(part, minRow, minColumn, shapeColumnWidths, rowHeights, pictures, digitWidth)
             : ([], []);
@@ -1235,7 +1304,8 @@ public static partial class XlsxReader
             Indents = indents.ToDictionary(i => (i.Key.Row - minRow, i.Key.Column - minColumn), i => i.Value),
             Tables = ReadTables(part, minRow, maxRow, minColumn, maxColumn),
             Notes = ReadNotes(part, minRow, maxRow, minColumn, maxColumn),
-            Pictures = [.. (pictures is { SavePictures: true } ? ReadPictures(part, minRow, maxRow, minColumn, maxColumn, pictures) : []), .. shapeMarks],
+            Pictures = [.. (pictures is { SavePictures: true } ? ReadPictures(part, minRow, maxRow, minColumn, maxColumn, pictures) : []),
+                .. shapeMarks],
             Shapes = shapes,
             RowHeightsPoints = rowHeights,
             ShapeColumnWidthsPoints = shapeColumnWidths,
@@ -1270,7 +1340,8 @@ public static partial class XlsxReader
     }
 
     /// <summary>
-    /// The drawn shapes of the drawing of a sheet (FR-136): a group as one, a shape that is not a text box, a connector; half an inch or more on each
+    /// The drawn shapes of the drawing of a sheet (FR-136): a group as one, a shape that is not a text box, a connector; half an inch or
+    /// more on each
     /// side, with its top-left cell in the used range. A shape that has an absolute place (not fixed to a cell) is not read.
     /// </summary>
     private static (List<SheetShape> Shapes, List<SheetPicture> Marks) ReadShapes(
@@ -1304,34 +1375,41 @@ public static partial class XlsxReader
             var element = anchor.ChildElements.FirstOrDefault(e => e is Xdr.Shape or Xdr.GroupShape or Xdr.ConnectionShape);
             var (description, rotation) = element switch
             {
-                Xdr.Shape shape => (shape.NonVisualShapeProperties?.NonVisualDrawingProperties?.Description?.Value, shape.ShapeProperties?.Transform2D?.Rotation?.Value),
-                Xdr.GroupShape group => (group.NonVisualGroupShapeProperties?.NonVisualDrawingProperties?.Description?.Value, group.GroupShapeProperties?.TransformGroup?.Rotation?.Value),
+                Xdr.Shape shape => (shape.NonVisualShapeProperties?.NonVisualDrawingProperties?.Description?.Value,
+                    shape.ShapeProperties?.Transform2D?.Rotation?.Value),
+                Xdr.GroupShape group => (group.NonVisualGroupShapeProperties?.NonVisualDrawingProperties?.Description?.Value,
+                    group.GroupShapeProperties?.TransformGroup?.Rotation?.Value),
                 Xdr.ConnectionShape connector => (
                     connector.NonVisualConnectionShapeProperties?.NonVisualDrawingProperties?.Description?.Value,
                     connector.ShapeProperties?.Transform2D?.Rotation?.Value),
                 _ => ((string?)null, (int?)null),
             };
             // A text box is text, not a drawing.
-            if (element is null || HiddenObjects.IsHidden(element) || (element is Xdr.Shape textBox && textBox.NonVisualShapeProperties?.NonVisualShapeDrawingProperties?.TextBox?.Value == true))
+            if (element is null || HiddenObjects.IsHidden(element) || (element is Xdr.Shape textBox
+                && textBox.NonVisualShapeProperties?.NonVisualShapeDrawingProperties?.TextBox?.Value == true))
             {
                 continue;
             }
 
-            var column = (int.TryParse(from.ColumnId?.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var c) ? c : 0) + 1 - minColumn;
+            var column = (int.TryParse(from.ColumnId?.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var c) ? c : 0)
+                + 1 - minColumn;
             var row = (int.TryParse(from.RowId?.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var r) ? r : 0) + 1 - minRow;
             if (column < 0 || row < 0 || column >= widths.Length || row >= heights.Length)
             {
                 continue; // outside the used range, which is what is printed
             }
 
-            static long Offset(string? text) => long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : 0;
+            static long Offset(string? text) => long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
+                ? value : 0;
             var x = Along(widths, column, Offset(from.ColumnOffset?.Text));
             var y = Along(heights, row, Offset(from.RowOffset?.Text));
             double width, height;
             if (to is not null)
             {
-                var toColumn = (int.TryParse(to.ColumnId?.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var tc) ? tc : 0) + 1 - minColumn;
-                var toRow = (int.TryParse(to.RowId?.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var tr) ? tr : 0) + 1 - minRow;
+                var toColumn = (int.TryParse(to.ColumnId?.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var tc) ? tc : 0)
+                    + 1 - minColumn;
+                var toRow = (int.TryParse(to.RowId?.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var tr) ? tr : 0)
+                    + 1 - minRow;
                 // A drawing can extend beyond the cells with values or formats. Include those cells' actual dimensions too.
                 var endWidths = toColumn > widths.Length && toColumn + minColumn <= 16385
                     ? ColumnWidths(part.Worksheet!, minColumn, minColumn + toColumn - 1, digitWidth) : widths;
@@ -1349,7 +1427,8 @@ public static partial class XlsxReader
             found.Add((row, column, x, y, width, height, (rotation ?? 0) / 60000.0, description));
         }
 
-        // The box that holds a shape after it is turned (as on a slide): shapes are near one another, and are cut out together, by what is drawn.
+        // The box that holds a shape after it is turned (as on a slide): shapes are near one another, and are cut out together, by what is
+        // drawn.
         var turned = found.Select(f =>
         {
             var radians = f.Degrees * Math.PI / 180;
@@ -1358,7 +1437,8 @@ public static partial class XlsxReader
             return new SheetShapePart(f.Row, f.Column, f.X + (f.Width - w) / 2, f.Y + (f.Height - h) / 2, w, h);
         }).ToList();
 
-        // "Group nearby shapes": the shapes that are together (ShapeGrouping, as on a slide) are one picture, with a small arrow or line between them.
+        // "Group nearby shapes": the shapes that are together (ShapeGrouping, as on a slide) are one picture, with a small arrow or line
+        // between them.
         // Alone, a shape is cut out when it is half an inch or more on each side.
         var groups = pictures.GroupShapes
             ? ShapeGrouping.Groups([.. turned.Select(t => (t.Y, t.Y + t.Height))], pictures.GroupGapPoints)
@@ -1375,7 +1455,8 @@ public static partial class XlsxReader
                 }
 
                 var one = pictures.AddShape(null);
-                shapes.Add(new SheetShape(PictureCollector.NumberOf(one), alone.Row, alone.Column, alone.X, alone.Y, alone.Width, alone.Height, alone.Degrees, Description: description));
+                shapes.Add(new SheetShape(PictureCollector.NumberOf(one), alone.Row, alone.Column,
+                    alone.X, alone.Y, alone.Width, alone.Height, alone.Degrees, Description: description));
                 marks.Add(new SheetPicture(alone.Row, alone.Column, PictureCollector.Markdown(description, one)));
                 continue;
             }
@@ -1402,10 +1483,13 @@ public static partial class XlsxReader
     }
 
     /// <summary>
-    /// The pictures of the drawing of a sheet (FR-135), in the order of their cells: a picture of a group too, not the picture of a chart or the
-    /// fill of a shape. The cell is the one that the top-left corner is fixed to (the top-left cell for an absolute place), kept inside the used range.
+    /// The pictures of the drawing of a sheet (FR-135), in the order of their cells: a picture of a group too, not the picture of a chart
+    /// or the
+    /// fill of a shape. The cell is the one that the top-left corner is fixed to (the top-left cell for an absolute place), kept inside the
+    /// used range.
     /// </summary>
-    private static List<SheetPicture> ReadPictures(WorksheetPart part, int minRow, int maxRow, int minColumn, int maxColumn, PictureCollector pictures)
+    private static List<SheetPicture> ReadPictures(WorksheetPart part, int minRow, int maxRow, int minColumn,
+        int maxColumn, PictureCollector pictures)
     {
         var result = new List<SheetPicture>();
         if (part.DrawingsPart is not { WorksheetDrawing: { } drawing } drawingsPart)
@@ -1430,7 +1514,8 @@ public static partial class XlsxReader
                 var mark = pictures.Add(drawingsPart, picture.BlipFill?.Blip?.Embed?.Value, properties?.Name?.Value);
                 // The width of the picture in the sheet: the extent of its shape, or of its anchor when it has none.
                 var extent = picture.ShapeProperties?.Transform2D?.Extents?.Cx?.Value ?? (anchor as Xdr.OneCellAnchor)?.Extent?.Cx?.Value;
-                if (PictureCollector.Markdown(properties?.Description?.Value, mark, PictureCollector.PixelsOfEmu(extent)) is { Length: > 0 } markdown)
+                if (PictureCollector.Markdown(properties?.Description?.Value, mark,
+                    PictureCollector.PixelsOfEmu(extent)) is { Length: > 0 } markdown)
                 {
                     // The row is kept as it is (a picture above the used range comes first); the column is that of a part of the sheet.
                     result.Add(new SheetPicture(row - minRow, Math.Clamp(column, minColumn, maxColumn) - minColumn, markdown));
@@ -1492,7 +1577,8 @@ public static partial class XlsxReader
             }
 
             var name = definition.DisplayName?.Value ?? definition.Name?.Value ?? "Table";
-            result.Add(new SheetTable(name, firstRow - minRow, lastRow - minRow, firstColumn - minColumn, lastColumn - minColumn, definition.HeaderRowCount?.Value != 0 && r1 >= minRow));
+            result.Add(new SheetTable(name, firstRow - minRow, lastRow - minRow, firstColumn - minColumn,
+                lastColumn - minColumn, definition.HeaderRowCount?.Value != 0 && r1 >= minRow));
         }
 
         return result;
@@ -1572,7 +1658,8 @@ public static partial class XlsxReader
     }
 
     /// <summary>
-    /// The width in pixels of a digit of the default font of the workbook (the first font of the styles), which the widths of the columns count in:
+    /// The width in pixels of a digit of the default font of the workbook (the first font of the styles), which the widths of the columns
+    /// count in:
     /// 7 for Calibri 11, 8 for a Japanese Gothic or Mincho font of 11 points (游ゴシック, ＭＳ Ｐゴシック, メイリオ), in proportion to the size.
     /// </summary>
     internal static double DigitWidthOf(WorkbookPart workbookPart)
@@ -1586,13 +1673,16 @@ public static partial class XlsxReader
     }
 
     // The text of a cell; a cell whose font has a strikethrough is written between ~~ (FR-092).
-    private static string CellText(Cell cell, IReadOnlyList<SharedItem> sharedStrings, IReadOnlySet<uint> dateStyles, IReadOnlyDictionary<uint, string> numberFormats, IReadOnlySet<uint> struckStyles)
+    private static string CellText(Cell cell, IReadOnlyList<SharedItem> sharedStrings, IReadOnlySet<uint> dateStyles,
+        IReadOnlyDictionary<uint, string> numberFormats, IReadOnlySet<uint> struckStyles)
     {
         var struck = cell.StyleIndex?.Value is { } style && struckStyles.Contains(style);
         if (cell.DataType?.Value == CellValues.SharedString && cell.CellValue?.Text is { } raw
-            && int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index) && index >= 0 && index < sharedStrings.Count)
+            && int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index)
+                && index >= 0 && index < sharedStrings.Count)
         {
-            // The parts of the text that have a font of their own take it (and that font has a strikethrough or not); the others have the font of the cell.
+            // The parts of the text that have a font of their own take it (and that font has a strikethrough or not); the others have the
+            // font of the cell.
             return sharedStrings[index].Text(struck, _marking);
         }
 
@@ -1608,7 +1698,8 @@ public static partial class XlsxReader
         if (type == CellValues.InlineString)
         {
             // The parts of a rich text in bold or italic are marked (FR-101).
-            return _marking && cell.InlineString is { } inline && inline.Elements<Run>().Any() ? ItemOf(inline).Text(false, marking: true) : InlineText(cell.InlineString);
+            return _marking && cell.InlineString is { } inline && inline.Elements<Run>().Any() ? ItemOf(inline).Text(false, marking: true)
+                : InlineText(cell.InlineString);
         }
 
         if (raw is null)
@@ -1649,12 +1740,14 @@ public static partial class XlsxReader
 
     /// <summary>
     /// A number as the file stores it has up to 17 digits, with the error of the calculation (<c>1.1068500000000001</c>); Excel keeps 15
-    /// (FR-107). A number with more than 15 significant digits is written with 15; an integer, and a number that has fewer digits, stay as they are.
+    /// (FR-107). A number with more than 15 significant digits is written with 15; an integer, and a number that has fewer digits, stay as
+    /// they are.
     /// </summary>
     internal static string Rounded(string raw)
     {
         var digits = raw.TakeWhile(c => c != 'E' && c != 'e').Count(char.IsAsciiDigit);
-        if (digits <= 15 || !raw.Contains('.', StringComparison.Ordinal) || !double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
+        if (digits <= 15 || !raw.Contains('.', StringComparison.Ordinal)
+            || !double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
         {
             return raw;
         }
@@ -1686,7 +1779,8 @@ public static partial class XlsxReader
     private static string InlineText(InlineString? inline) =>
         inline is null ? string.Empty : string.Concat(inline.Descendants<Text>().Select(t => t.Text));
 
-    /// <summary>The text of a shared string or of an inline string, with its parts when it is rich text (a part has its font: strikethrough, bold, italic).</summary>
+    /// <summary>The text of a shared string or of an inline string, with its parts when it is rich text (a part has its font:
+    /// strikethrough, bold, italic).</summary>
     private static SharedItem ItemOf(DocumentFormat.OpenXml.OpenXmlElement item)
     {
         var runs = new List<(string Text, bool? Struck, bool Bold, bool Italic)>();
@@ -1699,7 +1793,8 @@ public static partial class XlsxReader
                     var part = string.Concat(run.Elements<Text>().Select(t => t.Text));
                     plain.Append(part);
 
-                    // A run with a font of its own has that font whole: it says by itself whether it has a strikethrough. One without has the font of the cell.
+                    // A run with a font of its own has that font whole: it says by itself whether it has a strikethrough. One without has
+                    // the font of the cell.
                     bool? struck = run.RunProperties is null
                         ? null
                         : run.RunProperties.Elements<Strike>().FirstOrDefault() is { } strike && (strike.Val is null || strike.Val.Value);
@@ -1748,7 +1843,8 @@ public static partial class XlsxReader
         foreach (var format in formats.Elements<CellFormat>())
         {
             var fontId = format.FontId?.Value ?? 0;
-            if (fontId < fontList.Count && fontList[(int)fontId].Elements<Strike>().FirstOrDefault() is { } strike && (strike.Val is null || strike.Val.Value))
+            if (fontId < fontList.Count && fontList[(int)fontId].Elements<Strike>().FirstOrDefault() is { } strike
+                && (strike.Val is null || strike.Val.Value))
             {
                 result.Add(index);
             }
@@ -1808,7 +1904,8 @@ public static partial class XlsxReader
     }
 
     /// <summary>
-    /// Style indexes (positions in cellXfs) that fill the cell with a colour other than white, and those that write it in bold (FR-132): the
+    /// Style indexes (positions in cellXfs) that fill the cell with a colour other than white, and those that write it in bold (FR-132):
+    /// the
     /// two formats that tell the header row of a table from its other rows.
     /// </summary>
     private static (IReadOnlySet<uint> Filled, IReadOnlySet<uint> Bold) ReadHeaderStyles(WorkbookPart workbookPart)

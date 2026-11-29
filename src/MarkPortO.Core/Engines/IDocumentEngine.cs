@@ -58,7 +58,8 @@ public interface IDocumentEngine
 /// </summary>
 public interface IFieldUpdatingEngine
 {
-    /// <summary>Saves a docx copy with the fields updated. False when it could not be made (the caller goes on with the original).</summary>
+    /// <summary>Saves a docx copy with the fields updated. False when it could not be made (the caller goes on with the
+    /// original).</summary>
     Task<bool> TryUpdateFieldsAsync(string sourcePath, string copyPath, TimeSpan timeout, CancellationToken cancellationToken);
 }
 

@@ -33,7 +33,8 @@ public sealed partial class MainViewModel
 {
     // ---- presets of the conversion (FR-151) ----
 
-    /// <summary>One item of the list of presets: the name that is saved, and the name that is shown. A rename changes the item, not the list.</summary>
+    /// <summary>One item of the list of presets: the name that is saved, and the name that is shown. A rename changes the item, not the
+    /// list.</summary>
     public sealed class PresetItem(string name, string display) : ObservableObject
     {
         public string Name { get; private set; } = name;
@@ -61,8 +62,10 @@ public sealed partial class MainViewModel
 
     /// <summary>"Custom" (no preset), the built-in presets, then the presets of the user.</summary>
     /// <remarks>
-    /// One list, whose items are changed in place (<see cref="SyncPresetItems"/>). A new list each time made the drop-down list choose again, which set
-    /// <see cref="PresetIndex"/> again and again until the stack overflowed when "Custom" was chosen; and a replaced list lost the choice after a rename.
+    /// One list, whose items are changed in place (<see cref="SyncPresetItems"/>). A new list each time made the drop-down list choose
+    /// again, which set
+    /// <see cref="PresetIndex"/> again and again until the stack overflowed when "Custom" was chosen; and a replaced list lost the choice
+    /// after a rename.
     /// </remarks>
     public ObservableCollection<PresetItem> PresetItems
     {
@@ -81,8 +84,10 @@ public sealed partial class MainViewModel
     private bool _applyingPreset;
 
     /// <summary>
-    /// Makes the items of the list say the presets now and the words of the screen now. An item is kept while its preset is there (by its name), so the
-    /// drop-down list keeps its choice: only the item of a deleted preset goes, and a new one is added. A rename changes its item first (<see cref="RenamePreset"/>).
+    /// Makes the items of the list say the presets now and the words of the screen now. An item is kept while its preset is there (by its
+    /// name), so the
+    /// drop-down list keeps its choice: only the item of a deleted preset goes, and a new one is added. A rename changes its item first
+    /// (<see cref="RenamePreset"/>).
     /// </summary>
     private void SyncPresetItems()
     {
@@ -140,13 +145,15 @@ public sealed partial class MainViewModel
         }
     }
 
-    /// <summary>The chosen preset in <see cref="PresetItems"/>. Choosing one puts its values into the settings; "Custom" changes nothing.</summary>
+    /// <summary>The chosen preset in <see cref="PresetItems"/>. Choosing one puts its values into the settings; "Custom" changes
+    /// nothing.</summary>
     public int PresetIndex
     {
         get
         {
             var items = PresetItems;
-            var index = items.ToList().FindIndex(i => i.Name.Length > 0 && string.Equals(i.Name, _store.Current.PresetSelected, StringComparison.OrdinalIgnoreCase));
+            var index = items.ToList().FindIndex(i
+                => i.Name.Length > 0 && string.Equals(i.Name, _store.Current.PresetSelected, StringComparison.OrdinalIgnoreCase));
             return index < 0 ? 0 : index;
         }
 
@@ -180,7 +187,8 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>
-    /// The chosen item, for the drop-down list. When the list is replaced (a preset saved, renamed or deleted), the drop-down list is given the item of
+    /// The chosen item, for the drop-down list. When the list is replaced (a preset saved, renamed or deleted), the drop-down list is given
+    /// the item of
     /// the new list: bound to the place or to the name, it kept a choice that did not change and showed nothing.
     /// </summary>
     public PresetItem? SelectedPreset
@@ -208,7 +216,8 @@ public sealed partial class MainViewModel
         Raise(nameof(PresetStateText));
     }
 
-    /// <summary>Puts the values of the preset of this name into the settings (empty: no preset, the settings stay) and shows them all again.</summary>
+    /// <summary>Puts the values of the preset of this name into the settings (empty: no preset, the settings stay) and shows them all
+    /// again.</summary>
     public void ApplyPreset(string name)
     {
         if (IsRunning)
@@ -224,7 +233,8 @@ public sealed partial class MainViewModel
         _applyingPreset = true;
         try
         {
-            _dpiText = _store.Current.Images.Dpi.ToString(CultureInfo.InvariantCulture); // the box keeps its own text: it would show the DPI from before
+            _dpiText = _store.Current.Images.Dpi.ToString(CultureInfo.InvariantCulture);
+            // the box keeps its own text: it would show the DPI from before
             Raise(string.Empty); // every setting of the steps may have changed
             RefreshPrompts();
         }
@@ -235,17 +245,20 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>The settings were changed after the preset was chosen.</summary>
-    private bool IsPresetModified => ConversionPreset.Find(_store.Current, _store.Current.PresetSelected) is { } preset && !preset.Matches(_store.Current);
+    private bool IsPresetModified => ConversionPreset.Find(_store.Current, _store.Current.PresetSelected) is { } preset
+        && !preset.Matches(_store.Current);
 
     /// <summary>"(changed)" after the name of the preset when the settings no longer have its values; empty otherwise.</summary>
     public string PresetStateText =>
         IsPresetModified ? UiText.Get("Preset_Modified")
         : _workSetName is { } workSet && _store.Current.PresetSelected.Length == 0
-            ? UiText.Get("Preset_WorkSet", workSet) + (JsonDefaults.Serialize(ConditionSet.From(_store.Current)) == _workSetConditions ? string.Empty : " " + UiText.Get("Preset_Modified"))
+            ? UiText.Get("Preset_WorkSet", workSet) + (JsonDefaults.Serialize(ConditionSet.From(_store.Current)) == _workSetConditions
+                ? string.Empty : " " + UiText.Get("Preset_Modified"))
         : _store.IsHoldingConditions && _store.Current.PresetSelected.Length == 0 ? UiText.Get("Preset_Previous")
         : string.Empty;
 
-    /// <summary>The conditions were put into the settings from elsewhere (an earlier conversion, a work set): every item is shown again.</summary>
+    /// <summary>The conditions were put into the settings from elsewhere (an earlier conversion, a work set): every item is shown
+    /// again.</summary>
     private void RaiseAllConditions()
     {
         _applyingPreset = true;
@@ -264,7 +277,8 @@ public sealed partial class MainViewModel
         UpdateRunCommands();
     }
 
-    /// <summary>Saves the settings now as a preset of the user with this name (an existing one of the same name is replaced) and chooses it.</summary>
+    /// <summary>Saves the settings now as a preset of the user with this name (an existing one of the same name is replaced) and chooses
+    /// it.</summary>
     public void SavePreset(string name)
     {
         var trimmed = name.Trim();
@@ -304,7 +318,8 @@ public sealed partial class MainViewModel
         });
 
         // The item is renamed, not replaced: the drop-down list keeps showing it when it is the chosen one.
-        _presetItems.Skip(1 + ConversionPreset.BuiltIn.Count).FirstOrDefault(i => string.Equals(i.Name, oldName, StringComparison.OrdinalIgnoreCase))?.Change(trimmed, trimmed);
+        _presetItems.Skip(1 + ConversionPreset.BuiltIn.Count).FirstOrDefault(i
+            => string.Equals(i.Name, oldName, StringComparison.OrdinalIgnoreCase))?.Change(trimmed, trimmed);
         SyncPresetItems();
         RaisePresetChoice();
     }

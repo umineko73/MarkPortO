@@ -27,7 +27,8 @@ namespace MarkPortO.Core.Vlm;
 /// <summary>An VLM call failed. The message never contains the API key.</summary>
 public sealed class VlmException : Exception
 {
-    public VlmException(string message, HttpStatusCode? status = null, bool timedOut = false, bool unreachable = false, VlmFailureKind kind = VlmFailureKind.Unknown)
+    public VlmException(string message, HttpStatusCode? status = null, bool timedOut = false, bool unreachable = false,
+        VlmFailureKind kind = VlmFailureKind.Unknown)
         : base(SecretRegistry.Shared.Redact(message))
     {
         Status = status;
@@ -65,7 +66,8 @@ public interface IVlmReader
 /// </summary>
 public sealed class VlmClient : IVlmReader, IDisposable
 {
-    private static readonly JsonSerializerOptions Json = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private static readonly JsonSerializerOptions Json = new()
+        { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private readonly ConnectionProfile _connection;
     private readonly HttpClient _http;
@@ -95,7 +97,8 @@ public sealed class VlmClient : IVlmReader, IDisposable
         var content = new List<object> { new { type = "text", text } };
         if (png is not null)
         {
-            content.Add(new { type = "image_url", image_url = new { url = "data:image/png;base64," + System.Convert.ToBase64String(png) } });
+            content.Add(new { type = "image_url", image_url = new { url = "data:image/png;base64,"
+                + System.Convert.ToBase64String(png) } });
         }
 
         var body = new Dictionary<string, object?>
@@ -124,7 +127,8 @@ public sealed class VlmClient : IVlmReader, IDisposable
         {
             using var doc = JsonDocument.Parse(answer);
             return doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array
-                ? [.. data.EnumerateArray().Select(m => m.TryGetProperty("id", out var id) ? id.GetString() ?? string.Empty : string.Empty).Where(id => id.Length > 0)]
+                ? [.. data.EnumerateArray().Select(m => m.TryGetProperty("id", out var id) ? id.GetString() ?? string.Empty
+                    : string.Empty).Where(id => id.Length > 0)]
                 : [];
         }
         catch (JsonException)
@@ -204,7 +208,8 @@ public sealed class VlmClient : IVlmReader, IDisposable
             var text = message.TryGetProperty("content", out var content) ? ContentText(content) : string.Empty;
 
             int? Number(JsonElement element, string name) =>
-                element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var n) ? n : null;
+                element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var n)
+                    ? n : null;
 
             var usage = UsageInfo.Unavailable;
             if (root.TryGetProperty("usage", out var u) && u.ValueKind == JsonValueKind.Object)

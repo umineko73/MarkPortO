@@ -117,7 +117,8 @@ public static class ResumePlanner
             }
 
             document.Step1 = StepStatus.Failed;
-            document.Error = new DocumentError(1, Loc.T("The input file was not found. It may have been deleted or moved since the earlier run."));
+            document.Error = new DocumentError(1,
+                Loc.T("The input file was not found. It may have been deleted or moved since the earlier run."));
             return ResumeAction.Fail;
         }
 
@@ -131,7 +132,8 @@ public static class ResumePlanner
             DiscardResult(document, step2, step3);
             document.Warnings.Add(new Warning(
                 RestartedCode,
-                Loc.T("The input file changed since the earlier run, so the earlier result was discarded and the file is converted again.")));
+                Loc.T(
+                    "The input file changed since the earlier run, so the earlier result was discarded and the file is converted again.")));
             return ResumeAction.Restart;
         }
 
@@ -166,7 +168,8 @@ public static class ResumePlanner
     }
 
     /// <summary>
-    /// The pages that are marked are read again (FR-139): they become pending, and the file runs Step 3 for them only. The text of an earlier reading stays
+    /// The pages that are marked are read again (FR-139): they become pending, and the file runs Step 3 for them only. The text of an
+    /// earlier reading stays
     /// until the page has been read, so a page that fails again keeps it. A file without a marked page is left alone.
     /// </summary>
     private static ResumeAction DecideReread(DocumentRecord document)
@@ -207,7 +210,8 @@ public static class ResumePlanner
         if (!File.Exists(document.SourcePath))
         {
             document.Step1 = StepStatus.Failed;
-            document.Error = new DocumentError(1, Loc.T("The input file was not found. It may have been deleted or moved since the earlier run."));
+            document.Error = new DocumentError(1,
+                Loc.T("The input file was not found. It may have been deleted or moved since the earlier run."));
             return ResumeAction.Fail;
         }
 
@@ -216,7 +220,8 @@ public static class ResumePlanner
             DiscardResult(document, want2, want3);
             document.Warnings.Add(new Warning(
                 RestartedCode,
-                Loc.T("The input file changed since the earlier run, so the earlier result was discarded and the file is converted again.")));
+                Loc.T(
+                    "The input file changed since the earlier run, so the earlier result was discarded and the file is converted again.")));
             return ResumeAction.Restart;
         }
 
@@ -349,7 +354,8 @@ public static class ResumePlanner
                 File.Delete(vlmMarkdown);
             }
 
-            var chunks = Path.Combine(document.OutputFolder, Markdown.ChunksWriter.FileName(Path.GetFileNameWithoutExtension(document.SourcePath)));
+            var chunks = Path.Combine(document.OutputFolder,
+                Markdown.ChunksWriter.FileName(Path.GetFileNameWithoutExtension(document.SourcePath)));
             if (File.Exists(chunks))
             {
                 File.Delete(chunks);

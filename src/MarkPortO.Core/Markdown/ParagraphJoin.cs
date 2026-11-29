@@ -18,7 +18,8 @@ using System.Text.RegularExpressions;
 namespace MarkPortO.Core.Markdown;
 
 /// <summary>
-/// Puts the two parts of a paragraph that runs over a page break back together, in the Markdown of the document and in the results of the VLM (FR-091).
+/// Puts the two parts of a paragraph that runs over a page break back together, in the Markdown of the document and in the results of the
+/// VLM (FR-091).
 /// </summary>
 internal static partial class ParagraphJoin
 {
@@ -39,8 +40,10 @@ internal static partial class ParagraphJoin
         c is >= '　' and <= '鿿' or >= '가' and <= '힯' or >= '＀' and <= '￯';
 
     /// <summary>
-    /// The first paragraph of the result of the next page is put at the end of the last paragraph of the result of the page before. Both must be
-    /// plain paragraphs (not a heading, a list, a table, a quote or a code block). <paramref name="rest"/> is what is left of the next page.
+    /// The first paragraph of the result of the next page is put at the end of the last paragraph of the result of the page before. Both
+    /// must be
+    /// plain paragraphs (not a heading, a list, a table, a quote or a code block). <paramref name="rest"/> is what is left of the next
+    /// page.
     /// </summary>
     public static bool TryJoin(string ownerText, string nextText, out string merged, out string rest)
     {

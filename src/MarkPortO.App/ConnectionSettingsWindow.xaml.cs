@@ -42,7 +42,8 @@ public partial class ConnectionSettingsWindow : Window
         };
     }
 
-    /// <summary>A new connection has a temporary name: put the cursor in the name box, selected, so the user can type the real one.</summary>
+    /// <summary>A new connection has a temporary name: put the cursor in the name box, selected, so the user can type the real
+    /// one.</summary>
     private void OnAddClicked(object sender, RoutedEventArgs e) =>
         Dispatcher.BeginInvoke(() =>
         {

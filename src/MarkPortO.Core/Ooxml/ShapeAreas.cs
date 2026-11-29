@@ -30,11 +30,14 @@ public static class ShapeAreas
     public const double SheetRoomPoints = 6;
 
     /// <summary>
-    /// The place of a box (<paramref name="x"/>, <paramref name="y"/>, <paramref name="width"/>, <paramref name="height"/>, in any one unit) on a page of
-    /// <paramref name="pageWidth"/> by <paramref name="pageHeight"/>, in fractions of the page: turned by <paramref name="degrees"/> about its centre,
+    /// The place of a box (<paramref name="x"/>, <paramref name="y"/>, <paramref name="width"/>, <paramref name="height"/>, in any one
+    /// unit) on a page of
+    /// <paramref name="pageWidth"/> by <paramref name="pageHeight"/>, in fractions of the page: turned by <paramref name="degrees"/> about
+    /// its centre,
     /// with <paramref name="room"/> around it, and kept on the page. Null when nothing of it is on the page.
     /// </summary>
-    public static ShapeArea? Of(double x, double y, double width, double height, double degrees, double room, double pageWidth, double pageHeight, int? page = null)
+    public static ShapeArea? Of(double x, double y, double width, double height, double degrees, double room,
+        double pageWidth, double pageHeight, int? page = null)
     {
         if (pageWidth <= 0 || pageHeight <= 0)
         {

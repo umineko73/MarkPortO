@@ -31,35 +31,43 @@ namespace MarkPortO.Core.Ooxml;
 /// <param name="Table">The rows of a table block, so that a table that runs over several pages can be cut at the page breaks.</param>
 public sealed record DocxBlock(Block Block, string SearchText, DocxTable? Table = null)
 {
-    /// <summary>The page (1-based) of each row of <see cref="Table"/>, set by <see cref="DocxPageAssigner"/>; null when the rows were not placed.</summary>
+    /// <summary>The page (1-based) of each row of <see cref="Table"/>, set by <see cref="DocxPageAssigner"/>; null when the rows were not
+    /// placed.</summary>
     public IReadOnlyList<int>? RowPages { get; set; }
 
     /// <summary>
-    /// The text of a text box, a chart or a SmartArt diagram: a PDF lists it after the text of the page, not where it is in the document, so
+    /// The text of a text box, a chart or a SmartArt diagram: a PDF lists it after the text of the page, not where it is in the document,
+    /// so
     /// the search for it does not move the place where the next block is looked for.
     /// </summary>
     public bool Floating { get; init; }
 
     /// <summary>
-    /// A plain paragraph (no link, note mark or picture in it): its Markdown is its text, escaped, so it can be cut where a page ends and written
+    /// A plain paragraph (no link, note mark or picture in it): its Markdown is its text, escaped, so it can be cut where a page ends and
+    /// written
     /// again as two paragraphs (FR-091).
     /// </summary>
     public bool Splittable { get; init; }
 
-    /// <summary>A line of the table of contents: its text (a title, a dot leader, a page number) is not the text of the PDF, so no warning when its page is not found.</summary>
+    /// <summary>A line of the table of contents: its text (a title, a dot leader, a page number) is not the text of the PDF, so no warning
+    /// when its page is not found.</summary>
     public bool IsToc { get; init; }
 
-    /// <summary>The parts of a paragraph that runs over a page break, set by <see cref="DocxPageAssigner"/>; null when it is on one page.</summary>
+    /// <summary>The parts of a paragraph that runs over a page break, set by <see cref="DocxPageAssigner"/>; null when it is on one
+    /// page.</summary>
     public IReadOnlyList<ParagraphSegment>? Segments { get; set; }
 
-    /// <summary>The lines of a code block (FR-140), so that a code block that runs over several pages can be cut at the page breaks; null for other blocks.</summary>
+    /// <summary>The lines of a code block (FR-140), so that a code block that runs over several pages can be cut at the page breaks; null
+    /// for other blocks.</summary>
     public IReadOnlyList<string>? CodeLines { get; init; }
 
-    /// <summary>The page (1-based) of each line of <see cref="CodeLines"/>, set by <see cref="DocxPageAssigner"/>; null when the lines were not placed.</summary>
+    /// <summary>The page (1-based) of each line of <see cref="CodeLines"/>, set by <see cref="DocxPageAssigner"/>; null when the lines were
+    /// not placed.</summary>
     public IReadOnlyList<int>? CodeLinePages { get; set; }
 }
 
-/// <summary>The part of a paragraph that is on one page: its place in the normalized text, the page (1-based), and where it ends in the text of the PDF.</summary>
+/// <summary>The part of a paragraph that is on one page: its place in the normalized text, the page (1-based), and where it ends in the
+/// text of the PDF.</summary>
 public sealed record ParagraphSegment(int Start, int End, int Page, int HaystackEnd);
 
 /// <summary>The rows of a table, as Markdown cells and as the plain text of the cells that the PDF is searched for.</summary>
@@ -67,7 +75,8 @@ public sealed record ParagraphSegment(int Start, int End, int Page, int Haystack
 /// <param name="PlainRows">The plain text of the cells of each row (no marks), in order.</param>
 /// <param name="HasHeader">The first row is a header row of the table (FR-060).</param>
 /// <param name="RepeatsHeader">Word repeats the first row at the top of every page.</param>
-public sealed record DocxTable(IReadOnlyList<IReadOnlyList<string>> Rows, IReadOnlyList<IReadOnlyList<string>> PlainRows, bool HasHeader, bool RepeatsHeader);
+public sealed record DocxTable(IReadOnlyList<IReadOnlyList<string>> Rows, IReadOnlyList<IReadOnlyList<string>> PlainRows,
+    bool HasHeader, bool RepeatsHeader);
 
 /// <summary>The shapes of one paragraph of the body, with the block they belong to.</summary>
 /// <param name="HostBlockIndex">
@@ -76,10 +85,14 @@ public sealed record DocxTable(IReadOnlyList<IReadOnlyList<string>> Rows, IReadO
 /// </param>
 /// <param name="Boxes">The drawn shapes, for the "×" check (FR-012); none for a paragraph in a table cell.</param>
 /// <param name="Crops">The drawings of the paragraph that are cut out of the page image (FR-136), each as one picture.</param>
-/// <param name="HostHasText">The paragraph has text, so <paramref name="HostBlockIndex"/> is its own block; without text, the drawings may be on the next page.</param>
-/// <param name="AnchorText">The plain text of the paragraph, to find how far down the page it is; null without text (then the end of the block before it is used).</param>
-/// <param name="Row">For a paragraph in a table cell: the row of the table (the block <paramref name="HostBlockIndex"/>) whose page the drawings are on.</param>
-/// <param name="CropsCoverAll">Every drawing of <paramref name="Boxes"/> is in <paramref name="Crops"/>: when they are all found, Step3 need not read the drawing from the page image.</param>
+/// <param name="HostHasText">The paragraph has text, so <paramref name="HostBlockIndex"/> is its own block; without text, the drawings may
+/// be on the next page.</param>
+/// <param name="AnchorText">The plain text of the paragraph, to find how far down the page it is; null without text (then the end of the
+/// block before it is used).</param>
+/// <param name="Row">For a paragraph in a table cell: the row of the table (the block <paramref name="HostBlockIndex"/>) whose page the
+/// drawings are on.</param>
+/// <param name="CropsCoverAll">Every drawing of <paramref name="Boxes"/> is in <paramref name="Crops"/>: when they are all found, Step3
+/// need not read the drawing from the page image.</param>
 public sealed record DocxShapes(
     int HostBlockIndex,
     IReadOnlyList<ShapeBox> Boxes,
@@ -90,15 +103,20 @@ public sealed record DocxShapes(
     bool CropsCoverAll = false);
 
 /// <summary>
-/// Drawings of a paragraph that are cut out of the page image as one picture (FR-136). Their place is worked out when the pages are known: <see cref="Area"/>
-/// when the document places them on the page; otherwise only their size is known (<see cref="Width"/> and <see cref="Height"/>, parts of the page, and
+/// Drawings of a paragraph that are cut out of the page image as one picture (FR-136). Their place is worked out when the pages are known:
+/// <see cref="Area"/>
+/// when the document places them on the page; otherwise only their size is known (<see cref="Width"/> and <see cref="Height"/>, parts of
+/// the page, and
 /// <see cref="Left"/> when the place across is known), and the PDF of the page shows how far down they are.
 /// </summary>
 /// <param name="Mark">The mark of the cut-out picture (<see cref="PictureCollector.AddShape"/>). When it is not cut out, the pictures of
 /// the drawings are written in its place (<see cref="PictureCollector.SetFallback"/>).</param>
-/// <param name="Block">The block of its own that has the mark (it is put on the page where the drawings are found); null in a table cell, whose row has the mark.</param>
-/// <param name="Top">How far down the drawings are, as a part of the page: from the top of the paragraph when <paramref name="FollowsParagraph"/>, else from the top of the page.</param>
-/// <param name="BandLeft">The left margin of the page, as a part of the page: a drawing whose place across is not known is between the margins.</param>
+/// <param name="Block">The block of its own that has the mark (it is put on the page where the drawings are found); null in a table cell,
+/// whose row has the mark.</param>
+/// <param name="Top">How far down the drawings are, as a part of the page: from the top of the paragraph when
+/// <paramref name="FollowsParagraph"/>, else from the top of the page.</param>
+/// <param name="BandLeft">The left margin of the page, as a part of the page: a drawing whose place across is not known is between the
+/// margins.</param>
 /// <param name="BandRight">The right margin of the page, as a part of the page from its left edge.</param>
 public sealed record DocxCrop(
     string Mark,
@@ -123,10 +141,12 @@ public static partial class DocxReader
     public static IReadOnlyList<DocxBlock> Read(string path, bool emphasis = false) => ReadContent(path, emphasis).Blocks;
 
     /// <summary>
-    /// The blocks of the body, and the shapes drawn in it (for the deleted-page check, FR-012). With <paramref name="emphasis"/>, text in bold or italic
+    /// The blocks of the body, and the shapes drawn in it (for the deleted-page check, FR-012). With <paramref name="emphasis"/>, text in
+    /// bold or italic
     /// is marked (FR-101).
     /// </summary>
-    /// <param name="pictures">Collects the pictures, which are then written with the mark of their file (FR-133); null: a picture is written by its alternative text only.</param>
+    /// <param name="pictures">Collects the pictures, which are then written with the mark of their file (FR-133); null: a picture is
+    /// written by its alternative text only.</param>
     public static DocxContent ReadContent(string path, bool emphasis = false, PictureCollector? pictures = null)
     {
         OoxmlPackage.EnsureOpens(path, DocumentKind.Docx);
@@ -149,9 +169,11 @@ public static partial class DocxReader
                         context.Numbering.Label(paragraph);
                         code.AddRange(CodeLines(paragraph));
                         break;
-                    case Paragraph paragraph when code.Count > 0 && ParagraphText(paragraph).Trim().Length == 0 && !paragraph.Descendants<Drawing>().Any():
+                    case Paragraph paragraph when code.Count > 0 && ParagraphText(paragraph).Trim().Length == 0
+                        && !paragraph.Descendants<Drawing>().Any():
                         context.Numbering.Label(paragraph);
-                        code.Add(string.Empty); // an empty paragraph in the middle of code is an empty line (at the end of the code it goes)
+                        code.Add(string.Empty);
+                        // an empty paragraph in the middle of code is an empty line (at the end of the code it goes)
                         break;
                     case Paragraph paragraph:
                         FlushCode(code, blocks);
@@ -180,17 +202,20 @@ public static partial class DocxReader
         /// <summary>Bold and italic text is marked (FR-101).</summary>
         public bool Marking { get; } = emphasis;
 
-        /// <summary>For the paragraph being written: may its bold (italic) text be marked? Not when the whole of it is bold (italic), or it is a heading.</summary>
+        /// <summary>For the paragraph being written: may its bold (italic) text be marked? Not when the whole of it is bold (italic), or it
+        /// is a heading.</summary>
         public bool BoldAllowed { get; private set; }
 
         public bool ItalicAllowed { get; private set; }
 
-        /// <summary>Decides which marks the paragraph may have: the whole text of a paragraph in bold (a heading, a header cell) is not marked.</summary>
+        /// <summary>Decides which marks the paragraph may have: the whole text of a paragraph in bold (a heading, a header cell) is not
+        /// marked.</summary>
         public void BeginParagraph(Paragraph paragraph)
         {
             var (headingLevel, isTitle) = StyleOf(paragraph.ParagraphProperties?.ParagraphStyleId?.Val?.Value);
             var runs = paragraph.Descendants<Run>()
-                .Where(r => !r.Ancestors<TextBoxContent>().Any() && !r.Ancestors<DeletedRun>().Any() && r.Descendants<Text>().Any(t => !string.IsNullOrWhiteSpace(t.Text)))
+                .Where(r => !r.Ancestors<TextBoxContent>().Any() && !r.Ancestors<DeletedRun>().Any()
+                    && r.Descendants<Text>().Any(t => !string.IsNullOrWhiteSpace(t.Text)))
                 .ToList();
             var heading = headingLevel is not null || isTitle;
             BoldAllowed = Marking && !heading && runs.Count > 0 && !runs.All(r => IsBold(r, paragraph));
@@ -219,21 +244,25 @@ public static partial class DocxReader
         /// <summary>A style of the table of contents that Word makes ("toc 1", "toc 2", ...).</summary>
         public bool IsTocStyle(string? styleId) =>
             StyleChain(styleId).Any(s => (s.StyleName?.Val?.Value ?? string.Empty).StartsWith("toc ", StringComparison.OrdinalIgnoreCase)
-                || (s.StyleId?.Value ?? string.Empty).StartsWith("TOC", StringComparison.OrdinalIgnoreCase) && char.IsDigit((s.StyleId!.Value!)[^1]));
+                || (s.StyleId?.Value ?? string.Empty).StartsWith("TOC", StringComparison.OrdinalIgnoreCase)
+                    && char.IsDigit((s.StyleId!.Value!)[^1]));
 
         private bool IsCodeStyle(string? styleId) =>
             StyleChain(styleId).Any(s => CodeText.IsCodeStyleName(s.StyleId?.Value) || CodeText.IsCodeStyleName(s.StyleName?.Val?.Value)
                 || IsFixedWidth(s.StyleRunProperties?.RunFonts));
 
         private static bool IsFixedWidth(RunFonts? fonts) =>
-            fonts is not null && (CodeText.IsFixedWidthFont(fonts.Ascii?.Value) || CodeText.IsFixedWidthFont(fonts.HighAnsi?.Value) || CodeText.IsFixedWidthFont(fonts.EastAsia?.Value));
+            fonts is not null && (CodeText.IsFixedWidthFont(fonts.Ascii?.Value) || CodeText.IsFixedWidthFont(fonts.HighAnsi?.Value)
+                || CodeText.IsFixedWidthFont(fonts.EastAsia?.Value));
 
-        /// <summary>A run in a code style or in a fixed-width font: its own, or that of its character style (the style of its paragraph is for <see cref="IsCodeParagraph"/>).</summary>
+        /// <summary>A run in a code style or in a fixed-width font: its own, or that of its character style (the style of its paragraph is
+        /// for <see cref="IsCodeParagraph"/>).</summary>
         public bool IsCodeRun(Run run) =>
             IsFixedWidth(run.RunProperties?.RunFonts) || IsCodeStyle(run.RunProperties?.RunStyle?.Val?.Value);
 
         /// <summary>
-        /// A paragraph of code (FR-140): its style is a code style, or all its text is in code runs. Not a heading and not an item of a list.
+        /// A paragraph of code (FR-140): its style is a code style, or all its text is in code runs. Not a heading and not an item of a
+        /// list.
         /// </summary>
         public bool IsCodeParagraph(Paragraph paragraph)
         {
@@ -250,14 +279,16 @@ public static partial class DocxReader
             }
 
             var runs = paragraph.Descendants<Run>()
-                .Where(r => !r.Ancestors<TextBoxContent>().Any() && !r.Ancestors<DeletedRun>().Any() && r.Descendants<Text>().Any(t => !string.IsNullOrWhiteSpace(t.Text)))
+                .Where(r => !r.Ancestors<TextBoxContent>().Any() && !r.Ancestors<DeletedRun>().Any()
+                    && r.Descendants<Text>().Any(t => !string.IsNullOrWhiteSpace(t.Text)))
                 .ToList();
             return runs.Count > 0 && runs.All(IsCodeRun);
         }
 
         public bool IsItalic(Run run, Paragraph paragraph) => Lookup(run, paragraph, e => e?.GetFirstChild<Italic>());
 
-        /// <summary>The run's own setting, else that of its character style, else that of the style of its paragraph (each with the styles it is based on).</summary>
+        /// <summary>The run's own setting, else that of its character style, else that of the style of its paragraph (each with the styles
+        /// it is based on).</summary>
         private bool Lookup(Run run, Paragraph paragraph, Func<OpenXmlCompositeElement?, OnOffType?> pick)
         {
             if (pick(run.RunProperties) is { } own)
@@ -265,7 +296,8 @@ public static partial class DocxReader
                 return own.Val is null || own.Val.Value;
             }
 
-            foreach (var styleId in new[] { run.RunProperties?.RunStyle?.Val?.Value, paragraph.ParagraphProperties?.ParagraphStyleId?.Val?.Value })
+            foreach (var styleId in new[] { run.RunProperties?.RunStyle?.Val?.Value,
+                paragraph.ParagraphProperties?.ParagraphStyleId?.Val?.Value })
             {
                 var id = styleId;
                 for (var depth = 0; id is not null && depth < 8 && _styleDefinitions.TryGetValue(id, out var style); depth++)
@@ -289,16 +321,19 @@ public static partial class DocxReader
         /// <summary>The automatic numbers ("1.2", "第3章") of the paragraphs; every paragraph of the body is passed to it in order.</summary>
         public DocxNumbering Numbering { get; } = new(main);
 
-        /// <summary>The left indents of the list items that are open (one for each depth) while a run of list items goes on; it is cleared by any other paragraph.</summary>
+        /// <summary>The left indents of the list items that are open (one for each depth) while a run of list items goes on; it is cleared
+        /// by any other paragraph.</summary>
         public List<int> ListIndents { get; } = [];
 
         /// <summary>The notes that the paragraph being read refers to: written after it as <c>[^1]: text</c> (FR-071).</summary>
         public List<(string Label, string Text)> PendingNotes { get; } = [];
 
-        /// <summary>The comments that the paragraph being read refers to: written after it (and after its notes) as <c>&gt; **Comment**: text</c>.</summary>
+        /// <summary>The comments that the paragraph being read refers to: written after it (and after its notes) as <c>&gt; **Comment**:
+        /// text</c>.</summary>
         public List<string> PendingComments { get; } = [];
 
-        /// <summary>Keeps the text of a comment for <see cref="PendingComments"/>; the mark of the comment is not written in the line.</summary>
+        /// <summary>Keeps the text of a comment for <see cref="PendingComments"/>; the mark of the comment is not written in the
+        /// line.</summary>
         public void CommentReference(string? id)
         {
             var comment = main.WordprocessingCommentsPart?.Comments?.Elements<Comment>().FirstOrDefault(c => c.Id?.Value == id);
@@ -314,14 +349,16 @@ public static partial class DocxReader
             }
         }
 
-        /// <summary>The pictures that float (are anchored, not in the line) in the paragraph being read: written after it, as lines of their own.</summary>
+        /// <summary>The pictures that float (are anchored, not in the line) in the paragraph being read: written after it, as lines of
+        /// their own.</summary>
         public List<string> PendingPictures { get; } = [];
 
         /// <summary>Collects the pictures (FR-133); null when only their alternative text is written.</summary>
         public PictureCollector? Pictures { get; init; }
 
         /// <summary>
-        /// The drawings of the paragraph being read that are cut out of the page image (FR-136): their pictures are not written in the text, but kept
+        /// The drawings of the paragraph being read that are cut out of the page image (FR-136): their pictures are not written in the
+        /// text, but kept
         /// in <see cref="CropFallback"/>, to be written if the drawings are not found on the page.
         /// </summary>
         public HashSet<Drawing> CroppedDrawings { get; } = [];
@@ -333,7 +370,8 @@ public static partial class DocxReader
 
         public double PageHeight { get; init; } = 16838 * EmuPerTwip;
 
-        /// <summary>The row of the table being read (from 0), and the drawings cut out of its cells, which go with the table once it is a block.</summary>
+        /// <summary>The row of the table being read (from 0), and the drawings cut out of its cells, which go with the table once it is a
+        /// block.</summary>
         public int TableRow { get; set; }
 
         public List<DocxShapes> PendingCellCrops { get; } = [];
@@ -342,8 +380,10 @@ public static partial class DocxReader
         public int CellDepth { get; set; }
 
         /// <summary>
-        /// The pictures of a drawing, as Markdown. Without <see cref="Pictures"/>, the alternative text of the drawing when it has a picture (FR-071).
-        /// With it, each picture (<c>pic:pic</c>) with the mark of its file, or with its alternative text when its file is not saved (FR-133).
+        /// The pictures of a drawing, as Markdown. Without <see cref="Pictures"/>, the alternative text of the drawing when it has a
+        /// picture (FR-071).
+        /// With it, each picture (<c>pic:pic</c>) with the mark of its file, or with its alternative text when its file is not saved
+        /// (FR-133).
         /// </summary>
         public IEnumerable<string> PicturesOf(Drawing drawing)
         {
@@ -387,8 +427,10 @@ public static partial class DocxReader
 
             var owner = OwnerOf(drawing);
 
-            // The width of a picture alone is the extent of its drawing; a picture of a group is scaled by the group, so its width is not written.
-            var width = pictures.Count == 1 ? PictureCollector.PixelsOfEmu(drawing.Descendants<DocumentFormat.OpenXml.Drawing.Wordprocessing.Extent>().FirstOrDefault()?.Cx?.Value) : null;
+            // The width of a picture alone is the extent of its drawing; a picture of a group is scaled by the group, so its width is not
+            // written.
+            var width = pictures.Count == 1 ? PictureCollector.PixelsOfEmu(
+                drawing.Descendants<DocumentFormat.OpenXml.Drawing.Wordprocessing.Extent>().FirstOrDefault()?.Cx?.Value) : null;
             foreach (var picture in pictures)
             {
                 // A picture of a group has its own name and text; a picture alone has those of the drawing.
@@ -397,7 +439,8 @@ public static partial class DocxReader
                 var ownName = own?.GetAttributes().FirstOrDefault(a => a.LocalName == "name").Value;
                 var text = !string.IsNullOrWhiteSpace(ownDescription) ? ownDescription : pictures.Count == 1 ? description : null;
                 var blip = picture.Descendants<OpenXmlElement>().FirstOrDefault(e => e.LocalName == "blip");
-                var mark = blip is null ? null : Pictures!.Add(owner, RelationshipOf(blip, "embed"), pictures.Count == 1 ? properties?.Name?.Value ?? ownName : ownName);
+                var mark = blip is null ? null : Pictures!.Add(owner, RelationshipOf(blip, "embed"),
+                    pictures.Count == 1 ? properties?.Name?.Value ?? ownName : ownName);
                 if (PictureCollector.Markdown(text, mark, width) is { Length: > 0 } markdown)
                 {
                     yield return markdown;
@@ -405,7 +448,8 @@ public static partial class DocxReader
             }
         }
 
-        /// <summary>The pictures of an old (VML) picture, with the mark of their file (FR-133); nothing without <see cref="Pictures"/>.</summary>
+        /// <summary>The pictures of an old (VML) picture, with the mark of their file (FR-133); nothing without
+        /// <see cref="Pictures"/>.</summary>
         public IEnumerable<(string Markdown, bool Floating)> VmlPicturesOf(DocumentFormat.OpenXml.Wordprocessing.Picture picture)
         {
             if (Pictures is null)
@@ -414,10 +458,12 @@ public static partial class DocxReader
             }
 
             var owner = OwnerOf(picture);
-            foreach (var data in picture.Descendants<OpenXmlElement>().Where(e => e.LocalName == "imagedata" && !e.Ancestors<TextBoxContent>().Any()).ToList())
+            foreach (var data in picture.Descendants<OpenXmlElement>().Where(e
+                => e.LocalName == "imagedata" && !e.Ancestors<TextBoxContent>().Any()).ToList())
             {
                 var shape = data.Parent;
-                string? Attribute(OpenXmlElement? element, string name) => element?.GetAttributes().FirstOrDefault(a => a.LocalName == name && a.NamespaceUri.Length == 0).Value;
+                string? Attribute(OpenXmlElement? element, string name)
+                    => element?.GetAttributes().FirstOrDefault(a => a.LocalName == name && a.NamespaceUri.Length == 0).Value;
                 var floating = Attribute(shape, "style")?.Contains("position:absolute", StringComparison.OrdinalIgnoreCase) == true;
                 var mark = Pictures.Add(owner, RelationshipOf(data, "id"), Attribute(shape, "id"));
                 var vmlWidth = System.Text.RegularExpressions.Regex.Match(
@@ -450,7 +496,8 @@ public static partial class DocxReader
             return uri?.OriginalString.Replace(" ", "%20", StringComparison.Ordinal).Replace(")", "%29", StringComparison.Ordinal);
         }
 
-        /// <summary>The mark <c>[^1]</c> for a reference to a footnote or an endnote; its text is kept for <see cref="PendingNotes"/>.</summary>
+        /// <summary>The mark <c>[^1]</c> for a reference to a footnote or an endnote; its text is kept for
+        /// <see cref="PendingNotes"/>.</summary>
         public string NoteReference(long? id, bool endnote)
         {
             if (id is null)
@@ -475,8 +522,10 @@ public static partial class DocxReader
         }
 
         /// <summary>
-        /// The charts and the SmartArt diagrams drawn in a paragraph (FR-084): a chart as its title and the values that the file keeps, a diagram as
-        /// the text of its nodes. The text of a picture of them is not in the file as text, so this is the only way to have it. The search text finds the page.
+        /// The charts and the SmartArt diagrams drawn in a paragraph (FR-084): a chart as its title and the values that the file keeps, a
+        /// diagram as
+        /// the text of its nodes. The text of a picture of them is not in the file as text, so this is the only way to have it. The search
+        /// text finds the page.
         /// </summary>
         public IEnumerable<(string Markdown, string SearchText)> Figures(Paragraph paragraph)
         {
@@ -495,7 +544,8 @@ public static partial class DocxReader
                     {
                         yield return (chart.ToMarkdown(), chart.Title);
                     }
-                    else if (element.LocalName == "relIds" && element.NamespaceUri.EndsWith("drawingml/2006/diagram", StringComparison.Ordinal)
+                    else if (element.LocalName == "relIds" && element.NamespaceUri.EndsWith("drawingml/2006/diagram",
+                        StringComparison.Ordinal)
                         && RelationshipOf(element, "dm") is { } diagramId && main.GetPartById(diagramId) is DiagramDataPart diagramPart
                         && PptxReader.DiagramText(diagramPart) is { Length: > 0 } text)
                     {
@@ -506,7 +556,8 @@ public static partial class DocxReader
         }
 
         private static string? RelationshipOf(OpenXmlElement element, string name) =>
-            element.GetAttributes().FirstOrDefault(a => a.LocalName == name && a.NamespaceUri.EndsWith("officeDocument/2006/relationships", StringComparison.Ordinal)).Value;
+            element.GetAttributes().FirstOrDefault(a
+                => a.LocalName == name && a.NamespaceUri.EndsWith("officeDocument/2006/relationships", StringComparison.Ordinal)).Value;
 
         /// <summary>The run has a strikethrough: its own (single or double), or the one of its character style.</summary>
         public bool IsStruck(Run run)
@@ -555,7 +606,8 @@ public static partial class DocxReader
             styleId is not null && _styles.TryGetValue(styleId, out var style) ? style : (null, false);
 
         /// <summary>
-        /// The numbering of a paragraph: its own, or the one of its style (a style such as "List Bullet" carries the numbering, and the paragraphs
+        /// The numbering of a paragraph: its own, or the one of its style (a style such as "List Bullet" carries the numbering, and the
+        /// paragraphs
         /// that use it have none of their own). <c>numId</c> 0 is "no numbering". <c>null</c> when the paragraph is not in a list.
         /// </summary>
         public NumberingProperties? NumberingOf(ParagraphProperties? properties)
@@ -582,7 +634,8 @@ public static partial class DocxReader
         }
 
         /// <summary>
-        /// The depth of a list item: the level of the list, and, when the list has no deeper levels in use (every item at level 0), the step that a larger
+        /// The depth of a list item: the level of the list, and, when the list has no deeper levels in use (every item at level 0), the
+        /// step that a larger
         /// left indent makes inside a run of list items.
         /// </summary>
         public int ListDepth(Paragraph paragraph, int level)
@@ -661,7 +714,8 @@ public static partial class DocxReader
         }
     }
 
-    // The paragraphs and tables of a body (or of a cell), also those inside a content control (w:sdt): the table of contents that Word makes is one,
+    // The paragraphs and tables of a body (or of a cell), also those inside a content control (w:sdt): the table of contents that Word
+    // makes is one,
     // and so is the whole body of many forms. What is inside is read as if it were not in the control (FR-088).
     private static IEnumerable<OpenXmlElement> Flatten(IEnumerable<OpenXmlElement> elements)
     {
@@ -718,7 +772,8 @@ public static partial class DocxReader
                 var level = Math.Clamp(headingLevel ?? 1, 1, 6);
                 // The number that Word shows in front of a heading (1.2, 第3章) is not in its text: it is written here.
                 var title = escaped.Replace("  \n", " ", StringComparison.Ordinal);
-                blocks.Add(New(BlockKind.Heading, $"{new string('#', level)} {(number is null ? string.Empty : number + " ")}{title}", text));
+                blocks.Add(New(BlockKind.Heading, $"{new string('#', level)} {(number is null ? string.Empty : number + " ")}{title}",
+                    text));
             }
             else if (context.NumberingOf(properties) is { } numbering)
             {
@@ -726,7 +781,8 @@ public static partial class DocxReader
                 var depth = context.ListDepth(paragraph, level);
                 var numbered = !context.IsBullet(numbering);
 
-                // A number is kept when Markdown can show it (1. 2.), so that a list that goes on after another list goes on in the text too.
+                // A number is kept when Markdown can show it (1. 2.), so that a list that goes on after another list goes on in the text
+                // too.
                 var marker = numbered ? (number is not null && Regex.IsMatch(number, @"^\d{1,4}\.$") ? number : "1.") : "-";
                 blocks.Add(New(BlockKind.ListItem, $"{new string(' ', depth * (numbered ? 3 : 2))}{marker} {escaped}", text));
             }
@@ -774,7 +830,8 @@ public static partial class DocxReader
                 blocks.Add(block);
                 return block.Block;
             });
-            shapes.Add(new DocxShapes(host, boxes, cut, text.Length > 0, text.Length > 0 ? text : null, CropsCoverAll: drawn.Count == boxes.Count && CoversAll(crops, drawn)));
+            shapes.Add(new DocxShapes(host, boxes, cut, text.Length > 0, text.Length > 0 ? text : null,
+                CropsCoverAll: drawn.Count == boxes.Count && CoversAll(crops, drawn)));
         }
 
         context.CroppedDrawings.Clear();
@@ -788,28 +845,33 @@ public static partial class DocxReader
                 var innerText = ParagraphText(inner).Trim();
                 if (innerText.Length > 0)
                 {
-                    blocks.Add(New(BlockKind.Paragraph, MarkdownText.Escape(innerText).Replace("\n", "  \n", StringComparison.Ordinal), innerText) with { Floating = true });
+                    blocks.Add(New(BlockKind.Paragraph, MarkdownText.Escape(innerText).Replace("\n", "  \n", StringComparison.Ordinal),
+                        innerText) with { Floating = true });
                 }
             }
         }
     }
 
-    /// <summary>The smallest side, as a part of the page, of a drawn shape that is a drawing: a short line or a small mark is not.</summary>
+    /// <summary>The smallest side, as a part of the page, of a drawn shape that is a drawing: a short line or a small mark is
+    /// not.</summary>
     internal const double MinDrawingFraction = 0.06;
 
     /// <summary>
-    /// The shapes of a paragraph draw something that the text does not have (FR-150): a shape without text that is not small, or several shapes
+    /// The shapes of a paragraph draw something that the text does not have (FR-150): a shape without text that is not small, or several
+    /// shapes
     /// (a diagram, also of boxes with words in them). One text box alone is only its text, which Step1 writes.
     /// </summary>
     internal static bool IsDrawing(IReadOnlyList<ShapeBox> boxes) =>
         boxes.Any(b => !b.HasText && Math.Max(b.WidthFraction, b.HeightFraction) >= MinDrawingFraction)
         || boxes.Count(b => Math.Max(b.WidthFraction, b.HeightFraction) >= MinDrawingFraction) >= 2;
 
-    /// <summary>The room around a drawing that is cut out of the page image, in EMU (6 points): a thick line or a shadow is not cut off.</summary>
+    /// <summary>The room around a drawing that is cut out of the page image, in EMU (6 points): a thick line or a shadow is not cut
+    /// off.</summary>
     private const double CropRoomEmu = 6 * 12700;
 
     /// <summary>
-    /// Before the text of a paragraph is read: the groups of its drawings that are cut out of the page image (FR-136). Their pictures are kept out of
+    /// Before the text of a paragraph is read: the groups of its drawings that are cut out of the page image (FR-136). Their pictures are
+    /// kept out of
     /// the text (<see cref="Context.CroppedDrawings"/>), to be written in the place of the cut-out picture if it cannot be made.
     /// </summary>
     private static IReadOnlyList<IReadOnlyList<WordDrawing>> BeginCrops(Paragraph paragraph, Context context, IReadOnlyList<ShapeBox> boxes)
@@ -831,12 +893,16 @@ public static partial class DocxReader
     }
 
     /// <summary>
-    /// After the text of a paragraph is read: a mark for each group of <see cref="BeginCrops"/>, put by <paramref name="put"/> (which gives the block of its
-    /// own that it is in, if any), with the pictures of the group, to be written in its place when it is not cut out. In a table cell (<paramref name="inCell"/>)
-    /// they are in the line of the cell, with the text of the text boxes of the group (also of the tables in them; a cell does not write it otherwise),
+    /// After the text of a paragraph is read: a mark for each group of <see cref="BeginCrops"/>, put by <paramref name="put"/> (which gives
+    /// the block of its
+    /// own that it is in, if any), with the pictures of the group, to be written in its place when it is not cut out. In a table cell
+    /// (<paramref name="inCell"/>)
+    /// they are in the line of the cell, with the text of the text boxes of the group (also of the tables in them; a cell does not write it
+    /// otherwise),
     /// escaped as a cell is.
     /// </summary>
-    private static List<DocxCrop> EndCrops(IReadOnlyList<IReadOnlyList<WordDrawing>> crops, Context context, bool inCell, Func<string, Block?> put)
+    private static List<DocxCrop> EndCrops(IReadOnlyList<IReadOnlyList<WordDrawing>> crops, Context context,
+        bool inCell, Func<string, Block?> put)
     {
         var cut = new List<DocxCrop>();
         foreach (var group in crops)
@@ -845,16 +911,20 @@ public static partial class DocxReader
             var mark = context.Pictures!.AddShape(place.Area);
             var pictures = group.SelectMany(d => context.CropFallback.GetValueOrDefault(d.Element) ?? []);
             var fallback = inCell
-                ? string.Join(" ", pictures.Select(p => p.Replace("|", "\\|", StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal))
-                    .Concat(group.SelectMany(d => d.Element.Descendants<TextBoxContent>()).SelectMany(b => b.Descendants<Paragraph>().Where(p => p.Ancestors<TextBoxContent>().First() == b
-                            && !p.Ancestors<AlternateContentFallback>().Any(f => f.Ancestors<TextBoxContent>().FirstOrDefault() == b))) // the copy for old readers is left out
+                ? string.Join(" ", pictures.Select(p
+                    => p.Replace("|", "\\|", StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal))
+                    .Concat(group.SelectMany(d => d.Element.Descendants<TextBoxContent>()).SelectMany(b
+                        => b.Descendants<Paragraph>().Where(p => p.Ancestors<TextBoxContent>().First() == b
+                            && !p.Ancestors<AlternateContentFallback>().Any(f => f.Ancestors<TextBoxContent>().FirstOrDefault() == b)))
+                            // the copy for old readers is left out
                         .Select(p => MarkdownText.EscapeCell(ParagraphText(p).Trim()))
                         .Where(t => t.Length > 0)))
                 : string.Join("\n\n", pictures);
             context.Pictures.SetFallback(mark, fallback);
             var block = put(PictureCollector.Markdown(null, mark));
             var page = group[0].Page;
-            cut.Add(new DocxCrop(mark, block, place.Area, place.Left, place.Width, place.Height, place.Top, group[0].FollowsParagraph, page.Left / page.Width, 1 - page.Right / page.Width));
+            cut.Add(new DocxCrop(mark, block, place.Area, place.Left, place.Width, place.Height, place.Top,
+                group[0].FollowsParagraph, page.Left / page.Width, 1 - page.Right / page.Width));
         }
 
         context.CroppedDrawings.Clear();
@@ -867,9 +937,12 @@ public static partial class DocxReader
         crops.Count > 0 && crops.Sum(group => group.Sum(d => d.Boxes.Count)) >= boxes.Count;
 
     /// <summary>
-    /// The drawings of a paragraph that are cut out of the page image, each list as one picture (FR-136). Grouped: the drawings and the anchored
-    /// pictures of the paragraph together, when they draw something (<see cref="IsDrawing"/>, or pictures with boxes of words on them); those placed
-    /// on the page and those that follow the paragraph are two pictures, as their places are found apart. Not grouped: each drawing that draws something
+    /// The drawings of a paragraph that are cut out of the page image, each list as one picture (FR-136). Grouped: the drawings and the
+    /// anchored
+    /// pictures of the paragraph together, when they draw something (<see cref="IsDrawing"/>, or pictures with boxes of words on them);
+    /// those placed
+    /// on the page and those that follow the paragraph are two pictures, as their places are found apart. Not grouped: each drawing that
+    /// draws something
     /// alone, and the pictures stay pictures. A list of pictures only is not cut out: the pictures are saved as they are.
     /// </summary>
     internal static IReadOnlyList<IReadOnlyList<WordDrawing>> CropGroups(IReadOnlyList<WordDrawing> drawings, bool group)
@@ -893,8 +966,10 @@ public static partial class DocxReader
     }
 
     /// <summary>
-    /// Where a group of drawings (<see cref="CropGroups"/>) is on its page, in parts of the page: its area when the document places it on the page,
-    /// else its size, how far down it is (<c>Top</c>: from the top of the paragraph when it follows the paragraph), and its place across when that is known.
+    /// Where a group of drawings (<see cref="CropGroups"/>) is on its page, in parts of the page: its area when the document places it on
+    /// the page,
+    /// else its size, how far down it is (<c>Top</c>: from the top of the paragraph when it follows the paragraph), and its place across
+    /// when that is known.
     /// An area that is not on the page at all is null with no size: it is not cut out.
     /// </summary>
     internal static (ShapeArea? Area, double? Left, double Width, double Height, double Top) CropPlace(IReadOnlyList<WordDrawing> group)
@@ -911,7 +986,8 @@ public static partial class DocxReader
                 return (ShapeAreas.Of(left, top, right - left, bottom - top, 0, CropRoomEmu, page.Width, page.Height), null, 0, 0, 0);
             }
 
-            return (null, (left - CropRoomEmu) / page.Width, (right - left + 2 * CropRoomEmu) / page.Width, (bottom - top) / page.Height, top / page.Height);
+            return (null, (left - CropRoomEmu) / page.Width, (right - left + 2 * CropRoomEmu) / page.Width,
+                (bottom - top) / page.Height, top / page.Height);
         }
 
         return (null, null, group.Max(d => d.Width) / page.Width, (bottom - top) / page.Height, top / page.Height);
@@ -924,7 +1000,8 @@ public static partial class DocxReader
         {
             if (text.Length > 0)
             {
-                blocks.Add(New(BlockKind.Paragraph, "[^" + label + "]: " + MarkdownText.Escape(text).Replace("\n", " ", StringComparison.Ordinal), string.Empty));
+                blocks.Add(New(BlockKind.Paragraph, "[^" + label + "]: " + MarkdownText.Escape(text).Replace("\n",
+                    " ", StringComparison.Ordinal), string.Empty));
             }
         }
 
@@ -932,7 +1009,8 @@ public static partial class DocxReader
 
         foreach (var comment in context.PendingComments)
         {
-            blocks.Add(New(BlockKind.Paragraph, "> **Comment**: " + MarkdownText.Escape(comment).Replace("\n", " ", StringComparison.Ordinal), string.Empty));
+            blocks.Add(New(BlockKind.Paragraph, "> **Comment**: " + MarkdownText.Escape(comment).Replace("\n",
+                " ", StringComparison.Ordinal), string.Empty));
         }
 
         context.PendingComments.Clear();
@@ -964,17 +1042,22 @@ public static partial class DocxReader
             switch (child)
             {
                 case Paragraph paragraph:
-                    // A cell numbered by Word (1. 2. 3.) has its number only in the list, not in its text; the count goes on through the cells.
+                    // A cell numbered by Word (1. 2. 3.) has its number only in the list, not in its text; the count goes on through the
+                    // cells.
                     var number = context.Numbering.Label(paragraph);
 
-                    // A drawing in a cell that is cut out of the page image is a picture in the line of the cell (FR-136), on the page of the row.
+                    // A drawing in a cell that is cut out of the page image is a picture in the line of the cell (FR-136), on the page of
+                    // the row.
                     var cellDrawn = ShapeExtractor.Extract(paragraph, context.PageWidth, context.PageHeight);
                     var cellBoxes = context.Pictures is { CutShapes: true } ? cellDrawn : [];
                     var cellCrops = BeginCrops(paragraph, context, cellBoxes);
 
-                    // A "×" over the page anchored in a cell (FR-012): its shapes over 3/5 of the page, new and old (VML), on the page of the row.
-                    List<ShapeBox> crossBoxes = [.. cellDrawn.Concat(ShapeExtractor.ExtractVmlLines(paragraph, context.PageWidth, context.PageHeight))
-                        .Where(b => b.WidthFraction >= CrossShapeDetector.WordCoverageThreshold && b.HeightFraction >= CrossShapeDetector.WordCoverageThreshold)];
+                    // A "×" over the page anchored in a cell (FR-012): its shapes over 3/5 of the page, new and old (VML), on the page of
+                    // the row.
+                    List<ShapeBox> crossBoxes = [.. cellDrawn.Concat(ShapeExtractor.ExtractVmlLines(paragraph,
+                        context.PageWidth, context.PageHeight))
+                        .Where(b => b.WidthFraction >= CrossShapeDetector.WordCoverageThreshold
+                            && b.HeightFraction >= CrossShapeDetector.WordCoverageThreshold)];
                     var cellText = ParagraphText(paragraph, context).Trim();
                     if (cellCrops.Count > 0)
                     {
@@ -986,26 +1069,30 @@ public static partial class DocxReader
                         });
                         cellText = string.Join(" ", new[] { cellText }.Concat(marks).Where(t => t.Length > 0));
                         var anchor = ParagraphText(paragraph).Trim();
-                        context.PendingCellCrops.Add(new DocxShapes(-1, crossBoxes, cut, anchor.Length > 0, anchor.Length > 0 ? anchor : null, context.TableRow));
+                        context.PendingCellCrops.Add(new DocxShapes(-1, crossBoxes, cut, anchor.Length > 0,
+                            anchor.Length > 0 ? anchor : null, context.TableRow));
                     }
                     else if (crossBoxes.Count > 0)
                     {
                         var anchor = ParagraphText(paragraph).Trim();
-                        context.PendingCellCrops.Add(new DocxShapes(-1, crossBoxes, null, anchor.Length > 0, anchor.Length > 0 ? anchor : null, context.TableRow));
+                        context.PendingCellCrops.Add(new DocxShapes(-1, crossBoxes, null, anchor.Length > 0,
+                            anchor.Length > 0 ? anchor : null, context.TableRow));
                     }
 
                     context.CroppedDrawings.Clear();
                     context.CropFallback.Clear();
 
                     // An item of a bullet list in a cell begins with a bullet, so it is seen as an item in the line of the cell (FR-144).
-                    var bulleted = number is null && cellText.Length > 0 && context.NumberingOf(paragraph.ParagraphProperties) is { } listed && context.IsBullet(listed);
+                    var bulleted = number is null && cellText.Length > 0 && context.NumberingOf(paragraph.ParagraphProperties) is { } listed
+                        && context.IsBullet(listed);
                     parts.Add(number is null ? (bulleted ? "・" + cellText : cellText) : (number + " " + cellText).TrimEnd());
                     var plain = ParagraphText(paragraph).Trim();
                     plainLines?.Add(number is null ? plain : (number + " " + plain).TrimEnd());
                     break;
                 case Table inner:
                     parts.AddRange(inner.Elements<TableRow>().Select(row =>
-                        string.Join(" ｜ ", row.Elements<TableCell>().Select(c => CellText(c, context).Replace("\n", " ", StringComparison.Ordinal)))));
+                        string.Join(" ｜ ", row.Elements<TableCell>().Select(c
+                            => CellText(c, context).Replace("\n", " ", StringComparison.Ordinal)))));
                     break;
             }
         }
@@ -1039,10 +1126,13 @@ public static partial class DocxReader
                     }
                 }
 
-                // The rest of a vertical merge has no text of its own; a cell that spans columns is followed by the columns it covers (FR-059).
+                // The rest of a vertical merge has no text of its own; a cell that spans columns is followed by the columns it covers
+                // (FR-059).
                 var properties = cell.TableCellProperties;
-                var continues = properties?.VerticalMerge is { } vertical && (vertical.Val is null || vertical.Val.Value == MergedCellValues.Continue);
-                // The rest of a vertical merge is in the second row or below of its range (^); the columns that a cell spans are "<" in the first row.
+                var continues = properties?.VerticalMerge is { } vertical
+                    && (vertical.Val is null || vertical.Val.Value == MergedCellValues.Continue);
+                // The rest of a vertical merge is in the second row or below of its range (^); the columns that a cell spans are "<" in the
+                // first row.
                 cells.Add(continues ? MarkdownText.MergedUp : text);
                 var span = Math.Clamp(properties?.GridSpan?.Val?.Value ?? 1, 1, 1000);
                 for (var i = 1; i < span; i++)
@@ -1061,10 +1151,13 @@ public static partial class DocxReader
         {
             // The page where a table starts is the page of its first cell: the order in which a PDF lists the other cells varies.
             // The pages of the other rows are looked for one by one (DocxPageAssigner), so that a long table is cut at the page breaks.
-            var repeats = table.Elements<TableRow>().FirstOrDefault()?.TableRowProperties?.Elements<TableHeader>().FirstOrDefault() is { } header
+            var repeats = table.Elements<TableRow>().FirstOrDefault()?.TableRowProperties?.Elements<TableHeader>(
+                ).FirstOrDefault() is { } header
                 && IsOn(header.GetAttributes().FirstOrDefault(a => a.LocalName == "val").Value);
-            // A table that is placed on the page (a floating table) is listed by a PDF where it stands on the page, not where it is in the document, like a text box.
-            blocks.Add(new DocxBlock(new Block { Kind = BlockKind.Table, Markdown = markdown }, firstCell ?? string.Empty, new DocxTable(rows, plainRows, hasHeader, repeats))
+            // A table that is placed on the page (a floating table) is listed by a PDF where it stands on the page, not where it is in the
+            // document, like a text box.
+            blocks.Add(new DocxBlock(new Block { Kind = BlockKind.Table, Markdown = markdown }, firstCell
+                ?? string.Empty, new DocxTable(rows, plainRows, hasHeader, repeats))
             {
                 Floating = table.GetFirstChild<TableProperties>()?.TablePositionProperties is not null,
             });
@@ -1093,7 +1186,8 @@ public static partial class DocxReader
 
         // The old form: a bit mask in w:val (0x0020 is the first row).
         return look?.Val?.Value is { } mask
-            && int.TryParse(mask, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out var bits)
+            && int.TryParse(mask, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture,
+                out var bits)
             && (bits & 0x0020) != 0;
     }
 
@@ -1105,7 +1199,8 @@ public static partial class DocxReader
     private static IEnumerable<string> CodeLines(Paragraph paragraph)
     {
         var builder = new StringBuilder();
-        foreach (var element in paragraph.Descendants().Where(e => !e.Ancestors<DeletedRun>().Any() && !e.Ancestors<TextBoxContent>().Any()))
+        foreach (var element in paragraph.Descendants().Where(e => !e.Ancestors<DeletedRun>().Any()
+            && !e.Ancestors<TextBoxContent>().Any()))
         {
             switch (element)
             {
@@ -1162,12 +1257,14 @@ public static partial class DocxReader
         {
             switch (child)
             {
-                case Hyperlink link when markdown is not null && link.Id?.Value is { } relationshipId && markdown.LinkTarget(relationshipId) is { } address:
+                case Hyperlink link when markdown is not null && link.Id?.Value is { } relationshipId
+                    && markdown.LinkTarget(relationshipId) is { } address:
                     var label = new StringBuilder();
                     Append(link, label, markdown);
                     if (label.ToString().Trim().Length > 0)
                     {
-                        builder.Append('[').Append(label.ToString().Trim().Replace("]", "\\]", StringComparison.Ordinal)).Append("](").Append(address).Append(')');
+                        builder.Append('[').Append(label.ToString().Trim().Replace("]", "\\]",
+                            StringComparison.Ordinal)).Append("](").Append(address).Append(')');
                     }
 
                     break;
@@ -1181,8 +1278,10 @@ public static partial class DocxReader
                     markdown.CommentReference(reference.Id?.Value);
                     break;
                 case Drawing drawing when markdown is not null:
-                    // A picture is written by its alternative text (FR-071), and with the mark of its file when the pictures are saved (FR-133).
-                    // A picture in the line is written in the line; a floating one is not part of the sentence (or the heading) that it is anchored in,
+                    // A picture is written by its alternative text (FR-071), and with the mark of its file when the pictures are saved
+                    // (FR-133).
+                    // A picture in the line is written in the line; a floating one is not part of the sentence (or the heading) that it is
+                    // anchored in,
                     // except in a table cell, where it stays in the cell.
                     var anchored = drawing.ChildElements.Any(e => e.LocalName == "anchor") && markdown.CellDepth == 0;
                     foreach (var picture in markdown.PicturesOf(drawing))
@@ -1218,7 +1317,8 @@ public static partial class DocxReader
                     builder.Append(text.Text);
                     break;
                 case TabChar:
-                    // A tab between texts is the gap between the columns of a table that is made of tabs: it stays visible as one wide space.
+                    // A tab between texts is the gap between the columns of a table that is made of tabs: it stays visible as one wide
+                    // space.
                     if (builder.Length > 0 && builder[^1] != '　' && !char.IsWhiteSpace(builder[^1]))
                     {
                         builder.Append('　');
@@ -1230,7 +1330,8 @@ public static partial class DocxReader
 
                     break;
                 case DocumentFormat.OpenXml.Math.OfficeMath math:
-                    // An equation is written as a line of text: a fraction as a/b, a power as x^2 (FR-142). The plain text (to find the page in the PDF)
+                    // An equation is written as a line of text: a fraction as a/b, a power as x^2 (FR-142). The plain text (to find the
+                    // page in the PDF)
                     // has the text of its parts, as the PDF has it.
                     builder.Append(markdown is null ? math.InnerText : OmmlText.Of(math));
                     break;
@@ -1247,7 +1348,8 @@ public static partial class DocxReader
                     }
 
                     break;
-                case Run run when markdown is not null && (markdown.IsStruck(run) || (markdown.BoldAllowed || markdown.ItalicAllowed) || markdown.IsCodeRun(run)):
+                case Run run when markdown is not null && (markdown.IsStruck(run) || (markdown.BoldAllowed || markdown.ItalicAllowed)
+                    || markdown.IsCodeRun(run)):
                     // A run with a strikethrough is written between ~~ (FR-092); bold between ** and italic between * (FR-101).
                     var marked = new StringBuilder();
                     Append(run, marked, markdown, ignoreStrike: true);
@@ -1321,7 +1423,8 @@ public static partial class DocxReader
             return list;
         }
 
-        return [.. list.Select((box, index) => (box, index)).OrderBy(x => places[x.index]!.Value.Top).ThenBy(x => places[x.index]!.Value.Left).ThenBy(x => x.index).Select(x => x.box)];
+        return [.. list.Select((box, index) => (box, index)).OrderBy(x => places[x.index]!.Value.Top).ThenBy(x
+            => places[x.index]!.Value.Left).ThenBy(x => x.index).Select(x => x.box)];
     }
 
     private static (string From, long Top, long Left)? PlaceOf(TextBoxContent box)
@@ -1331,12 +1434,14 @@ public static partial class DocxReader
         var horizontal = anchor?.ChildElements.FirstOrDefault(e => e.LocalName == "positionH");
         string? Offset(OpenXmlElement? position) => position?.ChildElements.FirstOrDefault(e => e.LocalName == "posOffset")?.InnerText;
         var from = vertical?.GetAttributes().FirstOrDefault(a => a.LocalName == "relativeFrom").Value;
-        if (from is null || !long.TryParse(Offset(vertical), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var top))
+        if (from is null || !long.TryParse(Offset(vertical), System.Globalization.NumberStyles.Integer,
+            System.Globalization.CultureInfo.InvariantCulture, out var top))
         {
             return null;
         }
 
-        _ = long.TryParse(Offset(horizontal), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var left);
+        _ = long.TryParse(Offset(horizontal), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture,
+            out var left);
         return (from, top, left);
     }
 

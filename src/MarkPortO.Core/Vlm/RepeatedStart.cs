@@ -16,7 +16,8 @@
 namespace MarkPortO.Core.Vlm;
 
 /// <summary>
-/// A small model sometimes writes the page twice: what it reads in the image, and then the "extracted text" that it was given as a help (FR-100).
+/// A small model sometimes writes the page twice: what it reads in the image, and then the "extracted text" that it was given as a help
+/// (FR-100).
 /// The second copy starts as the first one does, so a result whose first two lines come again later is cut at the second start. The first
 /// copy is kept: it comes from the image.
 /// </summary>
@@ -41,7 +42,8 @@ public static class RepeatedStart
         var first = PageFurniture.Normalise(lines[filled[0]]);
         var second = PageFurniture.Normalise(lines[filled[1]]);
 
-        // The start has to be text (a heading, a caption, a paragraph): the header row of a table may well come again in a page with two tables.
+        // The start has to be text (a heading, a caption, a paragraph): the header row of a table may well come again in a page with two
+        // tables.
         if (first.Length < MinimumLength || lines[filled[0]].TrimStart().StartsWith('|') || second.Length == 0)
         {
             return text;
@@ -67,8 +69,10 @@ public static class RepeatedStart
     }
 
     /// <summary>
-    /// A part of the page that the model wrote again further down, in another form: a heading and the line after it come again (the level of the heading
-    /// may differ), and what follows is text that was already written above (a code block written again as a list, a table as lines). The page is cut
+    /// A part of the page that the model wrote again further down, in another form: a heading and the line after it come again (the level
+    /// of the heading
+    /// may differ), and what follows is text that was already written above (a code block written again as a list, a table as lines). The
+    /// page is cut
     /// at the second heading. When what follows has new text, nothing is cut: a document may well have the same heading twice.
     /// </summary>
     public static string TrimSection(string text)
@@ -88,7 +92,8 @@ public static class RepeatedStart
                 continue;
             }
 
-            var earlier = Enumerable.Range(0, j - 1).Any(i => keys[i] == keys[j] && keys[i + 1] == keys[j + 1] && lines[filled[i]].TrimStart().StartsWith('#'));
+            var earlier = Enumerable.Range(0, j - 1).Any(i => keys[i] == keys[j] && keys[i + 1] == keys[j + 1]
+                && lines[filled[i]].TrimStart().StartsWith('#'));
             if (!earlier)
             {
                 continue;
@@ -114,7 +119,8 @@ public static class RepeatedStart
         return text;
     }
 
-    /// <summary>A line for comparing what it says: without the marks of Markdown (heading, list, table, code), the lines of a tree and the spaces.</summary>
+    /// <summary>A line for comparing what it says: without the marks of Markdown (heading, list, table, code), the lines of a tree and the
+    /// spaces.</summary>
     private static string Key(string line)
     {
         var builder = new System.Text.StringBuilder();

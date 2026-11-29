@@ -39,7 +39,8 @@ public static class PastOutputs
     /// <summary>How many folders above the chosen one are searched for <c>.markporto</c>.</summary>
     public const int ParentLevels = 3;
 
-    /// <summary>The output folder (the one that has <c>.markporto</c>) for a chosen folder: itself, or the nearest parent. <c>null</c> when there is none.</summary>
+    /// <summary>The output folder (the one that has <c>.markporto</c>) for a chosen folder: itself, or the nearest parent. <c>null</c> when
+    /// there is none.</summary>
     public static string? FindRoot(string? folder)
     {
         if (string.IsNullOrWhiteSpace(folder))
@@ -118,7 +119,8 @@ public static class PastOutputs
         // A folder below the one chosen that has its own state is another output: its documents are not of this one.
         static bool InAnotherOutput(string file, string root)
         {
-            for (var current = Path.GetDirectoryName(file); current is not null && current.Length > root.Length; current = Path.GetDirectoryName(current))
+            for (var current = Path.GetDirectoryName(file); current is not null && current.Length > root.Length;
+                current = Path.GetDirectoryName(current))
             {
                 if (Directory.Exists(Path.Combine(current, StateStore.StateFolderName)))
                 {
@@ -153,7 +155,8 @@ public static class PastOutputs
                     result.Add(past);
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException or KeyNotFoundException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
+                or InvalidOperationException or FormatException or KeyNotFoundException)
             {
                 // broken, or not a record of MarkPortO: left out
             }
@@ -208,7 +211,8 @@ public static class PastOutputs
             StructureNote = Flag(c, "structureNote"),
             Extractor = Text(c, "extractor"),
             MarkdownLanguage = Text(c, "markdownLanguage") ?? "en",
-            VlmModel = c.TryGetProperty("step3Connection", out var connection) && connection.ValueKind == JsonValueKind.Object ? Text(connection, "model") : null,
+            VlmModel = c.TryGetProperty("step3Connection", out var connection) && connection.ValueKind == JsonValueKind.Object
+                ? Text(connection, "model") : null,
         };
         if (Enum.TryParse<PageImageStyle>(Text(c, "pageImage"), ignoreCase: true, out var pageImage))
         {
@@ -222,7 +226,8 @@ public static class PastOutputs
 
         if (r.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object)
         {
-            var step = Text(error, "step") is { Length: > 4 } s && int.TryParse(s[4..], NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 1;
+            var step = Text(error, "step") is { Length: > 4 } s && int.TryParse(s[4..], NumberStyles.Integer,
+                CultureInfo.InvariantCulture, out var n) ? n : 1;
             document.Error = new DocumentError(step, Text(error, "message") ?? string.Empty);
         }
 
@@ -272,14 +277,17 @@ public static class PastOutputs
         e.TryGetProperty(property, out var v) && v.ValueKind == JsonValueKind.True;
 
     private static DateTime? Time(JsonElement e, string property) =>
-        Text(e, property) is { } text && DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var t) ? t : null;
+        Text(e, property) is { } text && DateTime.TryParse(text, CultureInfo.InvariantCulture,
+            DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var t) ? t : null;
 
     private static StepStatus Step(JsonElement steps, string property) =>
         Enum.TryParse<StepStatus>(Text(steps, property), ignoreCase: true, out var status) ? status : StepStatus.Pending;
 
     /// <summary>
-    /// Where the document folder is now (FR-120): the saved path when it exists; else the path from the output folder (<c>outputFolderRel</c>);
-    /// else, for a state without it, the longest tail of the saved path that exists below the output folder. <c>null</c> when it is not found.
+    /// Where the document folder is now (FR-120): the saved path when it exists; else the path from the output folder
+    /// (<c>outputFolderRel</c>);
+    /// else, for a state without it, the longest tail of the saved path that exists below the output folder. <c>null</c> when it is not
+    /// found.
     /// </summary>
     public static string? ResolveFolder(string outputRoot, DocumentRecord document)
     {
@@ -308,16 +316,20 @@ public static class PastOutputs
     }
 
     /// <summary>
-    /// The folder of the document in the output folder it is in now (it must be there): a copy that was moved with its <c>.markporto</c> has
-    /// its folders where it is, not where it was (a folder of the old place that is still there is not taken). A record that knows its folder
+    /// The folder of the document in the output folder it is in now (it must be there): a copy that was moved with its <c>.markporto</c>
+    /// has
+    /// its folders where it is, not where it was (a folder of the old place that is still there is not taken). A record that knows its
+    /// folder
     /// in the output folder (<c>OutputFolderRel</c>) has only that one: another folder of the same name is never taken for it. An older
     /// record without it is found as <see cref="ResolveFolder"/> does.
     /// </summary>
     public static string? ResolveFolderInRoot(string outputRoot, DocumentRecord document, bool allowMissing = false) =>
-        FolderInRoot(outputRoot, document) is { } folder ? allowMissing || Directory.Exists(folder) ? folder : null : ResolveFolder(outputRoot, document);
+        FolderInRoot(outputRoot, document) is { } folder ? allowMissing || Directory.Exists(folder) ? folder : null
+            : ResolveFolder(outputRoot, document);
 
     /// <summary>
-    /// Where a resume writes the document (FR-157): its folder in the output folder it is in now, also when that folder is not there any more
+    /// Where a resume writes the document (FR-157): its folder in the output folder it is in now, also when that folder is not there any
+    /// more
     /// (it is made again there, not in the old place). An older record without <c>OutputFolderRel</c> keeps the folder that it has.
     /// </summary>
     public static string WriteFolderInRoot(string outputRoot, DocumentRecord document) =>
@@ -343,7 +355,8 @@ public static class PastOutputs
     }
 
     /// <summary>
-    /// The output root of a job (the folder of a folder input may be below the output folder) in the output folder it is in now: kept when it
+    /// The output root of a job (the folder of a folder input may be below the output folder) in the output folder it is in now: kept when
+    /// it
     /// is in it; moved with the same place below it when the copy was moved (known by a document that has its relative path).
     /// </summary>
     public static string OutputRootInRoot(string outputRoot, JobState job, IEnumerable<DocumentRecord> documents)
@@ -358,7 +371,8 @@ public static class PastOutputs
 
         foreach (var document in documents)
         {
-            if (string.IsNullOrEmpty(document.OutputFolderRel) || Path.IsPathRooted(document.OutputFolderRel) || document.OutputFolder.Length == 0)
+            if (string.IsNullOrEmpty(document.OutputFolderRel) || Path.IsPathRooted(document.OutputFolderRel)
+                || document.OutputFolder.Length == 0)
             {
                 continue;
             }

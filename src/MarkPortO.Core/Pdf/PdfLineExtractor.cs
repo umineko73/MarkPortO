@@ -39,7 +39,8 @@ public static class PdfLineExtractor
         return Cluster(page);
     }
 
-    /// <summary>Like <see cref="GetLines(string, int)"/>, but <c>null</c> when the PDF cannot be read (the page is then read whole).</summary>
+    /// <summary>Like <see cref="GetLines(string, int)"/>, but <c>null</c> when the PDF cannot be read (the page is then read
+    /// whole).</summary>
     public static IReadOnlyList<LineSpan>? TryGetLines(string pdfPath, int pageIndex)
     {
         try

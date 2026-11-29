@@ -21,8 +21,10 @@ namespace MarkPortO.Core.Settings;
 /// <summary>
 /// The conditions of the folded part of the main window (the kinds of file with the extractor that is chosen for each, the sub-folders, and
 /// the options that are not the usual ones) in one line (FR-102).
-/// It is shown when the part is closed, so that the choices can be seen without opening it. The steps, the connection and the page range are
-/// not in it: they are always on the screen, and so are the engine, the DPI, bold and italic, and the pictures (they are in the row of Step1).
+/// It is shown when the part is closed, so that the choices can be seen without opening it. The steps, the connection and the page range
+/// are
+/// not in it: they are always on the screen, and so are the engine, the DPI, bold and italic, and the pictures (they are in the row of
+/// Step1).
 /// </summary>
 public static class ConditionSummary
 {
@@ -51,7 +53,8 @@ public static class ConditionSummary
         var kinds = settings.Input.Types;
         if (kinds.Contains(DocumentKind.Xlsx) && settings.Images.ExcelRange != ExcelRange.Columns)
         {
-            parts.Add(settings.Images.ExcelRange == ExcelRange.Sheet ? Loc.T("Excel: whole sheet on one page") : Loc.T("Excel: print area"));
+            parts.Add(settings.Images.ExcelRange == ExcelRange.Sheet ? Loc.T("Excel: whole sheet on one page")
+                : Loc.T("Excel: print area"));
         }
 
         if (kinds.Contains(DocumentKind.Xlsx) && settings.Input.IncludeHiddenSheets)
@@ -74,8 +77,10 @@ public static class ConditionSummary
             parts.Add(Loc.T("No PDF text"));
         }
 
-        // The details of the steps, which are in the folded part too: the engine and the DPI always, the others when they are not the usual ones.
-        parts.Add((settings.Engine.Kind == EngineKind.Office ? "Office" : "LibreOffice") + " " + settings.Images.Dpi.ToString(System.Globalization.CultureInfo.InvariantCulture) + "dpi");
+        // The details of the steps, which are in the folded part too: the engine and the DPI always, the others when they are not the usual
+        // ones.
+        parts.Add((settings.Engine.Kind == EngineKind.Office ? "Office" : "LibreOffice") + " "
+            + settings.Images.Dpi.ToString(System.Globalization.CultureInfo.InvariantCulture) + "dpi");
         if (!settings.Input.Emphasis)
         {
             parts.Add(Loc.T("No bold and italic"));
@@ -115,7 +120,8 @@ public static class ConditionSummary
 
             if (settings.Steps.Step1Tables != Step1TablesMode.Off)
             {
-                parts.Add(settings.Steps.Step1Tables == Step1TablesMode.Replace ? Loc.T("Tables: the extracted text") : Loc.T("Tables: not in the VLM result"));
+                parts.Add(settings.Steps.Step1Tables == Step1TablesMode.Replace ? Loc.T("Tables: the extracted text")
+                    : Loc.T("Tables: not in the VLM result"));
             }
 
             if (settings.Steps.DropRepeatedTables)

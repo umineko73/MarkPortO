@@ -61,20 +61,24 @@ public sealed class Block
     public int? PageIndex { get; set; }
 
     /// <summary>
-    /// For the part of a table that runs over several pages, on the second page and after: the page where the table starts. The table is cut
-    /// at the page breaks so that each page has its own rows (for the text sent with the page image); the Markdown of the document joins the parts
+    /// For the part of a table that runs over several pages, on the second page and after: the page where the table starts. The table is
+    /// cut
+    /// at the page breaks so that each page has its own rows (for the text sent with the page image); the Markdown of the document joins
+    /// the parts
     /// into one table and says so on the later pages.
     /// </summary>
     public int? JoinedToPage { get; set; }
 
     /// <summary>
-    /// The block has drawn shapes of the document with it (a Word drawing) that are not in its text and not saved as a picture: Step3 can read them
+    /// The block has drawn shapes of the document with it (a Word drawing) that are not in its text and not saved as a picture: Step3 can
+    /// read them
     /// from the page image (FR-150). False in a state written before this was recorded.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool HasDrawing { get; set; }
 
-    /// <summary>A line of the table of contents of a Word document (style "toc N", FR-145): left out of the chunks for retrieval (FR-152). False in a state written before this was recorded.</summary>
+    /// <summary>A line of the table of contents of a Word document (style "toc N", FR-145): left out of the chunks for retrieval (FR-152).
+    /// False in a state written before this was recorded.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsToc { get; set; }
 }
@@ -95,16 +99,19 @@ public sealed class PageRecord
     /// <summary>The image of the page has nothing on it (FR-082): it is not sent to the VLM.</summary>
     public bool IsBlank { get; set; }
 
-    /// <summary>The page is outside the page range that the user gave (FR-097): the VLM does not read it. Its image and its text are made as for any page.</summary>
+    /// <summary>The page is outside the page range that the user gave (FR-097): the VLM does not read it. Its image and its text are made
+    /// as for any page.</summary>
     public bool IsOutOfRange { get; set; }
 
     /// <summary>
-    /// The page has nothing left once the rows of its table are joined to the table of an earlier page, and the tables of Step1 are used instead of those of
+    /// The page has nothing left once the rows of its table are joined to the table of an earlier page, and the tables of Step1 are used
+    /// instead of those of
     /// the VLM: it is not sent to the VLM. Set by Step3 each time it runs, because the choice of the tables can change.
     /// </summary>
     public bool IsJoinedTableOnly { get; set; }
 
-    /// <summary>Step 3 reads the page: it is not deleted, not blank, not outside the page range and not a page of joined table rows only.</summary>
+    /// <summary>Step 3 reads the page: it is not deleted, not blank, not outside the page range and not a page of joined table rows
+    /// only.</summary>
     [JsonIgnore]
     public bool ReadsInStep3 => !IsDeleted && !IsBlank && !IsOutOfRange && !IsJoinedTableOnly;
 
@@ -115,7 +122,8 @@ public sealed class PageRecord
     /// <summary>How Step3 read the page (FR-150). A page read before this was recorded was read whole.</summary>
     public PageReading ReadAs { get; set; }
 
-    /// <summary>The use of Step3 that the page was read with (FR-150); <c>null</c> when it was read before this was recorded (it was read whole).</summary>
+    /// <summary>The use of Step3 that the page was read with (FR-150); <c>null</c> when it was read before this was recorded (it was read
+    /// whole).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Step3Mode? ReadMode { get; set; }
 
@@ -141,24 +149,29 @@ public sealed class PageRecord
     /// <summary>The user marked the page to be read again by the VLM (FR-138). It is taken off when the page has been read.</summary>
     public bool RereadMark { get; set; }
 
-    /// <summary>The model that read the page, and the name of the prompt (FR-139); null when the page was read before this was recorded.</summary>
+    /// <summary>The model that read the page, and the name of the prompt (FR-139); null when the page was read before this was
+    /// recorded.</summary>
     public string? VlmModel { get; set; }
 
     public string? VlmPrompt { get; set; }
 
     /// <summary>
-    /// With the tables of the VLM: how many rows of the later pages of a table that starts at the end of this page were sent with the page, so
+    /// With the tables of the VLM: how many rows of the later pages of a table that starts at the end of this page were sent with the page,
+    /// so
     /// that the VLM wrote the whole table here. 0 when none were sent.
     /// </summary>
     public int ContinuedRowsSent { get; set; }
 
-    /// <summary>With the tables of the VLM: the rows at the top of this page go on a table of an earlier page, and the VLM was told that they are already written there.</summary>
+    /// <summary>With the tables of the VLM: the rows at the top of this page go on a table of an earlier page, and the VLM was told that
+    /// they are already written there.</summary>
     public bool RowsWrittenBefore { get; set; }
 
-    /// <summary>The rest of a code block that starts on this page and goes on to the next pages was sent with this page, so that the VLM wrote the whole code block here.</summary>
+    /// <summary>The rest of a code block that starts on this page and goes on to the next pages was sent with this page, so that the VLM
+    /// wrote the whole code block here.</summary>
     public bool ContinuedCodeSent { get; set; }
 
-    /// <summary>The lines at the top of this page go on a code block of an earlier page, and the VLM was told that they are already written there.</summary>
+    /// <summary>The lines at the top of this page go on a code block of an earlier page, and the VLM was told that they are already written
+    /// there.</summary>
     public bool CodeWrittenBefore { get; set; }
 }
 
@@ -166,16 +179,19 @@ public sealed class DocumentRecord
 {
     public string DocId { get; set; } = string.Empty;
 
-    /// <summary>The job whose state holds this document. Set when the document is saved or loaded; it is not part of the saved state.</summary>
+    /// <summary>The job whose state holds this document. Set when the document is saved or loaded; it is not part of the saved
+    /// state.</summary>
     [JsonIgnore]
     public Guid JobId { get; set; }
 
     public string SourcePath { get; set; } = string.Empty;
 
-    /// <summary>What the file list shows (FR-013a): the path from the given folder, or the file name. Empty in old state: the file name.</summary>
+    /// <summary>What the file list shows (FR-013a): the path from the given folder, or the file name. Empty in old state: the file
+    /// name.</summary>
     public string DisplayName { get; set; } = string.Empty;
 
-    /// <summary>The language of the texts in this document's Markdown, taken from the job when it started and kept when it is resumed.</summary>
+    /// <summary>The language of the texts in this document's Markdown, taken from the job when it started and kept when it is
+    /// resumed.</summary>
     public string MarkdownLanguage { get; set; } = "en";
 
     public DocumentKind Kind { get; set; }
@@ -186,7 +202,8 @@ public sealed class DocumentRecord
     public string OutputFolder { get; set; } = string.Empty;
 
     /// <summary>
-    /// The document folder as the path from the output root (the folder with <c>.markporto</c>), so that the output can be opened after it was
+    /// The document folder as the path from the output root (the folder with <c>.markporto</c>), so that the output can be opened after it
+    /// was
     /// moved (FR-120). <c>null</c> in a state written by an older version.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -198,7 +215,8 @@ public sealed class DocumentRecord
 
     public StepStatus Step3 { get; set; } = StepStatus.Pending;
 
-    /// <summary>How the page image of a page is written in the Markdown (FR-149). A document from before this setting has an image.</summary>
+    /// <summary>How the page image of a page is written in the Markdown (FR-149). A document from before this setting has an
+    /// image.</summary>
     public PageImageStyle PageImage { get; set; }
 
     /// <summary>The VLM results are written to <c>name_vlm.md</c>, not into the Markdown of the document (FR-058).</summary>
@@ -213,7 +231,8 @@ public sealed class DocumentRecord
     /// <summary>How Step3 uses the VLM (FR-150). A document from before this setting was read whole.</summary>
     public Step3Mode Step3Mode { get; set; } = Step3Mode.Transcribe;
 
-    /// <summary>The description of the structure is written at the top of the Markdown (FR-151). A document from before this setting had it.</summary>
+    /// <summary>The description of the structure is written at the top of the Markdown (FR-151). A document from before this setting had
+    /// it.</summary>
     public bool StructureNote { get; set; } = true;
 
     /// <summary>The chunks for retrieval are written next to the Markdown (FR-152). A document from before this setting had none.</summary>
@@ -229,18 +248,21 @@ public sealed class DocumentRecord
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? SheetFiles { get; set; }
 
-    /// <summary>The preset of the conversion (FR-151), with " (modified)" when its values were changed; null when none was chosen.</summary>
+    /// <summary>The preset of the conversion (FR-151), with " (modified)" when its values were changed; null when none was
+    /// chosen.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Preset { get; set; }
 
-    /// <summary>The pictures of the document were saved in <c>pictures/</c> (FR-133): the note at the top of the Markdown says so.</summary>
+    /// <summary>The pictures of the document were saved in <c>pictures/</c> (FR-133): the note at the top of the Markdown says
+    /// so.</summary>
     public bool ExtractPictures { get; set; }
 
     /// <summary>The name of the extractor that wrote the Markdown of the document (FR-112); <c>null</c> for the built-in one.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Extractor { get; set; }
 
-    /// <summary>What converted the document (MarkPortO and its version, the engine or the extractor), for the comment in the Markdown. <c>null</c> in a state written by an older version.</summary>
+    /// <summary>What converted the document (MarkPortO and its version, the engine or the extractor), for the comment in the Markdown.
+    /// <c>null</c> in a state written by an older version.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Converter { get; set; }
 
@@ -253,7 +275,8 @@ public sealed class DocumentRecord
     public string? VlmPrompt { get; set; }
 
     /// <summary>
-    /// How many marked pages the run that reads them again started with (FR-138), for the progress (the mark of a page is taken off once it is read);
+    /// How many marked pages the run that reads them again started with (FR-138), for the progress (the mark of a page is taken off once it
+    /// is read);
     /// 0 when Step 3 is not reading pages again.
     /// </summary>
     public int RereadTotal { get; set; }
@@ -317,13 +340,16 @@ public sealed class OptionsSnapshot
     /// <summary>Write the text of the shapes outside a slide (FR-086). A job from before this setting wrote it, so it is on.</summary>
     public bool IncludeOffSlideText { get; set; } = true;
 
-    /// <summary>Write bold text between ** and italic text between * (FR-101). A job from before this setting did not, so it is off.</summary>
+    /// <summary>Write bold text between ** and italic text between * (FR-101). A job from before this setting did not, so it is
+    /// off.</summary>
     public bool Emphasis { get; set; }
 
-    /// <summary>Use the text layer of a PDF as the text of its pages (FR-076). A job from before this setting did not read PDF files.</summary>
+    /// <summary>Use the text layer of a PDF as the text of its pages (FR-076). A job from before this setting did not read PDF
+    /// files.</summary>
     public bool UsePdfText { get; set; } = true;
 
-    /// <summary>Save the pictures of a docx, pptx or xlsx in <c>pictures/</c> (FR-133 to FR-135). A job from before this setting did not.</summary>
+    /// <summary>Save the pictures of a docx, pptx or xlsx in <c>pictures/</c> (FR-133 to FR-135). A job from before this setting did
+    /// not.</summary>
     public bool ExtractPictures { get; set; }
 
     /// <summary>Cut diagrams from Word, PowerPoint, and Excel page images (FR-136). A job from before this setting did not.</summary>
@@ -332,11 +358,13 @@ public sealed class OptionsSnapshot
     /// <summary>Cut nearby shapes and pictures together (Word and PowerPoint). A job from before this setting did.</summary>
     public bool GroupNearShapes { get; set; } = true;
 
-    /// <summary>How near the shapes of a slide are, in points, to be cut out together (<see cref="Settings.InputSettings.ShapeGroupGapPoints"/>).</summary>
+    /// <summary>How near the shapes of a slide are, in points, to be cut out together
+    /// (<see cref="Settings.InputSettings.ShapeGroupGapPoints"/>).</summary>
     public double ShapeGroupGapPoints
     {
         get => _shapeGroupGapPoints;
-        set => _shapeGroupGapPoints = value is >= 0 and <= 720 ? value : 24; // a job record is always saved (a value out of the range is the default)
+        set => _shapeGroupGapPoints = value is >= 0 and <= 720 ? value : 24;
+        // a job record is always saved (a value out of the range is the default)
     }
 
     private double _shapeGroupGapPoints = 24;
@@ -359,25 +387,29 @@ public sealed class OptionsSnapshot
     /// <summary>How Step3 uses the VLM (FR-150). A job from before this setting read every page whole.</summary>
     public Step3Mode Step3Mode { get; set; } = Step3Mode.Transcribe;
 
-    /// <summary>The description of the structure is written at the top of the Markdown (FR-151). A job from before this setting wrote it.</summary>
+    /// <summary>The description of the structure is written at the top of the Markdown (FR-151). A job from before this setting wrote
+    /// it.</summary>
     public bool StructureNote { get; set; } = true;
 
     /// <summary>The chunks for retrieval are written next to the Markdown (FR-152). A job from before this setting wrote none.</summary>
     public bool Chunks { get; set; }
 
-    /// <summary>Where the output of a folder that was given went (FR-154). A job from before this setting made a folder of its name.</summary>
+    /// <summary>Where the output of a folder that was given went (FR-154). A job from before this setting made a folder of its
+    /// name.</summary>
     public FolderLayout FolderLayout { get; set; }
 
     /// <summary>An xlsx is written as one Markdown for each sheet (FR-153). A job from before this setting wrote one Markdown.</summary>
     public bool ExcelPerSheet { get; set; }
 
-    /// <summary>The preset of the conversion (FR-151), with " (modified)" when its values were changed; null when none was chosen.</summary>
+    /// <summary>The preset of the conversion (FR-151), with " (modified)" when its values were changed; null when none was
+    /// chosen.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Preset { get; set; }
 
     public string? Connection { get; set; }
 
-    /// <summary>The names of the prompts that Step 3 uses, for each kind of file (FR-115); empty is the standard prompt. A job from before this setting used the standard ones.</summary>
+    /// <summary>The names of the prompts that Step 3 uses, for each kind of file (FR-115); empty is the standard prompt. A job from before
+    /// this setting used the standard ones.</summary>
     public Settings.PromptNames PromptNames { get; set; } = new();
 
     /// <summary>The pages that Step 3 reads, as the user wrote them (<c>3-5,8</c>); empty or <c>null</c> for all (FR-097).</summary>

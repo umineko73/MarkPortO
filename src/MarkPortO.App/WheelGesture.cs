@@ -27,7 +27,8 @@ internal static class WheelGesture
     private static DateTime _last = DateTime.MinValue;
     private static DateTime _lastFit = DateTime.MinValue;
 
-    /// <summary>The wheel turned, and the pane could scroll (or the wheel was not at its end): not a gesture that changes the page.</summary>
+    /// <summary>The wheel turned, and the pane could scroll (or the wheel was not at its end): not a gesture that changes the
+    /// page.</summary>
     public static void Scrolled() => _last = DateTime.UtcNow;
 
     /// <summary>

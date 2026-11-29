@@ -138,11 +138,20 @@ public sealed class Step3Governor
                 return Stop switch
                 {
                     Step3Stop.None => null,
-                    Step3Stop.UsageLimit => Loc.T("The conversion was stopped because the usage limit of the command was reached ({0}). Resume it after the limit is lifted.", _failureMessage),
-                    Step3Stop.NotLoggedIn => Loc.T("The conversion was stopped because the command is not logged in ({0}). Log in and resume it.", _failureMessage),
-                    Step3Stop.RepeatedFailures => Loc.T("The conversion was stopped because {0} pages in a row failed in the same way ({1}).", FailuresInARowToStop, _failureMessage),
-                    Step3Stop.PageLimit => Loc.T("The conversion was stopped after {0} pages, the limit of the connection. Raise the limit and resume it.", _pagesRead),
-                    Step3Stop.CostLimit => Loc.T("The conversion was stopped after the cost of {0:0.####} US dollars, the limit of the connection. Raise the limit and resume it.", _costUsd),
+                    Step3Stop.UsageLimit => Loc.T(
+                        "The conversion was stopped because the usage limit of the command was reached ({0}). Resume it after the limit is lifted.",
+                        _failureMessage),
+                    Step3Stop.NotLoggedIn => Loc.T(
+                        "The conversion was stopped because the command is not logged in ({0}). Log in and resume it.", _failureMessage),
+                    Step3Stop.RepeatedFailures => Loc.T(
+                        "The conversion was stopped because {0} pages in a row failed in the same way ({1}).",
+                        FailuresInARowToStop, _failureMessage),
+                    Step3Stop.PageLimit => Loc.T(
+                        "The conversion was stopped after {0} pages, the limit of the connection. Raise the limit and resume it.",
+                        _pagesRead),
+                    Step3Stop.CostLimit => Loc.T(
+                        "The conversion was stopped after the cost of {0:0.####} US dollars, the limit of the connection. Raise the limit and resume it.",
+                        _costUsd),
                     _ => null,
                 };
             }

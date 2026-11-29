@@ -69,7 +69,8 @@ public static class PreviousState
         return null;
     }
 
-    /// <summary>The conditions of the newest conversion of the files under the input (FR-158); <c>null</c> when it has no record there.</summary>
+    /// <summary>The conditions of the newest conversion of the files under the input (FR-158); <c>null</c> when it has no record
+    /// there.</summary>
     public static RecordedConditions? ConditionsOf(string output, string input) =>
         ConditionsOf(FileStates.RecordsUnder(output, [input]));
 
@@ -86,7 +87,8 @@ public static class PreviousState
         return new RecordedConditions(conditions, others);
     }
 
-    /// <summary>The output folder and the conditions an input brings when it is added (FR-160); <c>null</c> when it has no record anywhere.</summary>
+    /// <summary>The output folder and the conditions an input brings when it is added (FR-160); <c>null</c> when it has no record
+    /// anywhere.</summary>
     /// <param name="firstOutput">The output folder of the first (its records are used when it has some).</param>
     public static (string Output, ConditionSet? Conditions)? OfAdded(string input, string firstOutput, HistorySettings history)
     {

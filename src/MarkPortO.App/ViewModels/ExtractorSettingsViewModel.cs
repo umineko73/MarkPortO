@@ -52,7 +52,8 @@ public sealed class ExtractorEditorViewModel : ObservableObject
         {
             var old = Profile.Name;
             value = value.Trim();
-            if (value == old || value.Length == 0 || _store.Current.Extractors.Any(e => !ReferenceEquals(e, Profile) && string.Equals(e.Name, value, StringComparison.OrdinalIgnoreCase)))
+            if (value == old || value.Length == 0 || _store.Current.Extractors.Any(e
+                => !ReferenceEquals(e, Profile) && string.Equals(e.Name, value, StringComparison.OrdinalIgnoreCase)))
             {
                 Raise(); // an empty or a used name is not taken
                 return;
@@ -183,7 +184,8 @@ public sealed class ExtractorEditorViewModel : ObservableObject
 
     public string ConsentText =>
         !ConsentRequired ? UiText.Get("Ext_ConsentNotNeeded")
-        : IsGranted ? UiText.Get("Conn_ConsentGranted", Profile.ExternalConsent!.At.LocalDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture))
+        : IsGranted ? UiText.Get("Conn_ConsentGranted", Profile.ExternalConsent!.At.LocalDateTime.ToString("yyyy-MM-dd HH:mm",
+            CultureInfo.InvariantCulture))
         : Profile.ExternalConsent is null ? UiText.Get("Ext_ConsentMissing")
         : UiText.Get("Conn_ConsentOutdated");
 
@@ -191,7 +193,8 @@ public sealed class ExtractorEditorViewModel : ObservableObject
 
     public void Agree()
     {
-        _store.Update(_ => Profile.ExternalConsent = new ConsentRecord { At = DateTimeOffset.Now, NoticeVersion = ExternalConsent.CurrentNoticeVersion });
+        _store.Update(_ => Profile.ExternalConsent = new ConsentRecord { At = DateTimeOffset.Now,
+            NoticeVersion = ExternalConsent.CurrentNoticeVersion });
         RaiseConsent();
     }
 
@@ -260,7 +263,8 @@ public sealed class ExtractorEditorViewModel : ObservableObject
             var result = await Task.Run(() => ExtractorRunner.RunAsync(Profile, file, folder, CancellationToken.None));
             var lines = result.Markdown.Split('\n');
             var head = string.Join(Environment.NewLine, lines.Take(30).Select(l => l.TrimEnd('\r')));
-            TryResult = UiText.Get("Ext_TryDone", result.Seconds.ToString("0.0", CultureInfo.InvariantCulture), result.Markdown.Length, lines.Length)
+            TryResult = UiText.Get("Ext_TryDone", result.Seconds.ToString("0.0", CultureInfo.InvariantCulture),
+                result.Markdown.Length, lines.Length)
                 + Environment.NewLine + head + (lines.Length > 30 ? Environment.NewLine + "…" : string.Empty);
         }
         catch (ExtractorException ex)
@@ -351,8 +355,10 @@ public sealed class ExtractorSettingsViewModel : ObservableObject
 
     public RelayCommand AddPandocCommand { get; }
 
-    // The usual way to call two tools that are known (they are not bundled: the user installs them). The arguments differ between versions; "Try" shows it.
-    private static ExtractorProfile MarkItDown() => new() { Name = "markitdown", Command = "markitdown", Args = ["{input}", "-o", "{output}"] };
+    // The usual way to call two tools that are known (they are not bundled: the user installs them). The arguments differ between versions;
+    // "Try" shows it.
+    private static ExtractorProfile MarkItDown()
+        => new() { Name = "markitdown", Command = "markitdown", Args = ["{input}", "-o", "{output}"] };
 
     private static ExtractorProfile Docling() => new()
     {
@@ -377,7 +383,8 @@ public sealed class ExtractorSettingsViewModel : ObservableObject
     {
         var names = _store.Current.Extractors.Select(e => e.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        // The usual shape: the file in, the file out. The command is typed by the user. A template has its own name; a number is added when it is used.
+        // The usual shape: the file in, the file out. The command is typed by the user. A template has its own name; a number is added when
+        // it is used.
         var profile = template?.Invoke() ?? new ExtractorProfile { Name = "extractor", Args = ["{input}", "-o", "{output}"] };
         var baseName = profile.Name;
         var number = 1;

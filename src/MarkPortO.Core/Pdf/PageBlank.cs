@@ -24,7 +24,8 @@ public static class PageBlank
     /// <summary>The top and bottom of the page (a header, a footer, a page number) are not looked at.</summary>
     public const double MarginFraction = 0.05;
 
-    /// <summary>A pixel is "ink" when one of its colours is darker than this (255 is white; a rendered empty page is exactly white).</summary>
+    /// <summary>A pixel is "ink" when one of its colours is darker than this (255 is white; a rendered empty page is exactly
+    /// white).</summary>
     public const int InkLevel = 250;
 
     /// <summary>A page with fewer ink pixels than this is blank. It is small: a page with one digit on it is not a blank page.</summary>

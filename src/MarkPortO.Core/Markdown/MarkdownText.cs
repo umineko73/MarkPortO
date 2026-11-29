@@ -49,7 +49,8 @@ public static partial class MarkdownText
     /// </summary>
     public static string NeutraliseMarkers(string text) => text.Replace("<!--", "&lt;!--", StringComparison.Ordinal);
 
-    /// <summary>Text of one table cell: no pipe, no line break (<c>|</c> becomes <c>\|</c>, a line break becomes <c>&lt;br&gt;</c>).</summary>
+    /// <summary>Text of one table cell: no pipe, no line break (<c>|</c> becomes <c>\|</c>, a line break becomes
+    /// <c>&lt;br&gt;</c>).</summary>
     public static string EscapeCell(string text)
     {
         var cell = Escape(text)
@@ -69,11 +70,13 @@ public static partial class MarkdownText
     /// </summary>
     public const string MergedLeft = "\uE000";
 
-    /// <summary>The cell hidden by a merged cell, in the second row or below of the merged range: merged with the cell above (<c>^</c>).</summary>
+    /// <summary>The cell hidden by a merged cell, in the second row or below of the merged range: merged with the cell above
+    /// (<c>^</c>).</summary>
     public const string MergedUp = "\uE001";
 
     public static bool HasMarks(string markdown) =>
-        markdown.Contains(MergedLeft, StringComparison.Ordinal) || markdown.Contains(MergedUp, StringComparison.Ordinal) || TextEmphasis.HasMarks(markdown) || CodeText.HasMarks(markdown);
+        markdown.Contains(MergedLeft, StringComparison.Ordinal) || markdown.Contains(MergedUp, StringComparison.Ordinal)
+            || TextEmphasis.HasMarks(markdown) || CodeText.HasMarks(markdown);
 
     /// <summary>
     /// Writes the marks of merged cells as <c>&lt;</c> and <c>^</c>, and the marks of bold and italic as <c>**</c> and <c>*</c> (FR-101).
@@ -81,7 +84,8 @@ public static partial class MarkdownText
     /// </summary>
     public static string ResolveMarks(string markdown) =>
         HasMarks(markdown)
-            ? CodeText.Resolve(TextEmphasis.Resolve(markdown.Replace(MergedLeft, "<", StringComparison.Ordinal).Replace(MergedUp, "^", StringComparison.Ordinal)))
+            ? CodeText.Resolve(TextEmphasis.Resolve(markdown.Replace(MergedLeft, "<", StringComparison.Ordinal).Replace(MergedUp,
+                "^", StringComparison.Ordinal)))
             : markdown;
 
     /// <summary>
@@ -135,7 +139,8 @@ public static partial class MarkdownText
                 var raw = c >= rows[r].Count ? string.Empty : rows[r][c];
                 cells[c] = raw is MergedLeft or MergedUp
                     ? raw
-                    : EscapeCell(raw.Replace(MergedLeft, string.Empty, StringComparison.Ordinal).Replace(MergedUp, string.Empty, StringComparison.Ordinal));
+                    : EscapeCell(raw.Replace(MergedLeft, string.Empty, StringComparison.Ordinal).Replace(MergedUp,
+                        string.Empty, StringComparison.Ordinal));
             }
 
             // The header row of a notePM table cannot be merged: the value is repeated where a merge touches it (FR-059).
@@ -171,7 +176,8 @@ public static partial class MarkdownText
         return builder.ToString().TrimEnd('\n');
     }
 
-    // A line that starts a block in Markdown: #, >, -, +, *, or a table bar, after up to three spaces. The marker itself gets the backslash.
+    // A line that starts a block in Markdown: #, >, -, +, *, or a table bar, after up to three spaces. The marker itself gets the
+    // backslash.
     [GeneratedRegex(@"^(\s{0,3})(#{1,6}(?=\s|$)|>|[-+*](?=\s)|\|)")]
     private static partial Regex BlockStart();
 

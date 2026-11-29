@@ -122,7 +122,8 @@ public sealed class LibreOfficeEngine : IDocumentEngine, IDisposable
             var lockPath = Path.Combine(_profileRoot, $"profile-{index}.lock");
             try
             {
-                var stream = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+                var stream = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite,
+                    FileShare.None, 1, FileOptions.DeleteOnClose);
                 return (index, stream);
             }
             catch (IOException)

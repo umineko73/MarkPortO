@@ -70,7 +70,8 @@ public sealed class CommandConnectionChecker(ConnectionProfile connection, IVlmR
         var path = ExecutableResolver.Resolve(Executable);
         if (path is null)
         {
-            return new CheckResult(false, Loc.T("The command '{0}' was not found. Install it, or set its path in the connection.", Executable));
+            return new CheckResult(false, Loc.T("The command '{0}' was not found. Install it, or set its path in the connection.",
+                Executable));
         }
 
         try
@@ -78,7 +79,8 @@ public sealed class CommandConnectionChecker(ConnectionProfile connection, IVlmR
             var result = await CommandRunner.RunAsync(
                 new CommandRequest(path, ["--version"], Path.GetTempPath(), null, new Dictionary<string, string?>(), VersionTimeout),
                 cancellationToken).ConfigureAwait(false);
-            var line = result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
+            var line = result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries
+                | StringSplitOptions.TrimEntries).FirstOrDefault();
             if (result.ExitCode != 0 || line is null)
             {
                 return new CheckResult(false, Loc.T("The command '{0}' did not answer to --version.", Executable));
@@ -106,7 +108,9 @@ public sealed class CommandConnectionChecker(ConnectionProfile connection, IVlmR
             var read = new string(answer.Text.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
             return read.Contains(code, StringComparison.Ordinal)
                 ? new CheckResult(true, Loc.T("The image was read. The command '{0}' can analyze images.", Executable))
-                : new CheckResult(false, Loc.T("The content of the image could not be read (answer: '{0}'). The model may not be able to analyze images.", FailureClassifier.Summarize(answer.Text)));
+                : new CheckResult(false,
+                    Loc.T("The content of the image could not be read (answer: '{0}'). The model may not be able to analyze images.",
+                    FailureClassifier.Summarize(answer.Text)));
         }
         catch (VlmException ex)
         {

@@ -21,7 +21,8 @@ namespace MarkPortO.Core.Jobs.Models;
 [JsonConverter(typeof(LowercaseEnumConverter<Step3Mode>))]
 public enum Step3Mode
 {
-    /// <summary>The text of Step1 is kept; the VLM reads only what Step1 does not have (the pictures), or a whole page that Step1 has (almost) nothing of.</summary>
+    /// <summary>The text of Step1 is kept; the VLM reads only what Step1 does not have (the pictures), or a whole page that Step1 has
+    /// (almost) nothing of.</summary>
     Supplement,
 
     /// <summary>The VLM reads every page whole and writes it out (what Step3 did before FR-150).</summary>

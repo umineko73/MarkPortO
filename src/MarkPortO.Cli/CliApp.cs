@@ -38,14 +38,16 @@ public static class ExitCodes
     /// <summary>A check before the start failed (the engine cannot be used ...).</summary>
     public const int StartFailed = 3;
 
-    /// <summary>A usage limit, a missing login, repeated failures or a limit of pages or cost stopped the run; it can be resumed (FR-049, FR-057).</summary>
+    /// <summary>A usage limit, a missing login, repeated failures or a limit of pages or cost stopped the run; it can be resumed (FR-049,
+    /// FR-057).</summary>
     public const int StoppedByLimit = 4;
 
     /// <summary>Interrupted (Ctrl+C); can be resumed.</summary>
     public const int Interrupted = 130;
 }
 
-/// <summary>The command line. It only parses arguments and calls <see cref="ConvertService"/>, like the screen does (constitution II).</summary>
+/// <summary>The command line. It only parses arguments and calls <see cref="ConvertService"/>, like the screen does (constitution
+/// II).</summary>
 public static class CliApp
 {
     public static async Task<int> RunAsync(string[] args, TextWriter stdout, TextWriter stderr, CancellationToken cancellationToken)
@@ -74,23 +76,30 @@ public static class CliApp
     {
         var root = new RootCommand("MarkPortO: converts docx, xlsx and pptx files to Markdown and page images.");
 
-        var inputs = new Argument<string[]>("inputs") { Description = "Files and/or folders to convert.", Arity = ArgumentArity.ZeroOrMore };
-        var settings = new Option<string?>("--settings") { Description = "Path of settings.json (default: %APPDATA%\\MarkPortO\\settings.json)." };
+        var inputs = new Argument<string[]>("inputs") { Description = "Files and/or folders to convert.",
+            Arity = ArgumentArity.ZeroOrMore };
+        var settings = new Option<string?>("--settings")
+            { Description = "Path of settings.json (default: %APPDATA%\\MarkPortO\\settings.json)." };
         var output = new Option<string?>("--out") { Description = "Output folder." };
         var types = new Option<string?>("--types") { Description = "Types to convert in a folder: docx,xlsx,pptx,pdf (comma separated)." };
         var recurse = new Option<bool>("--recurse") { Description = "Also convert documents in sub-folders." };
         var noRecurse = new Option<bool>("--no-recurse") { Description = "Do not search sub-folders." };
-        var includeHidden = new Option<bool>("--include-hidden") { Description = "Include hidden sheets and slides (both; --include-hidden-sheets and --include-hidden-slides set one)." };
+        var includeHidden = new Option<bool>("--include-hidden")
+            { Description = "Include hidden sheets and slides (both; --include-hidden-sheets and --include-hidden-slides set one)." };
         var noIncludeHidden = new Option<bool>("--no-include-hidden") { Description = "Leave out hidden sheets and slides." };
         var includeHiddenSheets = new Option<bool>("--include-hidden-sheets") { Description = "Include hidden sheets (xlsx)." };
         var noIncludeHiddenSheets = new Option<bool>("--no-include-hidden-sheets") { Description = "Leave out hidden sheets (xlsx)." };
         var includeHiddenSlides = new Option<bool>("--include-hidden-slides") { Description = "Include hidden slides (pptx)." };
         var noIncludeHiddenSlides = new Option<bool>("--no-include-hidden-slides") { Description = "Leave out hidden slides (pptx)." };
-        var includeOffSlide = new Option<bool>("--include-off-slide") { Description = "Write the text of the shapes outside a slide (pptx), as a quote (the default)." };
-        var noIncludeOffSlide = new Option<bool>("--no-include-off-slide") { Description = "Leave out the text of the shapes outside a slide (pptx)." };
-        var emphasis = new Option<bool>("--emphasis") { Description = "Write text in bold between ** and text in italic between * (the default)." };
+        var includeOffSlide = new Option<bool>("--include-off-slide")
+            { Description = "Write the text of the shapes outside a slide (pptx), as a quote (the default)." };
+        var noIncludeOffSlide = new Option<bool>("--no-include-off-slide")
+            { Description = "Leave out the text of the shapes outside a slide (pptx)." };
+        var emphasis = new Option<bool>("--emphasis")
+            { Description = "Write text in bold between ** and text in italic between * (the default)." };
         var noEmphasis = new Option<bool>("--no-emphasis") { Description = "Do not mark text in bold or italic." };
-        var pdfText = new Option<string?>("--pdf-text") { Description = "on or off: use the text layer of a PDF as the text of its pages (the default is on)." };
+        var pdfText = new Option<string?>("--pdf-text")
+            { Description = "on or off: use the text layer of a PDF as the text of its pages (the default is on)." };
         var pictures = new Option<string?>("--pictures")
         {
             Description = "on or off: save the pictures of a Word, PowerPoint or Excel file in pictures/ and refer to them from the "
@@ -119,9 +128,11 @@ public static class CliApp
             Description = "The pages that Step 3 reads, like 3-5,8 (8- is from page 8, -4 is up to page 4; write --pages=-4). "
                 + "Only for one file; Step 1 still converts the whole file."
         };
-        var step2 = new Option<string?>("--step2") { Description = "on or off: make the page images and put them in the Markdown (how: --page-image)." };
+        var step2 = new Option<string?>("--step2")
+            { Description = "on or off: make the page images and put them in the Markdown (how: --page-image)." };
         var step3 = new Option<string?>("--step3") { Description = "on or off: read the page images with the VLM." };
-        var vlmSeparate = new Option<string?>("--vlm-separate") { Description = "on or off: write the results of Step 3 to a separate file, name_vlm.md." };
+        var vlmSeparate = new Option<string?>("--vlm-separate")
+            { Description = "on or off: write the results of Step 3 to a separate file, name_vlm.md." };
         var step1Tables = new Option<string?>("--step1-tables")
         {
             Description = "off, replace or omit: where the text of a page has a table, replace the tables of the VLM result by it "
@@ -177,18 +188,27 @@ public static class CliApp
             Description = "The name of the VLM prompt for every kind of file that has a prompt of this name (or 'standard'); "
                 + "a kind without it keeps its own choice. Not used with --resume."
         };
-        var promptDocx = new Option<string?>("--prompt-docx") { Description = "The name of the VLM prompt for Word files (or 'standard')." };
-        var promptXlsx = new Option<string?>("--prompt-xlsx") { Description = "The name of the VLM prompt for Excel files (or 'standard')." };
-        var promptPptx = new Option<string?>("--prompt-pptx") { Description = "The name of the VLM prompt for PowerPoint files (or 'standard')." };
+        var promptDocx = new Option<string?>("--prompt-docx")
+            { Description = "The name of the VLM prompt for Word files (or 'standard')." };
+        var promptXlsx = new Option<string?>("--prompt-xlsx")
+            { Description = "The name of the VLM prompt for Excel files (or 'standard')." };
+        var promptPptx = new Option<string?>("--prompt-pptx")
+            { Description = "The name of the VLM prompt for PowerPoint files (or 'standard')." };
         var promptPdf = new Option<string?>("--prompt-pdf") { Description = "The name of the VLM prompt for PDF files (or 'standard')." };
-        var extractorDocx = new Option<string?>("--extractor-docx") { Description = "The extractor (a name in settings.json) that writes the Markdown of docx files; builtin is the built-in one." };
-        var extractorXlsx = new Option<string?>("--extractor-xlsx") { Description = "The extractor that writes the Markdown of xlsx files." };
-        var extractorPptx = new Option<string?>("--extractor-pptx") { Description = "The extractor that writes the Markdown of pptx files." };
+        var extractorDocx = new Option<string?>("--extractor-docx") {
+            Description = "The extractor (a name in settings.json) that writes the Markdown of docx files; builtin is the built-in one." };
+        var extractorXlsx = new Option<string?>("--extractor-xlsx")
+            { Description = "The extractor that writes the Markdown of xlsx files." };
+        var extractorPptx = new Option<string?>("--extractor-pptx")
+            { Description = "The extractor that writes the Markdown of pptx files." };
         var extractorPdf = new Option<string?>("--extractor-pdf") { Description = "The extractor that writes the Markdown of pdf files." };
         var connection = new Option<string?>("--connection") { Description = "Name of the VLM connection in settings.json." };
-        var maxPages = new Option<int?>("--max-pages") { Description = "Stop after this many pages have been read by Step 3 (default: the setting of the connection; empty is no limit)." };
-        var maxCost = new Option<double?>("--max-cost") { Description = "Stop after Step 3 has cost this many US dollars, when the command says what it costs." };
-        var parallel = new Option<int?>("--parallel") { Description = "How many external commands run at the same time (default: the setting of the connection)." };
+        var maxPages = new Option<int?>("--max-pages") { Description =
+            "Stop after this many pages have been read by Step 3 (default: the setting of the connection; empty is no limit)." };
+        var maxCost = new Option<double?>("--max-cost")
+            { Description = "Stop after Step 3 has cost this many US dollars, when the command says what it costs." };
+        var parallel = new Option<int?>("--parallel")
+            { Description = "How many external commands run at the same time (default: the setting of the connection)." };
         var resume = new Option<bool>("--resume") { Description = "Resume an interrupted run." };
         var job = new Option<string?>("--job") { Description = "With --resume: the job to resume." };
         var retryFailed = new Option<bool>("--retry-failed") { Description = "With --resume: run the failed files again." };
@@ -287,15 +307,18 @@ public static class CliApp
         listJobs.Options.Add(listOut);
         listJobs.SetAction((parse, _) => ListJobsAsync(parse.GetValue(listOut), stdout, stderr));
 
-        var checkConnection = new Command("check-connection", "Check an VLM connection: it can be reached and has the model; with --image, that the model can read a picture.");
-        var checkName = new Option<string?>("--connection") { Description = "Name of the connection (default: the selected one in settings.json)." };
+        var checkConnection = new Command("check-connection",
+            "Check an VLM connection: it can be reached and has the model; with --image, that the model can read a picture.");
+        var checkName = new Option<string?>("--connection")
+            { Description = "Name of the connection (default: the selected one in settings.json)." };
         var checkImage = new Option<bool>("--image") { Description = "Also check that the model can read an image." };
         var checkSettings = new Option<string?>("--settings") { Description = "Path of settings.json." };
         checkConnection.Options.Add(checkName);
         checkConnection.Options.Add(checkImage);
         checkConnection.Options.Add(checkSettings);
         checkConnection.SetAction((parse, token) =>
-            CheckConnectionAsync(parse.GetValue(checkSettings), parse.GetValue(checkName), parse.GetValue(checkImage), stdout, stderr, token == CancellationToken.None ? cancellationToken : token));
+            CheckConnectionAsync(parse.GetValue(checkSettings), parse.GetValue(checkName), parse.GetValue(checkImage),
+                stdout, stderr, token == CancellationToken.None ? cancellationToken : token));
 
         var listConnections = new Command("list-connections", "List the VLM connections in settings.json (the access key is never shown).");
         var listSettings = new Option<string?>("--settings") { Description = "Path of settings.json." };
@@ -311,7 +334,8 @@ public static class CliApp
         consent.Arguments.Add(consentName);
         consent.Options.Add(consentRevoke);
         consent.Options.Add(consentSettings);
-        consent.SetAction((parse, _) => ConsentAsync(parse.GetValue(consentName)!, parse.GetValue(consentRevoke), parse.GetValue(consentSettings), stdout, stderr));
+        consent.SetAction((parse, _) => ConsentAsync(parse.GetValue(consentName)!, parse.GetValue(consentRevoke),
+            parse.GetValue(consentSettings), stdout, stderr));
 
         root.Subcommands.Add(convert);
         root.Subcommands.Add(consent);
@@ -322,7 +346,8 @@ public static class CliApp
     }
 
     /// <summary>The <c>convert</c> command.</summary>
-    internal static async Task<int> ConvertAsync(ConvertArgs args, TextWriter stdout, TextWriter stderr, CancellationToken cancellationToken)
+    internal static async Task<int> ConvertAsync(ConvertArgs args, TextWriter stdout, TextWriter stderr,
+        CancellationToken cancellationToken)
     {
         // The parser takes an unknown option for an input; a misspelt option must not turn into a file name.
         var stray = args.Inputs.FirstOrDefault(i => i.StartsWith('-') && !File.Exists(i) && !Directory.Exists(i));
@@ -405,7 +430,8 @@ public static class CliApp
         }
 
         // 3. the documents
-        var found = InputEnumerator.Enumerate(settings.Input.Paths, settings.Input.Types, settings.Input.Recurse, settings.Output.FolderLayout);
+        var found = InputEnumerator.Enumerate(settings.Input.Paths, settings.Input.Types, settings.Input.Recurse,
+            settings.Output.FolderLayout);
         foreach (var warning in found.Warnings)
         {
             await stderr.WriteLineAsync("warning: " + warning);
@@ -506,7 +532,8 @@ public static class CliApp
     }
 
     /// <summary>The <c>convert --resume</c> command: resume an interrupted job, or retry its failed files.</summary>
-    private static async Task<int> ResumeAsync(ConvertArgs args, AppSettings settings, TextWriter stdout, TextWriter stderr, CancellationToken cancellationToken)
+    private static async Task<int> ResumeAsync(ConvertArgs args, AppSettings settings, TextWriter stdout,
+        TextWriter stderr, CancellationToken cancellationToken)
     {
         Guid? jobId = null;
         if (args.Job is not null)
@@ -597,13 +624,15 @@ public static class CliApp
                 Directory.CreateDirectory(directory);
             }
 
-            await File.WriteAllTextAsync(args.ResultPath, ConvertResultJson.Serialize(result), MarkPortO.Core.IO.AtomicFile.Utf8NoBom, CancellationToken.None);
+            await File.WriteAllTextAsync(args.ResultPath, ConvertResultJson.Serialize(result), MarkPortO.Core.IO.AtomicFile.Utf8NoBom,
+                CancellationToken.None);
         }
 
         var done = result.Documents.Count(d => d.IsDone());
         var failed = result.Documents.Count(d => d.IsFailed());
         var failedPages = result.Documents.Sum(d => d.Pages.Count(p => p.Step3 == PageStep3Status.Failed || p.Error is not null));
-        await stdout.WriteLineAsync($"{done} done, {failed} failed, {result.Documents.Count - done - failed} not finished. Output: {result.Job.OutputRoot}");
+        await stdout.WriteLineAsync(
+            $"{done} done, {failed} failed, {result.Documents.Count - done - failed} not finished. Output: {result.Job.OutputRoot}");
         if (failedPages > 0)
         {
             await stdout.WriteLineAsync($"{failedPages} page(s) could not be processed (see the warnings in the result and the Markdown).");
@@ -629,7 +658,8 @@ public static class CliApp
     }
 
     /// <summary>The <c>check-connection</c> command (FR-019b).</summary>
-    private static async Task<int> CheckConnectionAsync(string? settingsPath, string? name, bool image, TextWriter stdout, TextWriter stderr, CancellationToken cancellationToken)
+    private static async Task<int> CheckConnectionAsync(string? settingsPath, string? name, bool image,
+        TextWriter stdout, TextWriter stderr, CancellationToken cancellationToken)
     {
         var (settings, exit) = await LoadSettingsAsync(settingsPath, stderr);
         if (settings is null)
@@ -640,7 +670,9 @@ public static class CliApp
         var connection = settings.FindConnection(name ?? settings.Vlm.Selected);
         if (connection is null)
         {
-            await stderr.WriteLineAsync($"error: the connection '{name ?? settings.Vlm.Selected}' was not found in settings.json (see 'markporto-cli list-connections').");
+            await stderr.WriteLineAsync(
+                $"error: the connection '{name ?? settings.Vlm.Selected}"
+                + $"' was not found in settings.json (see 'markporto-cli list-connections').");
             return ExitCodes.InvalidArguments;
         }
 
@@ -656,7 +688,8 @@ public static class CliApp
         IDisposable? owned = null;
         if (connection.Kind == ConnectionKind.Command)
         {
-            var commandChecker = new MarkPortO.Core.Vlm.Command.CommandConnectionChecker(connection, new MarkPortO.Core.Vlm.Command.CommandVlmReader(connection));
+            var commandChecker = new MarkPortO.Core.Vlm.Command.CommandConnectionChecker(connection,
+                new MarkPortO.Core.Vlm.Command.CommandVlmReader(connection));
             checkConnection = commandChecker.CheckConnectionAsync;
             checkImage = commandChecker.CheckImageAsync;
         }
@@ -747,8 +780,11 @@ public static class CliApp
         var inv = System.Globalization.CultureInfo.InvariantCulture;
         var limits = connection.MaxPages is null && vlm.MaxCostUsd is null && vlm.MaxPages is null
             ? string.Empty
-            : $" Limits: pages {(vlm.MaxPages ?? connection.MaxPages)?.ToString(inv) ?? "none"}, cost {(vlm.MaxCostUsd ?? connection.MaxCostUsd)?.ToString("0.####", inv) ?? "none"}.";
-        await stdout.WriteLineAsync($"Page images will be sent outside the local network, to: {ExternalConsent.Destination(connection)}. Usage charges may apply.{limits}");
+            : $" Limits: pages {(vlm.MaxPages ?? connection.MaxPages)?.ToString(inv) ?? "none"}, cost "
+                + $"{(vlm.MaxCostUsd ?? connection.MaxCostUsd)?.ToString("0.####", inv) ?? "none"}.";
+        await stdout.WriteLineAsync(
+            $"Page images will be sent outside the local network, to: {ExternalConsent.Destination(connection)}. Usage charges may apply."
+            + $"{limits}");
     }
 
     /// <summary>The <c>consent</c> command (FR-046, FR-052): writes the consent into settings.json, or withdraws it.</summary>
@@ -792,7 +828,8 @@ public static class CliApp
                 return await ConsentExtractorAsync(store, extractor, revoke, stdout, stderr);
             }
 
-            await stderr.WriteLineAsync($"error: the connection or the extractor '{name}' was not found in settings.json (see 'markporto-cli list-connections').");
+            await stderr.WriteLineAsync(
+                $"error: the connection or the extractor '{name}' was not found in settings.json (see 'markporto-cli list-connections').");
             return ExitCodes.InvalidArguments;
         }
 
@@ -821,12 +858,15 @@ public static class CliApp
         return ExitCodes.Success;
     }
 
-    /// <summary>The <c>consent</c> command for an extractor (FR-110): the same as for a connection, for a command that sends documents outside.</summary>
-    private static async Task<int> ConsentExtractorAsync(SettingsStore store, ExtractorProfile extractor, bool revoke, TextWriter stdout, TextWriter stderr)
+    /// <summary>The <c>consent</c> command for an extractor (FR-110): the same as for a connection, for a command that sends documents
+    /// outside.</summary>
+    private static async Task<int> ConsentExtractorAsync(SettingsStore store, ExtractorProfile extractor,
+        bool revoke, TextWriter stdout, TextWriter stderr)
     {
         if (!extractor.SendsExternally)
         {
-            await stderr.WriteLineAsync($"error: the extractor '{extractor.Name}' is not marked as sending documents outside and needs no consent.");
+            await stderr.WriteLineAsync(
+                $"error: the extractor '{extractor.Name}' is not marked as sending documents outside and needs no consent.");
             return ExitCodes.InvalidArguments;
         }
 

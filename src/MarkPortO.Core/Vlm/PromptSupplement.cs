@@ -24,10 +24,13 @@ namespace MarkPortO.Core.Vlm;
 public static class PromptSupplement
 {
     /// <summary>
-    /// A table that runs over pages, as the prompt of one page tells it: the rows of the later pages that were put into the text of this page
-    /// (<paramref name="CarriedRows"/>, after the <paramref name="HeadRows"/> rows of this page), and the page whose table the rows at the top of this page belong to.
+    /// A table that runs over pages, as the prompt of one page tells it: the rows of the later pages that were put into the text of this
+    /// page
+    /// (<paramref name="CarriedRows"/>, after the <paramref name="HeadRows"/> rows of this page), and the page whose table the rows at the
+    /// top of this page belong to.
     /// </summary>
-    public sealed record TableContinuation(int HeadRows, int CarriedRows, int? WrittenBeforeFromPage, bool CarriesCode = false, int? CodeWrittenBeforeFromPage = null);
+    public sealed record TableContinuation(int HeadRows, int CarriedRows, int? WrittenBeforeFromPage,
+        bool CarriesCode = false, int? CodeWrittenBeforeFromPage = null);
 
     /// <summary>In the prompt of the user, this is replaced by the text of the page that Step1 took from the document (FR-061).</summary>
     public const string PageTextPlaceholder = "{pagetext}";
@@ -42,7 +45,8 @@ public static class PromptSupplement
     /// <paramref name="pageText"/> is put in place of <see cref="PageTextPlaceholder"/>; without it the placeholder is left as it is.
     /// </summary>
     /// <summary>
-    /// The prompt with a sentence of its own put in front of the paragraph that holds <c>{pagetext}</c> (or at the end when it has none), as
+    /// The prompt with a sentence of its own put in front of the paragraph that holds <c>{pagetext}</c> (or at the end when it has none),
+    /// as
     /// <see cref="Build"/> does with the supplement of a page. <c>{pagetext}</c> is left for the caller.
     /// </summary>
     public static string WithSupplement(string prompt, string supplement)
@@ -58,9 +62,11 @@ public static class PromptSupplement
         return cut < 0 ? prompt + " " + supplement : prompt[..cut] + "\n\n" + supplement + prompt[cut..];
     }
 
-    public static string Build(string prompt, string language, int band = 1, int bands = 1, string? pageText = null, TableContinuation? table = null)
+    public static string Build(string prompt, string language, int band = 1, int bands = 1, string? pageText = null,
+        TableContinuation? table = null)
     {
-        // A page that carries the rows of the next pages writes rows that are not in its image, so the words about "only the rows in the image" are left out.
+        // A page that carries the rows of the next pages writes rows that are not in its image, so the words about "only the rows in the
+        // image" are left out.
         var supplement = table is { CarriedRows: > 0 }
             ? string.Empty
             : Loc.M("If a table in the image has no header row, do not make one; write only the rows that are in the image.", language);
@@ -74,7 +80,9 @@ public static class PromptSupplement
         if (table is { WrittenBeforeFromPage: { } from })
         {
             supplement += (supplement.Length > 0 ? " " : string.Empty)
-                + Loc.M("The rows at the top of this image go on a table of page {0}, where they are already written. Do not write them again; write only the rest of this page.", language, from);
+                + Loc.M(
+                    "The rows at the top of this image go on a table of page {0}, where they are already written. Do not write them again; write only the rest of this page.",
+                    language, from);
         }
 
         if (table is { CarriesCode: true })
@@ -95,7 +103,8 @@ public static class PromptSupplement
 
         if (bands > 1)
         {
-            supplement += " " + Loc.M("This image is part {0} of {1} of one page, cut from the top. Write only what is in this image.", language, band, bands);
+            supplement += " " + Loc.M("This image is part {0} of {1} of one page, cut from the top. Write only what is in this image.",
+                language, band, bands);
         }
 
         // The words that never change come first and the text of the page last, so that a server that caches the start
@@ -109,7 +118,8 @@ public static class PromptSupplement
             cut = breaks.Count == 0 ? -1 : breaks[^1].Index;
         }
 
-        // Before the paragraph of the page text it is a paragraph of its own: put on the last line, it would read as a part of a rule or of a list.
+        // Before the paragraph of the page text it is a paragraph of its own: put on the last line, it would read as a part of a rule or of
+        // a list.
         var text = cut < 0
             ? prompt + " " + supplement
             : prompt[..cut] + "\n\n" + supplement + prompt[cut..];

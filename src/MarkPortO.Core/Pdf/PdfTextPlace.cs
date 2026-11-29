@@ -19,7 +19,8 @@ using UglyToad.PdfPig.Content;
 namespace MarkPortO.Core.Pdf;
 
 /// <summary>
-/// Where a text of the document is on a PDF page, by its letters (spaces left out): how far down the page a paragraph is, so that a drawing anchored in
+/// Where a text of the document is on a PDF page, by its letters (spaces left out): how far down the page a paragraph is, so that a drawing
+/// anchored in
 /// it can be found next to it (FR-136).
 /// </summary>
 public sealed class PdfTextPlace
@@ -55,15 +56,18 @@ public sealed class PdfTextPlace
     }
 
     /// <summary>
-    /// How far down the page (a part of its height) the start of <paramref name="text"/> is: the top of its first letter. Its first letters are looked for,
+    /// How far down the page (a part of its height) the start of <paramref name="text"/> is: the top of its first letter. Its first letters
+    /// are looked for,
     /// and when they are on the page more than once, all of it; null when it is not found once.
     /// </summary>
     public double? TopOf(string text) => Find(text, fromEnd: false) is { } at && _height > 0 ? _places[at.Start].Top / _height : null;
 
-    /// <summary>How far down the page (a part of its height) the end of <paramref name="text"/> is: the bottom of its last letter; found as <see cref="TopOf"/> is.</summary>
+    /// <summary>How far down the page (a part of its height) the end of <paramref name="text"/> is: the bottom of its last letter; found as
+    /// <see cref="TopOf"/> is.</summary>
     public double? BottomOfEnd(string text) => Find(text, fromEnd: true) is { } at && _height > 0 ? _places[at.End].Bottom / _height : null;
 
-    // The first and the last letter of the one place of the text on the page: by its first (or last) letters, or by all of it when those are there more
+    // The first and the last letter of the one place of the text on the page: by its first (or last) letters, or by all of it when those
+    // are there more
     // than once (two paragraphs that begin alike); null when it is not there, or not once.
     private (int Start, int End)? Find(string text, bool fromEnd)
     {

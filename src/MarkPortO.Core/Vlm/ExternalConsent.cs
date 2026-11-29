@@ -108,7 +108,8 @@ public static class ExternalConsent
     /// <summary>The notice the user agrees to for an extractor: what is sent, the terms of the service, the cost.</summary>
     public static IReadOnlyList<string> Notice(ExtractorProfile extractor) =>
     [
-        Loc.T("The extractor '{0}' sends the content of your documents (text, tables, images) to a service outside the PC.", extractor.Name),
+        Loc.T("The extractor '{0}' sends the content of your documents (text, tables, images) to a service outside the PC.",
+            extractor.Name),
         Loc.T("The terms of the service decide how it is handled. Usage charges may apply."),
         Loc.T("Do not use it for confidential documents."),
     ];
@@ -127,7 +128,8 @@ public static class ExternalConsent
         return Uri.TryCreate(connection.BaseUrl, UriKind.Absolute, out var uri) ? uri.Host : connection.BaseUrl;
     }
 
-    /// <summary>The notice the user agrees to (<see cref="CurrentNoticeVersion"/>): where the images and the text of a page go, the cost, the information a command adds.</summary>
+    /// <summary>The notice the user agrees to (<see cref="CurrentNoticeVersion"/>): where the images and the text of a page go, the cost,
+    /// the information a command adds.</summary>
     public static IReadOnlyList<string> Notice(ConnectionProfile connection)
     {
         var lines = new List<string>
@@ -138,7 +140,8 @@ public static class ExternalConsent
         };
         if (connection.Kind == ConnectionKind.Command)
         {
-            lines.Add(Loc.T("A command may also send information about your environment (for example the email address of your account) to its provider."));
+            lines.Add(Loc.T(
+                "A command may also send information about your environment (for example the email address of your account) to its provider."));
         }
 
         lines.Add(Loc.T("Do not use this connection for confidential documents."));

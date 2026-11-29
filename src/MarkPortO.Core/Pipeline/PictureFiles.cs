@@ -26,7 +26,8 @@ using MarkPortO.Core.Ooxml;
 namespace MarkPortO.Core.Pipeline;
 
 /// <summary>
-/// The files of the pictures of a document (FR-133): <c>pictures/page-003-1.png</c>, the first picture on page 3. The same picture (the same bytes)
+/// The files of the pictures of a document (FR-133): <c>pictures/page-003-1.png</c>, the first picture on page 3. The same picture (the
+/// same bytes)
 /// is saved once, under the name of the page where it is first seen.
 /// </summary>
 public static partial class PictureFiles
@@ -34,7 +35,8 @@ public static partial class PictureFiles
     /// <summary>The folder of the pictures in the document folder.</summary>
     public const string Folder = "pictures";
 
-    /// <summary>Removes the pictures of an earlier conversion into the same folder, so that no file is left that the Markdown does not refer to.</summary>
+    /// <summary>Removes the pictures of an earlier conversion into the same folder, so that no file is left that the Markdown does not
+    /// refer to.</summary>
     public static void Clear(string outputFolder)
     {
         var folder = Path.Combine(outputFolder, Folder);
@@ -45,11 +47,15 @@ public static partial class PictureFiles
     }
 
     /// <summary>
-    /// Puts the names of the files in place of the marks of the pictures in <paramref name="blocks"/>, and saves the files. A picture whose block
-    /// is not kept (a deleted page) is not saved. A drawn shape (FR-136) is cut out of the image of its page, found by <paramref name="pageImage"/>;
-    /// in the place of one that cannot be, the pictures that are in it are written (<see cref="CollectedPicture.Fallback"/>), or else its text only. Returns the lines for the log of the document.
+    /// Puts the names of the files in place of the marks of the pictures in <paramref name="blocks"/>, and saves the files. A picture whose
+    /// block
+    /// is not kept (a deleted page) is not saved. A drawn shape (FR-136) is cut out of the image of its page, found by
+    /// <paramref name="pageImage"/>;
+    /// in the place of one that cannot be, the pictures that are in it are written (<see cref="CollectedPicture.Fallback"/>), or else its
+    /// text only. Returns the lines for the log of the document.
     /// </summary>
-    public static IReadOnlyList<string> Write(string outputFolder, IReadOnlyList<Block> blocks, int pageCount, PictureCollector collector, Func<int, string?>? pageImage = null)
+    public static IReadOnlyList<string> Write(string outputFolder, IReadOnlyList<Block> blocks, int pageCount,
+        PictureCollector collector, Func<int, string?>? pageImage = null)
     {
         var log = new List<string>();
         var effective = DocxPageAssigner.EffectivePages(blocks, pageCount);
@@ -78,7 +84,8 @@ public static partial class PictureFiles
                     var name = NameOf(number, page);
                     if (name is null)
                     {
-                        // A drawn shape that is not cut out: the pictures that are in it are written as they are (their marks have no fallback of their own).
+                        // A drawn shape that is not cut out: the pictures that are in it are written as they are (their marks have no
+                        // fallback of their own).
                         if (number < collector.Pictures.Count && collector.Pictures[number] is { IsShape: true, Fallback: { } fallback })
                         {
                             return MarkedReference.Replace(fallback, Replace);
@@ -88,7 +95,8 @@ public static partial class PictureFiles
                     }
 
                     // The width that the picture has in the document (FR-148): an <img> can say it, a Markdown picture cannot.
-                    int? width = match.Groups[3].Success ? int.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture) : shapeWidths.GetValueOrDefault(number);
+                    int? width = match.Groups[3].Success ? int.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture)
+                        : shapeWidths.GetValueOrDefault(number);
                     return width is > 0
                         ? "<img src=\"" + name + "\" alt=\""
                             + WebUtility.HtmlEncode(text.Replace("\\]", "]", StringComparison.Ordinal)) + "\" width=\""
@@ -142,7 +150,8 @@ public static partial class PictureFiles
                 AtomicFile.WriteAllBytes(path, data);
                 byHash[picture.Hash] = name;
                 log.Add($"picture: {name} ({data.Length.ToString(CultureInfo.InvariantCulture)} bytes"
-                    + (picture.IsShape ? ", a drawn shape cut out of the page image)" : picture.ConvertedFrom is null ? ")" : $", turned into a PNG from {picture.ConvertedFrom})"));
+                    + (picture.IsShape ? ", a drawn shape cut out of the page image)"
+                        : picture.ConvertedFrom is null ? ")" : $", turned into a PNG from {picture.ConvertedFrom})"));
             }
 
             byMark[number] = name;
@@ -199,15 +208,18 @@ public static partial class PictureFiles
     }
 
     /// <summary>
-    /// The text without the files of the pictures, for the text of the page that is sent to the VLM: <c>![text](pictures/…)</c> is <c>![text]</c>,
+    /// The text without the files of the pictures, for the text of the page that is sent to the VLM: <c>![text](pictures/…)</c> is
+    /// <c>![text]</c>,
     /// and a picture without a text is left out.
     /// </summary>
     public static string WithoutFiles(string markdown) =>
-        markdown.Contains("](" + Folder + "/", StringComparison.Ordinal) || markdown.Contains("<img src=\"" + Folder + "/", StringComparison.Ordinal)
+        markdown.Contains("](" + Folder + "/", StringComparison.Ordinal)
+            || markdown.Contains("<img src=\"" + Folder + "/", StringComparison.Ordinal)
             ? Reference().Replace(markdown, match =>
             {
                 // A Markdown picture keeps its text as it is; an <img> has its text as HTML.
-                var text = match.Groups[2].Success ? WebUtility.HtmlDecode(match.Groups[2].Value).Replace("]", "\\]", StringComparison.Ordinal) : match.Groups[1].Value;
+                var text = match.Groups[2].Success ? WebUtility.HtmlDecode(match.Groups[2].Value).Replace("]",
+                    "\\]", StringComparison.Ordinal) : match.Groups[1].Value;
                 return text.Length == 0 ? string.Empty : "![" + text + "]";
             })
             : markdown;
@@ -228,9 +240,11 @@ public static partial class PictureFiles
     /// The text has a picture that was not saved: <c>![text]</c> with no file (the pictures are not taken out, or the file could not be).
     /// Its content is only in the page image (FR-150).
     /// </summary>
-    /// <remarks>A <c>![</c> in the text of the document is written escaped (<c>!\[</c>); one in code (a code span or a code block) is not, and is not a picture.</remarks>
+    /// <remarks>A <c>![</c> in the text of the document is written escaped (<c>!\[</c>); one in code (a code span or a code block) is not,
+    /// and is not a picture.</remarks>
     public static bool HasUnsavedPicture(string markdown) =>
-        markdown.Contains("![", StringComparison.Ordinal) && Unsaved().IsMatch(CodeSpan().Replace(CodeBlock().Replace(markdown, string.Empty), string.Empty));
+        markdown.Contains("![", StringComparison.Ordinal)
+            && Unsaved().IsMatch(CodeSpan().Replace(CodeBlock().Replace(markdown, string.Empty), string.Empty));
 
     [GeneratedRegex(@"^[ \t]*(```|~~~).*?^[ \t]*\1[ \t]*$", RegexOptions.Multiline | RegexOptions.Singleline)]
     private static partial Regex CodeBlock();
@@ -241,11 +255,13 @@ public static partial class PictureFiles
     [GeneratedRegex("""!\[(?:\\.|[^\]\\])*\]\((?<file>pictures/[^)\s]*)\)|<img src="(?<file>pictures/[^"]*)" alt="[^"]*" width="\d+">""")]
     private static partial Regex FileReference();
 
-    // A Markdown picture whose text is not followed by a file. A code span or a link that happens to look so is rare enough to read the page whole.
+    // A Markdown picture whose text is not followed by a file. A code span or a link that happens to look so is rare enough to read the
+    // page whole.
     [GeneratedRegex("""!\[(?:\\.|[^\]\\])+\](?!\()""")]
     private static partial Regex Unsaved();
 
     // A picture with a mark: ![text](mark). The marks are written only by PictureCollector.Markdown, always in this form.
     private static readonly Regex MarkedReference = new(
-        @"!\[((?:\\.|[^\]\\])*)\]\(" + PictureCollector.MarkStart + @"(\d+)(?:;(\d+))?" + PictureCollector.MarkEnd + @"\)", RegexOptions.CultureInvariant);
+        @"!\[((?:\\.|[^\]\\])*)\]\(" + PictureCollector.MarkStart + @"(\d+)(?:;(\d+))?" + PictureCollector.MarkEnd + @"\)",
+            RegexOptions.CultureInvariant);
 }

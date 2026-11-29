@@ -52,12 +52,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private bool _refreshingFiles;
     private int _refreshes; // the refreshes of the list that are running (on the UI thread)
     private int _waits; // the waits until the screen can be used again that are running (on the UI thread)
-    private int _waitTurn; // counts the times the screen began to wait, so that a delay of an earlier wait does not show the message of a later one
+    private int _waitTurn;
+    // counts the times the screen began to wait, so that a delay of an earlier wait does not show the message of a later one
     private bool _showsWait;
     private Func<string> _waitText = () => string.Empty; // makes the text again when the language changes
     private Task _addTurn = Task.CompletedTask; // the inputs added before, checked one after another (AddInputsAsync)
-    private int _inputsReplaced; // counts the times the list of inputs was put in whole (OpenFromHistory): an add asked for before is not taken
-    private bool _readFirstAgain; // going back to an input of the history: the conditions of the first are read again, though its key is the same
+    private int _inputsReplaced;
+    // counts the times the list of inputs was put in whole (OpenFromHistory): an add asked for before is not taken
+    private bool _readFirstAgain;
+    // going back to an input of the history: the conditions of the first are read again, though its key is the same
     private string _dpiText;
     private string _pageRangeText = string.Empty;
     private FileItemViewModel? _selected;
@@ -67,7 +70,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private IReadOnlyList<FileEntry> _entries = [];
     private int _scanVersion;
 
-    // The inputs are being set together with the list of files (a past output is opened): the change of the inputs does not refill the list.
+    // The inputs are being set together with the list of files (a past output is opened): the change of the inputs does not refill the
+    // list.
     private bool _keepList;
 
     // FR-156・FR-158: the first input and output folder whose conditions are on the screen (null: none); a work set stops both (FR-159)
@@ -106,8 +110,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // The line of the folded part is made again when one of its items changes (FR-102).
         PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(Recurse) or nameof(FolderLayoutIndex) or nameof(TypeDocx) or nameof(TypeXlsx) or nameof(TypePptx) or nameof(TypePdf)
-                or nameof(SelectedEngine) or nameof(DpiText) or nameof(Emphasis) or nameof(ExtractPictures) or nameof(ExtractShapes) or nameof(GroupNearShapes)
+            if (e.PropertyName is nameof(Recurse) or nameof(FolderLayoutIndex) or nameof(TypeDocx)
+                or nameof(TypeXlsx) or nameof(TypePptx) or nameof(TypePdf)
+                or nameof(SelectedEngine) or nameof(DpiText) or nameof(Emphasis) or nameof(ExtractPictures)
+                    or nameof(ExtractShapes) or nameof(GroupNearShapes)
                 or nameof(ExtractorDocx) or nameof(ExtractorXlsx) or nameof(ExtractorPptx) or nameof(ExtractorPdf)
                 or nameof(IncludeHiddenSheets) or nameof(IncludeHiddenSlides) or nameof(IncludeOffSlideText) or nameof(UsePdfText)
                 or nameof(ExcelColumns) or nameof(ExcelSheet) or nameof(ExcelPrintArea)
@@ -119,7 +125,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             }
 
             // Whether the settings still have the values of the preset is worked out again after any change (FR-151).
-            if (e.PropertyName is not (nameof(PresetStateText) or nameof(Status) or nameof(FinishedCount) or nameof(ProgressText) or nameof(ProgressVisibility)))
+            if (e.PropertyName is not (nameof(PresetStateText) or nameof(Status) or nameof(FinishedCount)
+                or nameof(ProgressText) or nameof(ProgressVisibility)))
             {
                 Raise(nameof(PresetStateText));
             }
@@ -137,7 +144,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RedoAllCommand = new RelayCommand(StartAllAsync, () => CanStart() && Files.Count > 0 && !ListIsNotConverted);
         StartChangedCommand = new RelayCommand(
             () => StartAsync(RunKind.ChangedOnly),
-            () => CanStart() && (_entries.Count > 0 ? _entries.Any(e => e.State == FileState.Changed) : Files.Count > 0 && Files.All(f => f.IsDone)));
+            () => CanStart() && (_entries.Count > 0 ? _entries.Any(e => e.State == FileState.Changed)
+                : Files.Count > 0 && Files.All(f => f.IsDone)));
         RereadCommand = new RelayCommand(() => RereadAsync(), () => CanReread);
         InterruptCommand = new RelayCommand(InterruptAsync, () => IsRunning);
         MainRunCommand = new RelayCommand(
@@ -161,7 +169,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         ConnectionSettingsCommand = new RelayCommand(OpenConnectionSettingsAsync, () => !IsRunning);
         ExtractorSettingsCommand = new RelayCommand(OpenExtractorSettingsAsync, () => !IsRunning);
         PromptsCommand = new RelayCommand(() => { ShowPrompts?.Invoke(); RefreshPrompts(); return Task.CompletedTask; }, () => !IsRunning);
-        PromptChoices = [.. new[] { DocumentKind.Docx, DocumentKind.Xlsx, DocumentKind.Pptx, DocumentKind.Pdf }.Select(k => new PromptChoiceViewModel(k, _store))];
+        PromptChoices = [.. new[] { DocumentKind.Docx, DocumentKind.Xlsx, DocumentKind.Pptx, DocumentKind.Pdf }.Select(k
+            => new PromptChoiceViewModel(k, _store))];
 
         // FR-130: the list of files shows the earlier conversion of the inputs of the screen, so a change of the inputs looks for it again
         // (the list empties when the output folder has no conversion of the new inputs).
@@ -192,7 +201,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 }
             };
         }
-        _ = RefreshPreviousAsync(showFiles: true, appendToStatus: true, inputsChanged: true); // the earlier state of the inputs (FR-156〜158)
+        _ = RefreshPreviousAsync(showFiles: true, appendToStatus: true, inputsChanged: true);
+        // the earlier state of the inputs (FR-156〜158)
     }
 
     /// <summary>Opens the window for VLM connections (set by the window).</summary>
@@ -206,7 +216,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public IReadOnlyList<PromptChoiceViewModel> PromptChoices { get; } = [];
 
     /// <summary>The settings of Step 3 are shown while Step 3 is on (FR-102): they do nothing when it is off.</summary>
-    public System.Windows.Visibility Step3DetailsVisibility => Step3 ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+    public System.Windows.Visibility Step3DetailsVisibility
+        => Step3 ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
 
     /// <summary>The page range is shown for one file only (FR-097).</summary>
     public System.Windows.Visibility PagesVisibility => Step3DetailsVisibility == System.Windows.Visibility.Visible && IsOneFile
@@ -221,10 +232,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Asks a yes/no question with the given text; true for yes (set by the window).</summary>
     public Func<string, bool>? Confirm { get; set; }
 
-    /// <summary>Asks whether to add inputs whose earlier output folder or conditions differ from the first (FR-160); true adds them.</summary>
+    /// <summary>Asks whether to add inputs whose earlier output folder or conditions differ from the first (FR-160); true adds
+    /// them.</summary>
     public Func<string, bool>? ConfirmAdd { get; set; }
 
-    /// <summary>Tells the user, in a dialog, why a conversion did not start or stopped because of the VLM (the status bar alone is easy to miss).</summary>
+    /// <summary>Tells the user, in a dialog, why a conversion did not start or stopped because of the VLM (the status bar alone is easy to
+    /// miss).</summary>
     public Action<string>? ShowStopped { get; set; }
 
     // ---- state ----
@@ -282,12 +295,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>The line of the choices is shown when the part is closed.</summary>
-    public System.Windows.Visibility ConditionsCollapsedVisibility => ConditionsExpanded ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
+    public System.Windows.Visibility ConditionsCollapsedVisibility
+        => ConditionsExpanded ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
 
     /// <summary>What is chosen in the folded part, in one line.</summary>
     public string ConditionSummaryText => ConditionSummary.Build(_store.Current);
 
-    /// <summary>An item of the folded part (<c>dpi</c>, <c>engine</c>, <c>types</c>) was refused while the part was closed: the part is open now, the screen puts the focus on the item.</summary>
+    /// <summary>An item of the folded part (<c>dpi</c>, <c>engine</c>, <c>types</c>) was refused while the part was closed: the part is
+    /// open now, the screen puts the focus on the item.</summary>
     public event Action<string>? ConditionItemRejected;
 
     private void OpenCondition(string item)

@@ -28,7 +28,8 @@ internal static class HiddenObjects
     {
         // An old (VML) shape is hidden by its style.
         if (element.GetAttributes().Any(a => a.LocalName == "style" && a.NamespaceUri.Length == 0
-            && a.Value?.Replace(" ", string.Empty, StringComparison.Ordinal).Contains("visibility:hidden", StringComparison.OrdinalIgnoreCase) == true))
+            && a.Value?.Replace(" ", string.Empty, StringComparison.Ordinal).Contains("visibility:hidden",
+                StringComparison.OrdinalIgnoreCase) == true))
         {
             return true;
         }
@@ -56,7 +57,8 @@ internal static class HiddenObjects
     public static bool IsHiddenOrInHidden(OpenXmlElement element) =>
         IsHidden(element) || element.Ancestors<OpenXmlElement>().Any(IsHidden);
 
-    /// <summary>The relationship ids of the charts that are hidden in the drawing (a hidden graphic frame): the chart parts they name are not read.</summary>
+    /// <summary>The relationship ids of the charts that are hidden in the drawing (a hidden graphic frame): the chart parts they name are
+    /// not read.</summary>
     public static HashSet<string> HiddenChartIds(OpenXmlElement? root)
     {
         var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -64,7 +66,8 @@ internal static class HiddenObjects
         {
             if (element.LocalName == "chart" && element.NamespaceUri.EndsWith("drawingml/2006/chart", StringComparison.Ordinal)
                 && IsHiddenOrInHidden(element)
-                && element.GetAttributes().FirstOrDefault(a => a.LocalName == "id" && a.NamespaceUri.EndsWith("officeDocument/2006/relationships", StringComparison.Ordinal)).Value is { } id)
+                && element.GetAttributes().FirstOrDefault(a => a.LocalName == "id"
+                    && a.NamespaceUri.EndsWith("officeDocument/2006/relationships", StringComparison.Ordinal)).Value is { } id)
             {
                 ids.Add(id);
             }

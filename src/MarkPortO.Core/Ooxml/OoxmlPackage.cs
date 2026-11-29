@@ -85,7 +85,8 @@ public static class OoxmlPackage
         {
             // An encrypted (password protected) document is an OLE file, not a zip package.
             var message = LooksEncrypted(path)
-                ? Loc.T("The file cannot be opened as a .{0} document. It looks like a password-protected document.", kind.ToString().ToLowerInvariant())
+                ? Loc.T("The file cannot be opened as a .{0} document. It looks like a password-protected document.",
+                    kind.ToString().ToLowerInvariant())
                 : Loc.T("The file cannot be opened as a .{0} document.", kind.ToString().ToLowerInvariant());
             throw new InvalidDocumentException(message, ex);
         }

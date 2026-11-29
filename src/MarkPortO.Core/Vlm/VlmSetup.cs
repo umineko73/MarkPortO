@@ -89,7 +89,8 @@ public static class VlmSetupFactory
     /// Finds the selected connection and its key. Returns the setup, or the reason it cannot be made
     /// (no such connection, the environment variable of the key is not set ...).
     /// </summary>
-    public static (VlmSetup? Setup, string? Error) Create(AppSettings settings, Func<string, string?>? readEnvironment = null, HttpMessageHandler? handler = null)
+    public static (VlmSetup? Setup, string? Error) Create(AppSettings settings, Func<string, string?>? readEnvironment = null,
+        HttpMessageHandler? handler = null)
     {
         var connection = settings.FindConnection(settings.Vlm.Selected);
         if (connection is null)
@@ -120,7 +121,8 @@ public static class VlmSetupFactory
                 return result;
             }
 
-            created = new VlmSetup(reader, settings.Vlm.Prompts, connection.Name, CheckCommand, null, connection.MaxLinesPerRead, connection.MaxImageSide)
+            created = new VlmSetup(reader, settings.Vlm.Prompts, connection.Name, CheckCommand, null,
+                connection.MaxLinesPerRead, connection.MaxImageSide)
             {
                 Connection = connection,
                 Parallel = connection.Parallel,
@@ -141,7 +143,8 @@ public static class VlmSetupFactory
         Task<CheckResult> CheckOpenAi(CancellationToken cancellationToken) =>
             ConsentMissing(connection) is { } missing ? Task.FromResult(missing) : checker.CheckConnectionAsync(cancellationToken);
 
-        created = new VlmSetup(client, settings.Vlm.Prompts, connection.Name, CheckOpenAi, client, connection.MaxLinesPerRead, connection.MaxImageSide)
+        created = new VlmSetup(client, settings.Vlm.Prompts, connection.Name, CheckOpenAi, client,
+            connection.MaxLinesPerRead, connection.MaxImageSide)
         {
             Connection = connection,
             MaxPages = connection.MaxPages,

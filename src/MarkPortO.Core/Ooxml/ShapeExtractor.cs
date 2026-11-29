@@ -22,16 +22,20 @@ namespace MarkPortO.Core.Ooxml;
 
 /// <summary>
 /// Reads the drawn shapes (the <c>wps</c> shapes of a Word drawing) of a paragraph. The XML is read by name, so no
-/// Office 2010 type library is needed. Pictures and charts are not looked at; of the old VML shapes, only the straight lines, for the "×" check (ExtractVmlLines).
+/// Office 2010 type library is needed. Pictures and charts are not looked at; of the old VML shapes, only the straight lines, for the "×"
+/// check (ExtractVmlLines).
 /// </summary>
 internal static class ShapeExtractor
 {
     private const double EmuPerTwip = 635;
 
     /// <summary>
-    /// The drawings of a paragraph that can be cut out of the page image (FR-136), with where each is on its page as far as the document says.
-    /// An anchored drawing placed from the page or a margin is placed on the page; one placed from the paragraph or the line, and a drawing in the
-    /// line (an inline drawing canvas), is placed only as far down as the paragraph, which only the PDF shows (<see cref="WordDrawing.FollowsParagraph"/>).
+    /// The drawings of a paragraph that can be cut out of the page image (FR-136), with where each is on its page as far as the document
+    /// says.
+    /// An anchored drawing placed from the page or a margin is placed on the page; one placed from the paragraph or the line, and a drawing
+    /// in the
+    /// line (an inline drawing canvas), is placed only as far down as the paragraph, which only the PDF shows
+    /// (<see cref="WordDrawing.FollowsParagraph"/>).
     /// Inline pictures are not taken: they stay pictures of the text.
     /// </summary>
     public static IReadOnlyList<WordDrawing> Drawings(Paragraph paragraph)
@@ -78,7 +82,8 @@ internal static class ShapeExtractor
             {
                 if (hasShape)
                 {
-                    drawings.Add(new WordDrawing(drawing, null, 0, width, height, FollowsParagraph: true, boxes, hasPicture, Anchored: false, page));
+                    drawings.Add(new WordDrawing(drawing, null, 0, width, height, FollowsParagraph: true,
+                        boxes, hasPicture, Anchored: false, page));
                 }
 
                 continue;
@@ -98,23 +103,29 @@ internal static class ShapeExtractor
             {
                 var horizontal = placement.Elements().FirstOrDefault(e => e.Name.LocalName == "positionH");
                 var vertical = placement.Elements().FirstOrDefault(e => e.Name.LocalName == "positionV");
-                // In a table cell, Word places a drawing from the cell (layoutInCell), except from the page: where the cell is, only the PDF shows.
+                // In a table cell, Word places a drawing from the cell (layoutInCell), except from the page: where the cell is, only the
+                // PDF shows.
                 var inCell = drawing.Ancestors<DocumentFormat.OpenXml.Wordprocessing.TableCell>().Any();
                 x = inCell && horizontal?.Attribute("relativeFrom")?.Value != "page" ? null : Horizontal(horizontal, width, page);
-                (y, follows) = inCell && vertical?.Attribute("relativeFrom")?.Value != "page" ? (Offset(vertical) ?? 0, true) : Vertical(vertical, height, page);
+                (y, follows) = inCell && vertical?.Attribute("relativeFrom")?.Value != "page" ? (Offset(vertical) ?? 0, true)
+                    : Vertical(vertical, height, page);
             }
 
-            drawings.Add(new WordDrawing(drawing, x - effectLeft, y - effectTop, width, height, follows, boxes, hasPicture, Anchored: true, page));
+            drawings.Add(new WordDrawing(drawing, x - effectLeft, y - effectTop, width, height, follows,
+                boxes, hasPicture, Anchored: true, page));
         }
 
         return drawings;
     }
 
-    // A drawing that is not on the page as the body shows it: in a text box (it is a drawing of the text box), hidden, or deleted with tracked changes.
+    // A drawing that is not on the page as the body shows it: in a text box (it is a drawing of the text box), hidden, or deleted with
+    // tracked changes.
     private static bool IsLeftOut(Drawing drawing) =>
-        drawing.Ancestors<TextBoxContent>().Any() || drawing.Ancestors<DeletedRun>().Any() || drawing.ChildElements.Any(HiddenObjects.IsHidden);
+        drawing.Ancestors<TextBoxContent>().Any() || drawing.Ancestors<DeletedRun>().Any()
+            || drawing.ChildElements.Any(HiddenObjects.IsHidden);
 
-    // Where a drawing is across the page (EMU from the left edge); null when it is not known: placed from a character, or from a column of a page
+    // Where a drawing is across the page (EMU from the left edge); null when it is not known: placed from a character, or from a column of
+    // a page
     // of several columns (where the character or the column is, only the PDF shows).
     private static double? Horizontal(XElement? position, double width, WordPage page)
     {
@@ -170,9 +181,11 @@ internal static class ShapeExtractor
             : null;
     }
 
-    // The section of each paragraph of a body, read once per body: a section ends at the first section properties after (or in) the paragraph,
+    // The section of each paragraph of a body, read once per body: a section ends at the first section properties after (or in) the
+    // paragraph,
     // in the order of the document (also inside content controls and tables).
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Body, Dictionary<Paragraph, SectionProperties>> Sections = new();
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Body, Dictionary<Paragraph, SectionProperties>> Sections =
+        new();
 
     // The page of the section of a paragraph.
     private static WordPage PageOf(Paragraph paragraph)
@@ -221,7 +234,8 @@ internal static class ShapeExtractor
         var boxes = new List<ShapeBox>();
         foreach (var drawing in paragraph.Descendants<Drawing>())
         {
-            // A drawing inside a text box is a drawing of that text box, not of the page; a hidden one, and one deleted with tracked changes, is not shown.
+            // A drawing inside a text box is a drawing of that text box, not of the page; a hidden one, and one deleted with tracked
+            // changes, is not shown.
             if (IsLeftOut(drawing))
             {
                 continue;
@@ -267,7 +281,8 @@ internal static class ShapeExtractor
         }
 
         // Children of a group are placed in the group's own coordinates (chExt); scale them to the drawing.
-        var groupTransform = group.Elements().FirstOrDefault(e => e.Name.LocalName == "grpSpPr")?.Elements().FirstOrDefault(e => e.Name.LocalName == "xfrm");
+        var groupTransform = group.Elements().FirstOrDefault(e => e.Name.LocalName == "grpSpPr")?.Elements().FirstOrDefault(e
+            => e.Name.LocalName == "xfrm");
         var childExtent = groupTransform?.Elements().FirstOrDefault(e => e.Name.LocalName == "chExt");
         var childWidth = Number(childExtent, "cx");
         var childHeight = Number(childExtent, "cy");
@@ -299,7 +314,8 @@ internal static class ShapeExtractor
 
     /// <summary>
     /// The straight lines of the old VML drawings of a paragraph (<c>w:pict</c>: <c>v:line</c>, and <c>v:shape</c> of a straight line or
-    /// connector, also in <c>v:group</c>), as parts of the page, only for the "×" check (FR-012): Word keeps the shapes drawn in a document in
+    /// connector, also in <c>v:group</c>), as parts of the page, only for the "×" check (FR-012): Word keeps the shapes drawn in a document
+    /// in
     /// compatibility mode (Word 2007) in this form only. They are not cut out. A copy of a newer drawing for old readers
     /// (<c>mc:Fallback</c>) is not counted again; nor a drawing in a text box, or one deleted with tracked changes.
     /// </summary>
@@ -328,11 +344,13 @@ internal static class ShapeExtractor
                 continue;
             }
 
-            // The shape types of straight lines and connectors (o:spt 20 and 32), by id, as this drawing defines them; Word also uses their usual ids.
+            // The shape types of straight lines and connectors (o:spt 20 and 32), by id, as this drawing defines them; Word also uses their
+            // usual ids.
             var lineTypes = new HashSet<string>(StringComparer.Ordinal) { "_x0000_t20", "_x0000_t32" };
             foreach (var type in root.Descendants().Where(e => e.Name.LocalName == "shapetype"))
             {
-                if (type.Attributes().FirstOrDefault(a => a.Name.LocalName == "spt")?.Value is "20" or "32" && type.Attribute("id")?.Value is { } id)
+                if (type.Attributes().FirstOrDefault(a => a.Name.LocalName == "spt")?.Value is "20"
+                    or "32" && type.Attribute("id")?.Value is { } id)
                 {
                     lineTypes.Add(id);
                 }
@@ -361,8 +379,10 @@ internal static class ShapeExtractor
                         var width = VmlLength(style.GetValueOrDefault("width"), scaleX);
                         var height = VmlLength(style.GetValueOrDefault("height"), scaleY);
                         var size = VmlPair(element.Attribute("coordsize")?.Value ?? "1000,1000");
-                        var cw = size is { } s1 && double.TryParse(s1.X, NumberStyles.Float, CultureInfo.InvariantCulture, out var a) && a > 0 ? a : 1000;
-                        var ch = size is { } s2 && double.TryParse(s2.Y, NumberStyles.Float, CultureInfo.InvariantCulture, out var b) && b > 0 ? b : 1000;
+                        var cw = size is { } s1 && double.TryParse(s1.X, NumberStyles.Float, CultureInfo.InvariantCulture, out var a)
+                            && a > 0 ? a : 1000;
+                        var ch = size is { } s2 && double.TryParse(s2.Y, NumberStyles.Float, CultureInfo.InvariantCulture, out var b)
+                            && b > 0 ? b : 1000;
                         foreach (var child in element.Elements())
                         {
                             Walk(child, width / cw, height / ch, turned);
@@ -383,13 +403,15 @@ internal static class ShapeExtractor
                         var (x2, y2) = end;
 
                         var anti = ((x2 - x1) * (y2 - y1) < 0) ^ flipped;
-                        boxes.Add(new ShapeBox("line", Math.Abs(x2 - x1) * EmuPerPoint / pageWidth, Math.Abs(y2 - y1) * EmuPerPoint / pageHeight, anti));
+                        boxes.Add(new ShapeBox("line", Math.Abs(x2 - x1) * EmuPerPoint / pageWidth,
+                            Math.Abs(y2 - y1) * EmuPerPoint / pageHeight, anti));
                         break;
                     }
 
                     case "shape" when IsVmlLine(element) && IsStroked(element):
                     {
-                        if (!IsVmlLength(style.GetValueOrDefault("width") ?? string.Empty) || !IsVmlLength(style.GetValueOrDefault("height") ?? string.Empty))
+                        if (!IsVmlLength(style.GetValueOrDefault("width") ?? string.Empty)
+                            || !IsVmlLength(style.GetValueOrDefault("height") ?? string.Empty))
                         {
                             break; // its size cannot be read: not taken
                         }
@@ -405,12 +427,14 @@ internal static class ShapeExtractor
             // A line is drawn unless its stroke is off (stroked="f", or a v:stroke with on="f").
             static bool IsStroked(XElement shape) =>
                 shape.Attribute("stroked")?.Value.Trim().ToLowerInvariant() is not ("f" or "false" or "0")
-                && !shape.Elements().Any(e => e.Name.LocalName == "stroke" && e.Attribute("on")?.Value.Trim().ToLowerInvariant() is "f" or "false" or "0");
+                && !shape.Elements().Any(e => e.Name.LocalName == "stroke" && e.Attribute("on")?.Value.Trim().ToLowerInvariant() is "f"
+                    or "false" or "0");
 
             bool IsVmlLine(XElement shape) =>
                 (shape.Attribute("type")?.Value is { } type && lineTypes.Contains(type.TrimStart('#')))
                 || shape.Attributes().Any(a => a.Name.LocalName == "connectortype" && a.Value == "straight")
-                || shape.Attribute("path")?.Value.Replace(" ", string.Empty, StringComparison.Ordinal) is "m,l21600,21600e" or "m0,0l21600,21600e";
+                || shape.Attribute("path")?.Value.Replace(" ", string.Empty, StringComparison.Ordinal) is "m,l21600,21600e"
+                    or "m0,0l21600,21600e";
         }
 
         return boxes;
@@ -476,7 +500,8 @@ internal static class ShapeExtractor
         return (VmlLength(pair.X, scaleX), VmlLength(pair.Y, scaleY));
     }
 
-    private static readonly HashSet<string> VmlUnits = new(StringComparer.Ordinal) { string.Empty, "pt", "in", "cm", "mm", "pc", "px", "emu" };
+    private static readonly HashSet<string> VmlUnits = new(StringComparer.Ordinal) { string.Empty,
+        "pt", "in", "cm", "mm", "pc", "px", "emu" };
 
     private static bool IsVmlLength(string value)
     {
@@ -491,7 +516,8 @@ internal static class ShapeExtractor
         double.TryParse(element?.Attribute(attribute)?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : 0;
 
     private static double? Offset(XElement? element) =>
-        double.TryParse(element?.Elements().FirstOrDefault(e => e.Name.LocalName == "posOffset")?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : null;
+        double.TryParse(element?.Elements().FirstOrDefault(e => e.Name.LocalName == "posOffset")?.Value,
+            NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : null;
 
     private static bool Flag(XElement? element, string attribute) =>
         element?.Attribute(attribute)?.Value is "1" or "true";
@@ -500,8 +526,10 @@ internal static class ShapeExtractor
 internal sealed record WordPage(double Width, double Height, double Left, double Top, double Right, double Bottom, int Columns = 1);
 
 /// <summary>
-/// A drawing of a paragraph that can be cut out of the page image (FR-136). <see cref="Left"/> and <see cref="Top"/> are in EMU from the top left of
-/// the page; <see cref="Left"/> is null when the place across is not known (a drawing in the line), and <see cref="Top"/> is from the top of the paragraph
+/// A drawing of a paragraph that can be cut out of the page image (FR-136). <see cref="Left"/> and <see cref="Top"/> are in EMU from the
+/// top left of
+/// the page; <see cref="Left"/> is null when the place across is not known (a drawing in the line), and <see cref="Top"/> is from the top
+/// of the paragraph
 /// when <see cref="FollowsParagraph"/>.
 /// </summary>
 internal sealed record WordDrawing(

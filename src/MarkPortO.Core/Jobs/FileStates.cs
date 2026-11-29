@@ -125,11 +125,14 @@ public static class FileStates
                     continue; // a newer job has it
                 }
 
-                // A document whose Step1 did not end yet has no output to lose: a resume converts it into its folder. One with Step1 done needs its folder.
+                // A document whose Step1 did not end yet has no output to lose: a resume converts it into its folder. One with Step1 done
+                // needs its folder.
                 var canResumeWithoutOutput = document.Step1 != StepStatus.Done && !document.IsDone() && job.Status != JobStatus.Completed;
                 if (PastOutputs.ResolveFolderInRoot(store.OutRoot, document, canResumeWithoutOutput) is not { } folder)
                 {
-                    continue; // its folder is gone (a document not finished keeps its record: a resume writes it again): an older record may still have one
+                    continue;
+                    // its folder is gone (a document not finished keeps its record: a resume writes it again): an older record may still
+                    // have one
                 }
 
                 document.OutputFolder = folder;
@@ -199,7 +202,8 @@ public static class FileStates
         return result;
     }
 
-    private static FileEntry Entry(string path, string display, DocumentKind kind, JobState job, DocumentRecord document, StateStore? store, bool step2, bool step3)
+    private static FileEntry Entry(string path, string display, DocumentKind kind, JobState job, DocumentRecord document,
+        StateStore? store, bool step2, bool step3)
     {
         FileEntry Make(FileState state) => new(path, display, kind, job, document, state);
 
@@ -293,7 +297,8 @@ public static class FileStates
     {
         try
         {
-            return System.IO.Path.GetFullPath(path).TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar);
+            return System.IO.Path.GetFullPath(path).TrimEnd(System.IO.Path.DirectorySeparatorChar,
+                System.IO.Path.AltDirectorySeparatorChar);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {

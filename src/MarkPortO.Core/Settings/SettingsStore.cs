@@ -59,7 +59,8 @@ public sealed class SettingsStore : IDisposable
         Current = AppSettings.CreateDefault();
     }
 
-    /// <summary>The name of the environment variable that names another settings file (for a test run or a second copy of the settings).</summary>
+    /// <summary>The name of the environment variable that names another settings file (for a test run or a second copy of the
+    /// settings).</summary>
     public const string PathVariable = "MARKPORTO_SETTINGS";
 
     /// <summary>
@@ -129,7 +130,8 @@ public sealed class SettingsStore : IDisposable
         {
             IsReadOnly = true;
             warnings.Add(
-                $"settings.json has schemaVersion {loaded.SchemaVersion}, which is newer than this version understands ({AppSettings.CurrentSchemaVersion}). It is read but never overwritten.");
+                $"settings.json has schemaVersion {loaded.SchemaVersion}, which is newer than this version understands ("
+                    + $"{AppSettings.CurrentSchemaVersion}). It is read but never overwritten.");
         }
 
         Current = loaded;
@@ -201,7 +203,8 @@ public sealed class SettingsStore : IDisposable
         Update(_ => { });
     }
 
-    /// <summary>The conditions that are saved come back on the screen (FR-158: the inputs were emptied, or no file of the list has a record).</summary>
+    /// <summary>The conditions that are saved come back on the screen (FR-158: the inputs were emptied, or no file of the list has a
+    /// record).</summary>
     /// <returns>True when conditions were put back before.</returns>
     public bool RevertConditions()
     {
@@ -223,7 +226,8 @@ public sealed class SettingsStore : IDisposable
 
     /// <summary>Saves now if there are unsaved changes.</summary>
     /// <remarks>
-    /// One save at a time: the save of the timer and a save asked for (on closing) could run together, and the older settings were then written last.
+    /// One save at a time: the save of the timer and a save asked for (on closing) could run together, and the older settings were then
+    /// written last.
     /// The file is written outside <c>_gate</c>, so a change is not kept waiting for the disk.
     /// </remarks>
     public void Flush()

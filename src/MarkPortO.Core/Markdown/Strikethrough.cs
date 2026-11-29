@@ -21,7 +21,8 @@ public static class Strikethrough
     public const string Mark = "~~";
 
     /// <summary>
-    /// The text between <c>~~</c>. The spaces at its two ends stay outside (Markdown does not take <c>~~ text~~</c> for a strikethrough); a text of
+    /// The text between <c>~~</c>. The spaces at its two ends stay outside (Markdown does not take <c>~~ text~~</c> for a strikethrough); a
+    /// text of
     /// nothing but spaces is left as it is.
     /// </summary>
     public static string Wrap(string text)

@@ -36,7 +36,8 @@ public static class ExcelUnitPlanner
     /// <summary>The page is shrunk to at most this fraction (a wider sheet is cut into parts).</summary>
     public const double MinScale = 0.2;
 
-    /// <summary>Up to this shrinking the text of the image is as large as the DPI says; below it the DPI is raised (<see cref="DpiFactor"/>).</summary>
+    /// <summary>Up to this shrinking the text of the image is as large as the DPI says; below it the DPI is raised
+    /// (<see cref="DpiFactor"/>).</summary>
     public const double ComfortScale = 0.6;
 
     /// <summary>A3 landscape is 420 mm = 1190.55 points wide.</summary>
@@ -49,9 +50,11 @@ public static class ExcelUnitPlanner
     private const double DefaultRowHeightPoints = 15;
 
     /// <summary>The height of the used range, estimated from the number of rows.</summary>
-    private static double EstimatedHeightPoints(SheetContent sheet) => Math.Max(0, sheet.LastRow - sheet.FirstRow + 1) * DefaultRowHeightPoints;
+    private static double EstimatedHeightPoints(SheetContent sheet)
+        => Math.Max(0, sheet.LastRow - sheet.FirstRow + 1) * DefaultRowHeightPoints;
 
-    /// <summary>A sheet that is wider than it is high is printed on a landscape page, the others on a portrait page (only when the whole sheet goes on one page).</summary>
+    /// <summary>A sheet that is wider than it is high is printed on a landscape page, the others on a portrait page (only when the whole
+    /// sheet goes on one page).</summary>
     public static bool IsLandscape(SheetContent sheet) => sheet.TotalWidthPoints >= EstimatedHeightPoints(sheet);
 
     /// <summary>Left and right margin of 0.25 inch each.</summary>
@@ -64,7 +67,8 @@ public static class ExcelUnitPlanner
 
     /// <summary>
     /// How many times the DPI of the page image of a part is raised: a part that Excel shrinks below <see cref="ComfortScale"/> to fit the
-    /// page width gets <c>ComfortScale / scale</c> times the DPI, so that the text in the image is as large as before (1 for a part that is shrunk less).
+    /// page width gets <c>ComfortScale / scale</c> times the DPI, so that the text in the image is as large as before (1 for a part that is
+    /// shrunk less).
     /// </summary>
     public static double DpiFactor(SheetContent sheet, ExcelUnit unit, ExcelRange range = ExcelRange.Columns)
     {

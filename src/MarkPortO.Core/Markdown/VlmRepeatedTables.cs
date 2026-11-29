@@ -19,10 +19,14 @@ using MarkPortO.Core.Localization;
 namespace MarkPortO.Core.Markdown;
 
 /// <summary>
-/// Leaves out the tables that a small VLM writes again after the last table of a page (FR-124): it does not stop where the image ends, and goes on
-/// with the tables it has already written, often with a cell more or less in a row. A table is a repeat when a table of the same page before it has
-/// the same cells in the same rows (the empty cells do not count). The title line just before a repeated table is left out too, when the same line
-/// is on the page before. The result of the VLM in the job is not changed: this is done when the Markdown is written, so it can be switched on and off.
+/// Leaves out the tables that a small VLM writes again after the last table of a page (FR-124): it does not stop where the image ends, and
+/// goes on
+/// with the tables it has already written, often with a cell more or less in a row. A table is a repeat when a table of the same page
+/// before it has
+/// the same cells in the same rows (the empty cells do not count). The title line just before a repeated table is left out too, when the
+/// same line
+/// is on the page before. The result of the VLM in the job is not changed: this is done when the Markdown is written, so it can be switched
+/// on and off.
 /// </summary>
 internal static class VlmRepeatedTables
 {
@@ -30,7 +34,8 @@ internal static class VlmRepeatedTables
     private const int MinimumDataRows = 2;
 
     /// <summary>The results of the pages without the repeated tables; only the pages that changed are in it.</summary>
-    public static IReadOnlyDictionary<int, string> Apply(DocumentRecord document, IReadOnlyDictionary<int, string> vlmTexts, string language)
+    public static IReadOnlyDictionary<int, string> Apply(DocumentRecord document, IReadOnlyDictionary<int, string> vlmTexts,
+        string language)
     {
         var mark = "> " + Loc.M("A table that repeats an earlier table of this page is left out here.", language);
         var result = new Dictionary<int, string>(vlmTexts);

@@ -21,7 +21,8 @@ namespace MarkPortO.Core.Vlm.Command;
 
 /// <summary>What to run (FR-044): the command, its arguments, the standard input and the environment.</summary>
 /// <param name="FileName">A name looked up in the PATH, or a path.</param>
-/// <param name="Environment">Variables to set; a value of <c>null</c> removes the variable. The others are inherited (the login is used).</param>
+/// <param name="Environment">Variables to set; a value of <c>null</c> removes the variable. The others are inherited (the login is
+/// used).</param>
 public sealed record CommandRequest(
     string FileName,
     IReadOnlyList<string> Arguments,
@@ -74,7 +75,8 @@ public static class CommandRunner
             {
                 if (argument.Any(c => c is '"' or '%' or '^' or '&' or '|' or '<' or '>' or '\r' or '\n' || char.IsControl(c)))
                 {
-                    throw new CommandStartException(Loc.T("An argument of the command contains a character that is not safe to pass: {0}", argument));
+                    throw new CommandStartException(Loc.T("An argument of the command contains a character that is not safe to pass: {0}",
+                        argument));
                 }
             }
 

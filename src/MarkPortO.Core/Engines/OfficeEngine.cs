@@ -37,7 +37,8 @@ public sealed class OfficeEngine : IDocumentEngine, IFieldUpdatingEngine, IDispo
     public EngineAvailability CheckAvailability()
     {
         var missing = new List<string>();
-        foreach (var (progId, name) in new[] { ("Word.Application", "Word"), ("Excel.Application", "Excel"), ("PowerPoint.Application", "PowerPoint") })
+        foreach (var (progId, name) in new[] { ("Word.Application", "Word"), ("Excel.Application", "Excel"),
+            ("PowerPoint.Application", "PowerPoint") })
         {
             if (Type.GetTypeFromProgID(progId) is null)
             {
@@ -47,7 +48,8 @@ public sealed class OfficeEngine : IDocumentEngine, IFieldUpdatingEngine, IDispo
 
         return missing.Count == 0
             ? EngineAvailability.Available
-            : EngineAvailability.Unavailable(Loc.T("Microsoft Office is not installed ({0} not found). Choose LibreOffice.", string.Join(", ", missing)));
+            : EngineAvailability.Unavailable(Loc.T("Microsoft Office is not installed ({0} not found). Choose LibreOffice.",
+                string.Join(", ", missing)));
     }
 
     public string? Describe(DocumentKind kind)
@@ -127,7 +129,8 @@ public sealed class OfficeEngine : IDocumentEngine, IFieldUpdatingEngine, IDispo
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        throw new EngineException(Loc.T("Microsoft Office did not finish within {0:0} seconds and was stopped.", request.Timeout.TotalSeconds))
+        throw new EngineException(Loc.T("Microsoft Office did not finish within {0:0} seconds and was stopped.",
+            request.Timeout.TotalSeconds))
         {
             TimedOut = true,
         };
@@ -205,7 +208,8 @@ public sealed class OfficeEngine : IDocumentEngine, IFieldUpdatingEngine, IDispo
 
             return false;
         }
-        catch (Exception ex) when (ex is EngineException or InvalidOperationException or MissingMemberException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
+        catch (Exception ex) when (ex is EngineException or InvalidOperationException or MissingMemberException
+            or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
         {
             return false;
         }
@@ -290,7 +294,8 @@ public sealed class OfficeEngine : IDocumentEngine, IFieldUpdatingEngine, IDispo
         {
             var app = GetApp(kind);
 
-            // Excel shows "Publishing..." while it writes a PDF, however it is set up: hide it, in the Excel that this program started (FR-062).
+            // Excel shows "Publishing..." while it writes a PDF, however it is set up: hide it, in the Excel that this program started
+            // (FR-062).
             using var hider = kind == DocumentKind.Xlsx && app.StartedByUs ? new ProgressDialogHider(app.OwnedProcessIds) : null;
             switch (kind)
             {
@@ -328,7 +333,8 @@ public sealed class OfficeEngine : IDocumentEngine, IFieldUpdatingEngine, IDispo
 
             throw Describe(ex);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or MissingMemberException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
+        catch (Exception ex) when (ex is InvalidOperationException or MissingMemberException
+            or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
         {
             throw new EngineException(Loc.T("Microsoft Office could not convert the file: {0}", ex.Message), ex);
         }
@@ -357,8 +363,10 @@ public sealed class OfficeEngine : IDocumentEngine, IFieldUpdatingEngine, IDispo
     }
 
     /// <summary>
-    /// PowerPoint is one program for everybody: a presentation that the user has open is returned when it is opened again, and closing it afterwards
-    /// would close it for the user, with its unsaved changes. So it is not opened here; the conversion fails with a message to close it first.
+    /// PowerPoint is one program for everybody: a presentation that the user has open is returned when it is opened again, and closing it
+    /// afterwards
+    /// would close it for the user, with its unsaved changes. So it is not opened here; the conversion fails with a message to close it
+    /// first.
     /// Word and Excel are started as programs of their own (a document that the user has open is not touched), so they need no such check.
     /// </summary>
     private static void EnsureNotOpen(dynamic items, string source)
@@ -377,14 +385,16 @@ public sealed class OfficeEngine : IDocumentEngine, IFieldUpdatingEngine, IDispo
                 }
             }
         }
-        catch (Exception ex) when (ex is COMException or InvalidCastException or ArgumentException or NotSupportedException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
+        catch (Exception ex) when (ex is COMException or InvalidCastException or ArgumentException
+            or NotSupportedException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
         {
             // The list cannot be read: go on as before.
         }
 
         if (open)
         {
-            throw new EngineException(Loc.T("The file is open in a program. Close it there, then convert it again.")) { IsOpenInProgram = true };
+            throw new EngineException(Loc.T("The file is open in a program. Close it there, then convert it again."))
+                { IsOpenInProgram = true };
         }
     }
 
@@ -604,7 +614,8 @@ public sealed class OfficeEngine : IDocumentEngine, IFieldUpdatingEngine, IDispo
     }
 
     // The Office processes that this program started. When the program ends (a window closed in the middle of a conversion, an error that
-    // stopped the shutdown), they are stopped too, so that no hidden Word, Excel or PowerPoint is left behind. The user's own are never in it.
+    // stopped the shutdown), they are stopped too, so that no hidden Word, Excel or PowerPoint is left behind. The user's own are never in
+    // it.
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, string> StartedProcesses = new();
     private static int _exitHookInstalled;
 

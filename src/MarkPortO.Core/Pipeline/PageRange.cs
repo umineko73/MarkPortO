@@ -20,7 +20,8 @@ using MarkPortO.Core.Localization;
 namespace MarkPortO.Core.Pipeline;
 
 /// <summary>
-/// The pages that the user asked for (FR-097): page numbers from 1, separated by commas. <c>3</c>, <c>3-5</c>, <c>8-</c> (from page 8 to the last)
+/// The pages that the user asked for (FR-097): page numbers from 1, separated by commas. <c>3</c>, <c>3-5</c>, <c>8-</c> (from page 8 to
+/// the last)
 /// and <c>-4</c> (up to page 4) can be mixed: <c>1,3-5,8-</c>. An empty text means every page.
 /// </summary>
 public sealed class PageRange

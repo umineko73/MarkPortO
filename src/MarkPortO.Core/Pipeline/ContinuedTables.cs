@@ -19,8 +19,10 @@ using MarkPortO.Core.Markdown;
 namespace MarkPortO.Core.Pipeline;
 
 /// <summary>
-/// A table or a code block that runs over several pages, for the prompts of the VLM. The VLM sees one page image at a time, so the page where
-/// it starts is given the rest from the later pages in its text (and writes the whole of it), and a later page is told that the rest is already
+/// A table or a code block that runs over several pages, for the prompts of the VLM. The VLM sees one page image at a time, so the page
+/// where
+/// it starts is given the rest from the later pages in its text (and writes the whole of it), and a later page is told that the rest is
+/// already
 /// written. The parts are the blocks of Step1 with <see cref="Block.JoinedToPage"/>.
 /// </summary>
 internal static class ContinuedTables
@@ -30,7 +32,8 @@ internal static class ContinuedTables
     internal sealed record Chains(IReadOnlyDictionary<int, List<int>> Heads, IReadOnlyDictionary<int, int> Continuations);
 
     /// <summary>
-    /// The tables (when the tables of the VLM are used: with those of Step1 the rows are not read from the image) and the code blocks that go on.
+    /// The tables (when the tables of the VLM are used: with those of Step1 the rows are not read from the image) and the code blocks that
+    /// go on.
     /// <paramref name="startsCarry"/> tells whether the page where one starts takes the rest of it from the later pages.
     /// </summary>
     public static Chains Find(DocumentRecord document, IReadOnlyList<int> effectivePages, Func<int, bool> startsCarry)
@@ -86,7 +89,8 @@ internal static class ContinuedTables
 
     public static bool IsCode(Block block) => CodeText.IsBlock(block.Markdown);
 
-    /// <summary>The rows of a part of a table: its lines without the first two (the header row that is written again, or an empty one, and the separator).</summary>
+    /// <summary>The rows of a part of a table: its lines without the first two (the header row that is written again, or an empty one, and
+    /// the separator).</summary>
     public static List<string> RowsOf(string markdown) => [.. markdown.Split('\n').Skip(2).Where(l => l.Trim().Length > 0)];
 
     /// <summary>The rows of a table of Step1, without its header row and the separator.</summary>

@@ -44,13 +44,15 @@ public static class PdfRenderer
     private const double DeviceUnitsPerInch = 96.0;
 
     /// <remarks>
-    /// The PDF is read into memory first: a document opened from the file keeps the file open until it is collected, so a PDF given as input
+    /// The PDF is read into memory first: a document opened from the file keeps the file open until it is collected, so a PDF given as
+    /// input
     /// could not be saved again (and converted again) while MarkPortO runs.
     /// </remarks>
     public static async Task<PdfDocument> OpenAsync(string pdfPath)
     {
         byte[] bytes;
-        await using (var file = new FileStream(System.IO.Path.GetFullPath(pdfPath), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        await using (var file = new FileStream(System.IO.Path.GetFullPath(pdfPath), FileMode.Open,
+            FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
         {
             bytes = new byte[file.Length];
             await file.ReadExactlyAsync(bytes).ConfigureAwait(false);
@@ -121,7 +123,8 @@ public static class PdfRenderer
         return new RenderedImage(outputPngPath, actualWidth, actualHeight);
     }
 
-    // What the renderer makes of a size: 1.0 on a display at 100%, 1.25 at 125%. It is measured once, before the first image, so that every image
+    // What the renderer makes of a size: 1.0 on a display at 100%, 1.25 at 125%. It is measured once, before the first image, so that every
+    // image
     // is made the same way.
     private static double? _renderScale;
 
@@ -140,7 +143,8 @@ public static class PdfRenderer
         return _renderScale.Value;
     }
 
-    private static async Task<(byte[] Bytes, int RequestedWidth)> RenderAsync(PdfPage page, int width, int height, double scale, CancellationToken cancellationToken)
+    private static async Task<(byte[] Bytes, int RequestedWidth)> RenderAsync(PdfPage page, int width,
+        int height, double scale, CancellationToken cancellationToken)
     {
         var requestedWidth = (uint)Math.Max(1, Math.Round(width / scale));
         var options = new PdfPageRenderOptions

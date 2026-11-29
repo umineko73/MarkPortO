@@ -57,7 +57,8 @@ public static class PptxCrossExtractor
     }
 
     /// <param name="scaleX">How much larger the coordinates of this level are than the slide's (for shapes inside groups).</param>
-    private static void Walk(OpenXmlElement container, double pageWidth, double pageHeight, double scaleX, double scaleY, List<ShapeBox> shapes)
+    private static void Walk(OpenXmlElement container, double pageWidth, double pageHeight, double scaleX,
+        double scaleY, List<ShapeBox> shapes)
     {
         foreach (var element in container.ChildElements)
         {
@@ -96,7 +97,8 @@ public static class PptxCrossExtractor
         }
     }
 
-    private static void Add(ShapeProperties? properties, double pageWidth, double pageHeight, double scaleX, double scaleY, List<ShapeBox> shapes)
+    private static void Add(ShapeProperties? properties, double pageWidth, double pageHeight, double scaleX,
+        double scaleY, List<ShapeBox> shapes)
     {
         if (properties?.Transform2D?.Extents is not { Cx.Value: { } cx, Cy.Value: { } cy })
         {

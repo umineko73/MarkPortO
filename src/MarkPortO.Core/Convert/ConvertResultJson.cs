@@ -34,7 +34,8 @@ public static class ConvertResultJson
             return "Done";
         }
 
-        return document.Step1 == StepStatus.Interrupted || document.Step2 == StepStatus.Interrupted || document.Step3 == StepStatus.Interrupted
+        return document.Step1 == StepStatus.Interrupted || document.Step2 == StepStatus.Interrupted
+            || document.Step3 == StepStatus.Interrupted
             ? "Interrupted"
             : "Pending";
     }
@@ -95,7 +96,8 @@ public static class ConvertResultJson
         /// <summary>The file name of the Markdown, in <see cref="OutputFolder"/>.</summary>
         public string Markdown { get; set; } = string.Empty;
 
-        /// <summary>The Markdown files of the document: those of the sheets of an xlsx written sheet by sheet (FR-153), or the one Markdown.</summary>
+        /// <summary>The Markdown files of the document: those of the sheets of an xlsx written sheet by sheet (FR-153), or the one
+        /// Markdown.</summary>
         public List<string> MarkdownFiles { get; set; } = [];
 
         /// <summary>The file name of the VLM results when they are in a separate file (FR-058); otherwise null.</summary>

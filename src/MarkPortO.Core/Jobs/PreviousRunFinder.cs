@@ -33,9 +33,11 @@ public sealed record PreviousRun(JobState Job, IReadOnlyList<DocumentRecord> Doc
 }
 
 /// <summary>
-/// Looks in an output folder for the newest run that can be resumed or has failures (none when the newest run finished without failures), so the screen can show it when it
+/// Looks in an output folder for the newest run that can be resumed or has failures (none when the newest run finished without failures),
+/// so the screen can show it when it
 /// starts and enable "resume" and "retry failed only" only when they can run (FR-013d, FR-013e). When inputs are given, only the runs of
-/// those same inputs count (FR-130: the list of the screen shows the earlier conversion of the inputs of the screen); without them, every run
+/// those same inputs count (FR-130: the list of the screen shows the earlier conversion of the inputs of the screen); without them, every
+/// run
 /// of the folder counts (FR-013f).
 /// </summary>
 public static class PreviousRunFinder
@@ -57,7 +59,8 @@ public static class PreviousRunFinder
             var store = new StateStore(outputFolder);
             // The newest run decides: when it finished without a failure, the earlier runs that were interrupted or had failures are
             // done with (a later run of other files has gone through), and nothing is shown.
-            if (store.ListJobs().FirstOrDefault(j => j.Status != JobStatus.Abandoned && HasInputs(j, inputs)) is { Status: JobStatus.Completed })
+            if (store.ListJobs().FirstOrDefault(j => j.Status != JobStatus.Abandoned
+                && HasInputs(j, inputs)) is { Status: JobStatus.Completed })
             {
                 return null;
             }
@@ -79,7 +82,8 @@ public static class PreviousRunFinder
     }
 
     /// <summary>
-    /// The newest run of the output folder when it finished without a failure (the case in which <see cref="Find"/> has nothing): the screen
+    /// The newest run of the output folder when it finished without a failure (the case in which <see cref="Find"/> has nothing): the
+    /// screen
     /// shows its files, so that what was converted is seen and "changed files only" can be chosen (FR-129). Nothing of it can be resumed.
     /// </summary>
     public static PreviousRun? LatestCompleted(string? outputFolder, IReadOnlyCollection<string>? inputs = null)
@@ -97,11 +101,13 @@ public static class PreviousRunFinder
             }
 
             var store = new StateStore(outputFolder);
-            return store.ListJobs().FirstOrDefault(j => j.Status != JobStatus.Abandoned && HasInputs(j, inputs)) is { Status: JobStatus.Completed } job
+            return store.ListJobs().FirstOrDefault(j => j.Status != JobStatus.Abandoned
+                && HasInputs(j, inputs)) is { Status: JobStatus.Completed } job
                 ? ForJob(store, job)
                 : null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Text.Json.JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
+            or NotSupportedException or System.Text.Json.JsonException)
         {
             return null;
         }
@@ -113,7 +119,8 @@ public static class PreviousRunFinder
         || StateStore.NormalizeInputs(job.Inputs).SequenceEqual(StateStore.NormalizeInputs(inputs), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// The run of one job, with its documents. <c>null</c> when the saved state of a document is missing (the job cannot be resumed). A job that was
+    /// The run of one job, with its documents. <c>null</c> when the saved state of a document is missing (the job cannot be resumed). A job
+    /// that was
     /// given up can be resumed here too, because the caller names it (FR-121).
     /// </summary>
     public static PreviousRun? ForJob(StateStore store, JobState job)
@@ -144,7 +151,8 @@ public static class PreviousRunFinder
     }
 
     /// <summary>
-    /// Every run of the output folder that can be resumed or retried, also the ones that were given up when a later run was started (FR-121),
+    /// Every run of the output folder that can be resumed or retried, also the ones that were given up when a later run was started
+    /// (FR-121),
     /// newest first. A run that is running in another process is left out.
     /// </summary>
     public static IReadOnlyList<PreviousRun> Resumable(string outputFolder)
@@ -161,7 +169,8 @@ public static class PreviousRunFinder
                     .Where(run => run.CanResume || run.CanRetryFailed),
             ];
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Text.Json.JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
+            or NotSupportedException or System.Text.Json.JsonException)
         {
             return [];
         }

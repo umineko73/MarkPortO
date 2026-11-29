@@ -217,7 +217,8 @@ internal static class XlsxNumberFormat
                 case '%':
                     tokens.Add(new Token(Kind.Percent, ch, "%"));
                     break;
-                case 'E' or 'e' or 'G' or 'g' or '@' or '/' or 'y' or 'Y' or 'm' or 'M' or 'd' or 'D' or 'h' or 'H' or 's' or 'S' or 'A' or 'a' or 'B' or 'b':
+                case 'E' or 'e' or 'G' or 'g' or '@' or '/' or 'y' or 'Y' or 'm' or 'M' or 'd' or 'D'
+                    or 'h' or 'H' or 's' or 'S' or 'A' or 'a' or 'B' or 'b':
                     // Scientific, fraction, text, date, "General" inside a section: not a plain number.
                     return null;
                 case '"':
@@ -335,7 +336,8 @@ internal static class XlsxNumberFormat
             }
             else
             {
-                if (token.Kind == Kind.Comma && suffix.Length == 0 && tokens.Skip(last + 1).Take(i - last - 1).All(t => t.Kind == Kind.Comma))
+                if (token.Kind == Kind.Comma && suffix.Length == 0 && tokens.Skip(last + 1).Take(i - last - 1).All(t
+                    => t.Kind == Kind.Comma))
                 {
                     parts.TrailingCommas++; // a comma right after the digits divides by 1000
                     continue;

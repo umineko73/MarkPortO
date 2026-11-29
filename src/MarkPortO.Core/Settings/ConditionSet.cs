@@ -56,7 +56,8 @@ public sealed class ConditionSet
 
     public bool GroupNearShapes { get; set; } = true;
 
-    /// <summary><see cref="InputSettings.ShapeGroupGapPoints"/> (a set saved before it was one of the conditions has the default).</summary>
+    /// <summary><see cref="InputSettings.ShapeGroupGapPoints"/> (a set saved before it was one of the conditions has the
+    /// default).</summary>
     public double ShapeGroupGapPoints
     {
         get => _shapeGroupGapPoints;
@@ -136,7 +137,8 @@ public sealed class ConditionSet
     };
 
     /// <summary>
-    /// The conditions of a document of an earlier conversion (FR-158): those of its job, with what the document has of its own (the steps it
+    /// The conditions of a document of an earlier conversion (FR-158): those of its job, with what the document has of its own (the steps
+    /// it
     /// has, also one that was added, and the conditions of writing that a resume changed).
     /// </summary>
     public static ConditionSet FromRecord(JobState job, DocumentRecord document)
@@ -172,7 +174,8 @@ public sealed class ConditionSet
             FolderLayout = o.FolderLayout,
             Preset = PresetName(o.Preset),
             Connection = o.Connection ?? string.Empty,
-            PromptNames = new PromptNames { Docx = o.PromptNames.Docx, Xlsx = o.PromptNames.Xlsx, Pptx = o.PromptNames.Pptx, Pdf = o.PromptNames.Pdf },
+            PromptNames = new PromptNames { Docx = o.PromptNames.Docx, Xlsx = o.PromptNames.Xlsx,
+                Pptx = o.PromptNames.Pptx, Pdf = o.PromptNames.Pdf },
         };
     }
 
@@ -233,7 +236,8 @@ public sealed class ConditionSet
             }
         }
 
-        settings.PresetSelected = ConversionPreset.Find(settings, Preset) is { } preset && preset.Matches(settings) ? preset.Name : string.Empty;
+        settings.PresetSelected = ConversionPreset.Find(settings, Preset) is { } preset && preset.Matches(settings)
+            ? preset.Name : string.Empty;
         return connectionFound;
     }
 
@@ -244,7 +248,8 @@ public sealed class ConditionSet
     public bool SameAs(ConditionSet other) => Differences(other).Count == 0;
 
     /// <summary>
-    /// The items whose values differ from <paramref name="other"/>, each with the value of this one (for a message: "DPI 200", "Step3 off").
+    /// The items whose values differ from <paramref name="other"/>, each with the value of this one (for a message: "DPI 200", "Step3
+    /// off").
     /// </summary>
     public IReadOnlyList<string> Differences(ConditionSet other)
     {
@@ -258,24 +263,29 @@ public sealed class ConditionSet
         }
 
         string OnOff(bool value) => value ? Loc.T("on") : Loc.T("off");
-        Add(!Types.OrderBy(t => t).SequenceEqual(other.Types.OrderBy(t => t)), Loc.T("Kinds {0}", string.Join("/", Types.OrderBy(t => t).Select(t => t.ToString().ToLowerInvariant()))));
+        Add(!Types.OrderBy(t => t).SequenceEqual(other.Types.OrderBy(t => t)),
+            Loc.T("Kinds {0}", string.Join("/", Types.OrderBy(t => t).Select(t => t.ToString().ToLowerInvariant()))));
         Add(Recurse != other.Recurse, Loc.T("Subfolders {0}", OnOff(Recurse)));
         Add(!SameExtractors(Extractors, other.Extractors), Loc.T("Extraction"));
         Add(Engine != other.Engine, Loc.T("Engine {0}", Engine));
         Add(Dpi != other.Dpi, "DPI " + Dpi.ToString(CultureInfo.InvariantCulture));
         Add(ExcelRange != other.ExcelRange, Loc.T("Excel range {0}", ExcelRange));
         Add(
-            IncludeHiddenSheets != other.IncludeHiddenSheets || IncludeHiddenSlides != other.IncludeHiddenSlides || IncludeOffSlideText != other.IncludeOffSlideText
-            || Emphasis != other.Emphasis || UsePdfText != other.UsePdfText || ExtractPictures != other.ExtractPictures || ExtractShapes != other.ExtractShapes
+            IncludeHiddenSheets != other.IncludeHiddenSheets || IncludeHiddenSlides != other.IncludeHiddenSlides
+                || IncludeOffSlideText != other.IncludeOffSlideText
+            || Emphasis != other.Emphasis || UsePdfText != other.UsePdfText || ExtractPictures != other.ExtractPictures
+                || ExtractShapes != other.ExtractShapes
             || GroupNearShapes != other.GroupNearShapes || ShapeGroupGapPoints != other.ShapeGroupGapPoints,
             Loc.T("Options of Step1"));
         Add(Step2 != other.Step2, "Step2 " + OnOff(Step2));
         Add(Step2 && other.Step2 && PageImage != other.PageImage, Loc.T("Page image {0}", PageImage));
         Add(Step3 != other.Step3, "Step3 " + OnOff(Step3));
         Add(Step3 && other.Step3 && Step3Mode != other.Step3Mode, Loc.T("Use of Step3 {0}", Step3Mode));
-        Add(Step3 && other.Step3 && !string.Equals(Connection, other.Connection, StringComparison.OrdinalIgnoreCase), Loc.T("Connection {0}", Connection));
+        Add(Step3 && other.Step3 && !string.Equals(Connection, other.Connection, StringComparison.OrdinalIgnoreCase),
+            Loc.T("Connection {0}", Connection));
         Add(Step3 && other.Step3 && !SamePrompts(PromptNames, other.PromptNames), Loc.T("Prompts"));
-        Add(VlmSeparate != other.VlmSeparate || Step1Tables != other.Step1Tables || DropRepeatedTables != other.DropRepeatedTables, Loc.T("Writing of the VLM results"));
+        Add(VlmSeparate != other.VlmSeparate || Step1Tables != other.Step1Tables || DropRepeatedTables != other.DropRepeatedTables,
+            Loc.T("Writing of the VLM results"));
         Add(StructureNote != other.StructureNote, Loc.T("Structure note {0}", OnOff(StructureNote)));
         Add(Chunks != other.Chunks, Loc.T("Chunks {0}", OnOff(Chunks)));
         Add(ExcelPerSheet != other.ExcelPerSheet, Loc.T("Excel per sheet {0}", OnOff(ExcelPerSheet)));

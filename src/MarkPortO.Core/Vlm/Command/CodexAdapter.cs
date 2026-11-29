@@ -40,7 +40,8 @@ public sealed class CodexAdapter : ICommandAdapter
             arguments.AddRange(["-i", job.ImagePath]);
         }
 
-        arguments.AddRange(["--ephemeral", "--ignore-user-config", "--ignore-rules", "-s", "read-only", "--skip-git-repo-check", "-C", job.WorkDirectory, "-o", outputFile]);
+        arguments.AddRange(["--ephemeral", "--ignore-user-config", "--ignore-rules", "-s", "read-only",
+            "--skip-git-repo-check", "-C", job.WorkDirectory, "-o", outputFile]);
 
         if (job.Model.Length > 0)
         {

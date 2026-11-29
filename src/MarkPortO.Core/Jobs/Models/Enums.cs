@@ -52,7 +52,8 @@ public enum PageImageStyle
     /// <summary>An image, <c>![Page N](images/page-NNN.png)</c>: a viewer shows it. A job from before this setting wrote it so.</summary>
     Image,
 
-    /// <summary>A comment, <c>&lt;!-- page-image: images/page-NNN.png --&gt;</c>: a viewer does not show it, a program or a model can read the path.</summary>
+    /// <summary>A comment, <c>&lt;!-- page-image: images/page-NNN.png --&gt;</c>: a viewer does not show it, a program or a model can read
+    /// the path.</summary>
     Reference,
 
     /// <summary>A link, <c>[Page N](images/page-NNN.png)</c>: a viewer shows the link, not the image; a click opens the file.</summary>
@@ -63,10 +64,12 @@ public enum PageImageStyle
 [JsonConverter(typeof(ExcelRangeConverter))]
 public enum ExcelRange
 {
-    /// <summary>All columns of the used range on the width of a page; the rows go on to more pages. A very wide sheet is still split (FR-011).</summary>
+    /// <summary>All columns of the used range on the width of a page; the rows go on to more pages. A very wide sheet is still split
+    /// (FR-011).</summary>
     Columns,
 
-    /// <summary>The whole used range of the sheet on one page (width and height); never split. The text gets small on a big sheet, so the DPI is raised.</summary>
+    /// <summary>The whole used range of the sheet on one page (width and height); never split. The text gets small on a big sheet, so the
+    /// DPI is raised.</summary>
     Sheet,
 
     /// <summary>The print area and the page setup of the sheet, as they are saved in the workbook.</summary>
@@ -120,7 +123,8 @@ public enum BlockKind
     SlideText,
 }
 
-/// <summary>Reads <see cref="ExcelRange"/> in any case; the old value <c>rows</c> (removed) is read as <see cref="ExcelRange.Columns"/>.</summary>
+/// <summary>Reads <see cref="ExcelRange"/> in any case; the old value <c>rows</c> (removed) is read as
+/// <see cref="ExcelRange.Columns"/>.</summary>
 public sealed class ExcelRangeConverter : JsonConverter<ExcelRange>
 {
     public override ExcelRange Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)

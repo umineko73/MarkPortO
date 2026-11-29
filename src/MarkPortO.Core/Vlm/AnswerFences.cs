@@ -50,9 +50,11 @@ public static partial class AnswerFences
 
             var length = open.Groups[1].Length;
             var language = open.Groups[2].Value;
-            var isMarkdown = language.Equals("markdown", StringComparison.OrdinalIgnoreCase) || language.Equals("md", StringComparison.OrdinalIgnoreCase);
+            var isMarkdown = language.Equals("markdown", StringComparison.OrdinalIgnoreCase)
+                || language.Equals("md", StringComparison.OrdinalIgnoreCase);
 
-            // A markdown block may hold a block of its own (```mermaid ... ```): count those, so that the first closing line is not taken for the end.
+            // A markdown block may hold a block of its own (```mermaid ... ```): count those, so that the first closing line is not taken
+            // for the end.
             var depth = 0;
             var end = -1;
             for (var j = i + 1; j < lines.Length; j++)

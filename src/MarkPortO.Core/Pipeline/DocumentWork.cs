@@ -60,7 +60,8 @@ public sealed class JobContext(
     /// <summary>How many pages are read at the same time (FR-044).</summary>
     public int Step3Parallel { get; init; } = 1;
 
-    /// <summary>The external commands that write Markdown (FR-110); with their environment values, which are not in the state of the job.</summary>
+    /// <summary>The external commands that write Markdown (FR-110); with their environment values, which are not in the state of the
+    /// job.</summary>
     public IReadOnlyList<ExtractorProfile> Extractors { get; init; } = [];
 
     /// <summary>The extractor chosen for a kind of file in this run; <c>null</c> for the built-in one (FR-111).</summary>

@@ -20,9 +20,12 @@ using MarkPortO.Core.Jobs.Models;
 namespace MarkPortO.Core.Pipeline;
 
 /// <summary>
-/// The log of the conversion of one document: <c>name.log</c> beside <c>name.md</c> in its output folder. It says what was done to each page
-/// (the size and the image, or why there is no image, a deleted or a blank page) and the warnings and failures, so that a page that came out
-/// wrong can be explained later. Lines are added, never rewritten: a resumed run goes on in the same file. Writing it never stops a conversion.
+/// The log of the conversion of one document: <c>name.log</c> beside <c>name.md</c> in its output folder. It says what was done to each
+/// page
+/// (the size and the image, or why there is no image, a deleted or a blank page) and the warnings and failures, so that a page that came
+/// out
+/// wrong can be explained later. Lines are added, never rewritten: a resumed run goes on in the same file. Writing it never stops a
+/// conversion.
 /// </summary>
 public static class DocumentLog
 {
@@ -45,10 +48,12 @@ public static class DocumentLog
             var text = new StringBuilder();
             foreach (var line in lines)
             {
-                text.Append(time).Append("  ").Append(line.Replace("\r", string.Empty, StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal)).Append("\r\n");
+                text.Append(time).Append("  ").Append(line.Replace("\r", string.Empty, StringComparison.Ordinal).Replace("\n",
+                    " ", StringComparison.Ordinal)).Append("\r\n");
             }
 
-            File.AppendAllText(Path.Combine(document.OutputFolder, FileName(document.SourcePath)), text.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            File.AppendAllText(Path.Combine(document.OutputFolder, FileName(document.SourcePath)),
+                text.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -58,5 +63,6 @@ public static class DocumentLog
 
     /// <summary>The size of a page in millimetres, from its image and the DPI of the image.</summary>
     public static string PageSize(int widthPixels, int heightPixels, int dpi) =>
-        dpi <= 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"{widthPixels * 25.4 / dpi:0} x {heightPixels * 25.4 / dpi:0} mm");
+        dpi <= 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture,
+            $"{widthPixels * 25.4 / dpi:0} x {heightPixels * 25.4 / dpi:0} mm");
 }

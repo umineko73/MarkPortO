@@ -20,24 +20,32 @@ using MarkPortO.Core.Localization;
 namespace MarkPortO.Core.Markdown;
 
 /// <summary>
-/// The tables of Step1 instead of the tables of the VLM (FR-105). A small model breaks a table that it reads from an image (cells that are cut,
-/// rows that are written twice), while the table that Step1 took from the file is exact. On a page whose text has a table, the tables of the
-/// VLM result are replaced by the tables of the page (<see cref="Step1TablesMode.Replace"/>), or left out with a quote that says that the table of
-/// the document is the one to use (<see cref="Step1TablesMode.Omit"/>). The result of the VLM itself is not changed in the job, so the choice can
+/// The tables of Step1 instead of the tables of the VLM (FR-105). A small model breaks a table that it reads from an image (cells that are
+/// cut,
+/// rows that are written twice), while the table that Step1 took from the file is exact. On a page whose text has a table, the tables of
+/// the
+/// VLM result are replaced by the tables of the page (<see cref="Step1TablesMode.Replace"/>), or left out with a quote that says that the
+/// table of
+/// the document is the one to use (<see cref="Step1TablesMode.Omit"/>). The result of the VLM itself is not changed in the job, so the
+/// choice can
 /// be made again without reading the pages again.
 /// </summary>
 internal static partial class Step1Tables
 {
-    /// <summary>The result of the pages that changed, by the number of the page, on top of <paramref name="joined"/> (the result of <see cref="VlmTableJoiner"/>).</summary>
-    public static Dictionary<int, string> Apply(DocumentRecord document, IReadOnlyList<int> effectivePages, IReadOnlyDictionary<int, string> joined, string language)
+    /// <summary>The result of the pages that changed, by the number of the page, on top of <paramref name="joined"/> (the result of
+    /// <see cref="VlmTableJoiner"/>).</summary>
+    public static Dictionary<int, string> Apply(DocumentRecord document, IReadOnlyList<int> effectivePages,
+        IReadOnlyDictionary<int, string> joined, string language)
     {
-        // The tables that Step1 took, for each page, as they stand in the Markdown of the document (a heading before a table is not a part of it).
+        // The tables that Step1 took, for each page, as they stand in the Markdown of the document (a heading before a table is not a part
+        // of it).
         var tablesOfPage = new Dictionary<int, List<string>>();
         for (var i = 0; i < document.Blocks.Count; i++)
         {
             if (document.Blocks[i].Kind is BlockKind.Table or BlockKind.SheetTable)
             {
-                var lines = MarkdownText.ResolveMarks(document.Blocks[i].Markdown).Split('\n').SkipWhile(l => !l.TrimStart().StartsWith('|')).ToList();
+                var lines = MarkdownText.ResolveMarks(document.Blocks[i].Markdown).Split('\n').SkipWhile(l
+                    => !l.TrimStart().StartsWith('|')).ToList();
                 if (lines.Count > 0)
                 {
                     if (!tablesOfPage.TryGetValue(effectivePages[i], out var list))
@@ -50,7 +58,8 @@ internal static partial class Step1Tables
             }
         }
 
-        var note = "> " + Loc.M("The tables of this page are not repeated here; the tables of the text of the document are the ones to use.", language);
+        var note = "> "
+            + Loc.M("The tables of this page are not repeated here; the tables of the text of the document are the ones to use.", language);
         var result = new Dictionary<int, string>(joined);
         foreach (var page in document.Pages)
         {
@@ -100,7 +109,8 @@ internal static partial class Step1Tables
     }
 
     /// <summary>
-    /// The runs of table lines in <paramref name="text"/> are replaced by <paramref name="tables"/>: one by one when there are as many runs as
+    /// The runs of table lines in <paramref name="text"/> are replaced by <paramref name="tables"/>: one by one when there are as many runs
+    /// as
     /// tables; otherwise all the tables stand where the first run was, and the other runs are left out. Text with no table is not changed.
     /// </summary>
     internal static string Replace(string text, IReadOnlyList<string> tables)
@@ -153,10 +163,12 @@ internal static partial class Step1Tables
         return Tidy(output);
     }
 
-    /// <summary>Where the table that starts at <paramref name="start"/> ends (the index after its last line); <paramref name="start"/> when there is none.</summary>
+    /// <summary>Where the table that starts at <paramref name="start"/> ends (the index after its last line); <paramref name="start"/> when
+    /// there is none.</summary>
     private static int TableEnd(string[] lines, int start)
     {
-        // A table: lines that start with a pipe, or lines with a pipe in them when one of them is the separator row (the VLM often leaves the first pipe out).
+        // A table: lines that start with a pipe, or lines with a pipe in them when one of them is the separator row (the VLM often leaves
+        // the first pipe out).
         var end = start;
         var hasSeparator = false;
         var startsWithPipe = true;

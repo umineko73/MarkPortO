@@ -23,10 +23,12 @@ public sealed class NamedPrompt
 {
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>The text. Empty for a built-in example that was not edited: it is taken from <see cref="Preset"/> and follows the language.</summary>
+    /// <summary>The text. Empty for a built-in example that was not edited: it is taken from <see cref="Preset"/> and follows the
+    /// language.</summary>
     public string Text { get; set; } = string.Empty;
 
-    /// <summary><c>local</c> or <c>cloud</c> for a built-in example (<see cref="PromptPresets"/>); <c>null</c> for a prompt of the user.</summary>
+    /// <summary><c>local</c> or <c>cloud</c> for a built-in example (<see cref="PromptPresets"/>); <c>null</c> for a prompt of the
+    /// user.</summary>
     public string? Preset { get; set; }
 
     /// <summary>The text to send: the text of the prompt, or that of the built-in example in the language.</summary>
@@ -58,7 +60,8 @@ public sealed class PromptVariants
         ?? Items.FirstOrDefault(p => p.Preset is not null && string.Equals(p.Preset, name.Trim(), StringComparison.OrdinalIgnoreCase));
 }
 
-/// <summary>The names of the prompts that a run uses, for each kind of file; empty is the standard prompt. Kept in the job, so that a resume uses the same ones.</summary>
+/// <summary>The names of the prompts that a run uses, for each kind of file; empty is the standard prompt. Kept in the job, so that a
+/// resume uses the same ones.</summary>
 public sealed class PromptNames
 {
     public string Docx { get; set; } = string.Empty;
@@ -93,7 +96,8 @@ public static class PromptPresets
 
     public const string CloudName = "クラウドLLM用";
 
-    /// <summary>The words that name the standard prompt (in the settings the standard prompt has no name: it is the empty choice).</summary>
+    /// <summary>The words that name the standard prompt (in the settings the standard prompt has no name: it is the empty
+    /// choice).</summary>
     public static bool IsStandardName(string? name) =>
         string.IsNullOrWhiteSpace(name)
         || string.Equals(name.Trim(), "standard", StringComparison.OrdinalIgnoreCase)
@@ -134,7 +138,8 @@ public static class PromptPresets
         return at < 0 ? standard + extra : standard[..at] + extra + standard[at..];
     }
 
-    // A short list of plain rules: a small model keeps to it better than to a long prompt, and is not asked for what it cannot do (charts, long descriptions).
+    // A short list of plain rules: a small model keeps to it better than to a long prompt, and is not asked for what it cannot do (charts,
+    // long descriptions).
     private static string LocalText(DocumentKind kind, bool ja)
     {
         if (kind == DocumentKind.Xlsx)

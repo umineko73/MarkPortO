@@ -60,7 +60,8 @@ public sealed class ConsoleProgress(TextWriter output, bool quiet)
         }
     }
 
-    /// <summary>While step 3 runs, a line for each page that was finished: <c>step3  page=5/12  tokens=prompt:820 completion:240 total:1060</c> (not with --quiet).</summary>
+    /// <summary>While step 3 runs, a line for each page that was finished: <c>step3  page=5/12  tokens=prompt:820 completion:240
+    /// total:1060</c> (not with --quiet).</summary>
     private void Step3Pages(DocumentRecord document)
     {
         if (quiet || document.Step3 != StepStatus.Running)
@@ -79,7 +80,8 @@ public sealed class ConsoleProgress(TextWriter output, bool quiet)
 
         _step3Read[document.DocId] = read;
 
-        // The page that was being read and is finished now; when reading pages again, the last finished page in the order of the pages may be one
+        // The page that was being read and is finished now; when reading pages again, the last finished page in the order of the pages may
+        // be one
         // that was read before.
         var finished = document.Pages.Where(p => !p.IsDeleted && p.Step3 is PageStep3Status.Done or PageStep3Status.Failed).ToList();
         var last = finished.LastOrDefault(p => wasRunning?.Contains(p.Index) == true) ?? finished.Last();

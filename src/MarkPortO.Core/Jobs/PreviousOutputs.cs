@@ -19,8 +19,10 @@ using MarkPortO.Core.Jobs.Models;
 namespace MarkPortO.Core.Jobs;
 
 /// <summary>
-/// The last conversion of each file in an output folder, from the saved state of its runs (FR-126, FR-127): where it was written, and whether
-/// it finished. A file is up to date when its last conversion finished, its output folder is still there, and the file has not changed since.
+/// The last conversion of each file in an output folder, from the saved state of its runs (FR-126, FR-127): where it was written, and
+/// whether
+/// it finished. A file is up to date when its last conversion finished, its output folder is still there, and the file has not changed
+/// since.
 /// </summary>
 public sealed class PreviousOutputs
 {
@@ -33,7 +35,8 @@ public sealed class PreviousOutputs
 
     /// <summary>Reads the runs of the output folder, the newest first: the newest conversion of a file is the one that counts.</summary>
     /// <param name="layout">
-    /// Where the output of a folder goes now (FR-154). A run of a folder made with the other layout wrote to other places: its documents are not
+    /// Where the output of a folder goes now (FR-154). A run of a folder made with the other layout wrote to other places: its documents
+    /// are not
     /// taken as earlier conversions, so they are converted as new ones.
     /// </param>
     public static PreviousOutputs Load(string outputFolder, FolderLayout layout = FolderLayout.Folder)

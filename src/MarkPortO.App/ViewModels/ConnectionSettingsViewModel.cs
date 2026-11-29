@@ -136,7 +136,8 @@ public sealed class ConnectionEditorViewModel : ObservableObject
     public int EffortIndex
     {
         get => _profile.Effort switch { "low" => 1, "medium" => 2, "high" => 3, _ => 0 };
-        set => Change(value switch { 1 => "low", 2 => "medium", 3 => "high", _ => string.Empty }, _profile.Effort, v => _profile.Effort = v);
+        set => Change(value switch { 1 => "low", 2 => "medium", 3 => "high", _ => string.Empty }, _profile.Effort, v
+            => _profile.Effort = v);
     }
 
     public string ParallelText
@@ -220,7 +221,8 @@ public sealed class ConnectionEditorViewModel : ObservableObject
     public string ConsentText => ExternalConsent.StateOf(_profile) switch
     {
         ConsentState.NotRequired => UiText.Get("Conn_ConsentNotNeeded"),
-        ConsentState.Granted => UiText.Get("Conn_ConsentGranted", _profile.ExternalConsent!.At.LocalDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)),
+        ConsentState.Granted => UiText.Get("Conn_ConsentGranted", _profile.ExternalConsent!.At.LocalDateTime.ToString("yyyy-MM-dd HH:mm",
+            CultureInfo.InvariantCulture)),
         ConsentState.Outdated => UiText.Get("Conn_ConsentOutdated"),
         _ => UiText.Get("Conn_ConsentMissing"),
     };

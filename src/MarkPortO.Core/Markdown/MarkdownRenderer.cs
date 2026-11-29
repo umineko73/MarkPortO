@@ -35,19 +35,23 @@ public static partial class MarkdownRenderer
     /// <summary>The Markdown of the document. The VLM results are in it unless they are written to a separate file (FR-058).</summary>
     public static string Render(DocumentRecord document) => Render(document, vlmFile: false);
 
-    /// <summary>The separate file of the VLM results (FR-058): the page separators, the results, the usage, the failed and deleted pages.</summary>
+    /// <summary>The separate file of the VLM results (FR-058): the page separators, the results, the usage, the failed and deleted
+    /// pages.</summary>
     public static string RenderVlm(DocumentRecord document) => Render(document, vlmFile: true);
 
-    /// <summary>The Markdown of one sheet of an xlsx that is written sheet by sheet (FR-153): the same as that of the book, with the pages of the sheet only.</summary>
+    /// <summary>The Markdown of one sheet of an xlsx that is written sheet by sheet (FR-153): the same as that of the book, with the pages
+    /// of the sheet only.</summary>
     public static string Render(DocumentRecord document, SheetOutput sheet, bool vlmFile = false) => Render(document, vlmFile, sheet);
 
     /// <summary>One file of a sheet of an xlsx written sheet by sheet (FR-153).</summary>
     /// <param name="Sheet">The name of the sheet.</param>
-    /// <param name="BaseName">The name of its files without extension: <c>&lt;book&gt;_&lt;sheet&gt;</c>, numbered when two sheets give the same name.</param>
+    /// <param name="BaseName">The name of its files without extension: <c>&lt;book&gt;_&lt;sheet&gt;</c>, numbered when two sheets give the
+    /// same name.</param>
     /// <param name="Pages">The pages of the sheet (its parts and the pages it runs over).</param>
     public sealed record SheetOutput(string Sheet, string BaseName, IReadOnlySet<int> Pages);
 
-    /// <summary>The document is an xlsx written as one Markdown for each sheet (FR-153). An xlsx of an extractor is one Markdown: the extractor writes it.</summary>
+    /// <summary>The document is an xlsx written as one Markdown for each sheet (FR-153). An xlsx of an extractor is one Markdown: the
+    /// extractor writes it.</summary>
     public static bool IsPerSheet(DocumentRecord document) =>
         document.ExcelPerSheet && document.Kind == DocumentKind.Xlsx && document.Extractor is null;
 
@@ -98,7 +102,8 @@ public static partial class MarkdownRenderer
         var fileName = Path.GetFileName(document.SourcePath);
         var language = document.MarkdownLanguage;
         var name = Path.GetFileNameWithoutExtension(document.SourcePath);
-        // The files of a sheet have names of their own (FR-153); the other parts of the Markdown are those of the book, for the pages of the sheet.
+        // The files of a sheet have names of their own (FR-153); the other parts of the Markdown are those of the book, for the pages of
+        // the sheet.
         var mainName = sheet is null ? MarkdownFileName(name) : sheet.BaseName + ".md";
         var vlmName = sheet is null ? VlmFileName(name) : sheet.BaseName + "_vlm.md";
         var pages = sheet is null ? document.Pages : [.. document.Pages.Where(p => sheet.Pages.Contains(p.Index))];
@@ -110,7 +115,8 @@ public static partial class MarkdownRenderer
         var figures = new Dictionary<string, string>(StringComparer.Ordinal);
         if (includeVlm)
         {
-            foreach (var page in document.Pages.Where(p => p.Step3 == PageStep3Status.Done && p.ReadAs == PageReading.Pictures && p.Figures is not null))
+            foreach (var page in document.Pages.Where(p => p.Step3 == PageStep3Status.Done && p.ReadAs == PageReading.Pictures
+                && p.Figures is not null))
             {
                 foreach (var figure in page.Figures!.Where(f => f.Text.Trim().Length > 0))
                 {
@@ -124,9 +130,12 @@ public static partial class MarkdownRenderer
         // A reader of the document may not want the description (FR-151): the title, the comment of the converter and the page marks stay.
         if (document.StructureNote)
         {
-            AppendStructureNote(builder, fileName, document.Kind, includeImages, document.PageImage, includeVlm, document.Pages.Any(p => p.Bands > 1),
-                document.Blocks.Any(b => MarkdownText.HasMarks(b.Markdown)), document.Blocks.Any(b => b.JoinedToPage is not null), document.ExtractPictures && (!vlmFile || step1InVlmFile), language,
-                vlmFile ? mainName : null, !vlmFile && hasVlm && document.VlmInSeparateFile ? vlmName : null, figures.Count > 0, step1InVlmFile);
+            AppendStructureNote(builder, fileName, document.Kind, includeImages, document.PageImage,
+                includeVlm, document.Pages.Any(p => p.Bands > 1),
+                document.Blocks.Any(b => MarkdownText.HasMarks(b.Markdown)), document.Blocks.Any(b
+                    => b.JoinedToPage is not null), document.ExtractPictures && (!vlmFile || step1InVlmFile), language,
+                vlmFile ? mainName : null, !vlmFile && hasVlm && document.VlmInSeparateFile ? vlmName : null,
+                    figures.Count > 0, step1InVlmFile);
         }
 
         if (document.Converter is not null)
@@ -134,7 +143,8 @@ public static partial class MarkdownRenderer
             // The tools that made this Markdown. A line of its own, so that it can be read by a program.
             builder.Append("\n<!-- converter: ").Append(SafeComment(document.Converter))
                 .Append(document.VlmModel is null ? string.Empty : "; vlm: " + SafeComment(document.VlmModel))
-                .Append(document.VlmModel is null || document.VlmPrompt is null ? string.Empty : "; prompt: " + SafeComment(document.VlmPrompt))
+                .Append(document.VlmModel is null || document.VlmPrompt is null ? string.Empty
+                    : "; prompt: " + SafeComment(document.VlmPrompt))
                 .Append(document.Preset is null ? string.Empty : "; preset: " + SafeComment(document.Preset))
                 .Append(" -->\n");
         }
@@ -144,7 +154,8 @@ public static partial class MarkdownRenderer
             builder.Append('\n').Append(usageLine).Append('\n');
             if (pages.Where(p => !p.IsDeleted && p.CostUsd.HasValue).Sum(p => p.CostUsd) is > 0 and var total)
             {
-                builder.Append("> ").Append(Loc.M("**VLM cost**: {0} US dollars in total", language, total.ToString("0.####", CultureInfo.InvariantCulture))).Append('\n');
+                builder.Append("> ").Append(Loc.M("**VLM cost**: {0} US dollars in total", language,
+                    total.ToString("0.####", CultureInfo.InvariantCulture))).Append('\n');
             }
         }
 
@@ -164,7 +175,8 @@ public static partial class MarkdownRenderer
         foreach (var page in pages.OrderBy(p => p.Index))
         {
             builder.Append('\n');
-            AppendPage(builder, document, page, effectivePages, blockTexts, vlmTexts, figures, includeImages, includeVlm, vlmFile, language);
+            AppendPage(builder, document, page, effectivePages, blockTexts, vlmTexts, figures, includeImages,
+                includeVlm, vlmFile, language);
         }
 
         return builder.ToString().TrimEnd('\n') + "\n";
@@ -177,11 +189,13 @@ public static partial class MarkdownRenderer
         return "images/page-" + pageIndex.ToString("D" + digits, CultureInfo.InvariantCulture) + ".png";
     }
 
-    /// <summary>The name of the file of a picture of the document (FR-133): <c>pictures/page-003-1.png</c>, the first picture on page 3.</summary>
+    /// <summary>The name of the file of a picture of the document (FR-133): <c>pictures/page-003-1.png</c>, the first picture on page
+    /// 3.</summary>
     public static string PictureFileName(int pageIndex, int pageCount, int number, string extension)
     {
         var digits = Math.Max(MinimumImageDigits, pageCount.ToString(CultureInfo.InvariantCulture).Length);
-        return "pictures/page-" + pageIndex.ToString("D" + digits, CultureInfo.InvariantCulture) + "-" + number.ToString(CultureInfo.InvariantCulture) + extension;
+        return "pictures/page-" + pageIndex.ToString("D" + digits, CultureInfo.InvariantCulture) + "-"
+            + number.ToString(CultureInfo.InvariantCulture) + extension;
     }
 
     private static void AppendStructureNote(
@@ -194,7 +208,9 @@ public static partial class MarkdownRenderer
         Line(Loc.M("**About this Markdown**", language));
         builder.Append(">\n");
         Line(Loc.M("- Source file: `{0}`", language, fileName.Replace("`", string.Empty, StringComparison.Ordinal)));
-        Line(Loc.M("- Page separator: `<!-- page: N -->` (N is the page number). Everything from this line to the next separator is the content of that page.", language));
+        Line(Loc.M(
+            "- Page separator: `<!-- page: N -->` (N is the page number). Everything from this line to the next separator is the content of that page.",
+            language));
         Line(includeImages
             ? pageImage == PageImageStyle.Reference
                 ? Loc.M(
@@ -238,7 +254,9 @@ public static partial class MarkdownRenderer
 
         if (includeVlm && hasBands)
         {
-            Line(Loc.M("- Pages read in bands: `<!-- vlm:begin page=N bands=M -->`. A page with many lines was read in M parts, from the top, and the results were joined.", language));
+            Line(Loc.M(
+                "- Pages read in bands: `<!-- vlm:begin page=N bands=M -->`. A page with many lines was read in M parts, from the top, and the results were joined.",
+                language));
         }
 
         Line(Loc.M(
@@ -312,7 +330,8 @@ public static partial class MarkdownRenderer
         if (page.Sheet is { } sheet)
         {
             builder.Append("<!-- sheet: ").Append(SafeComment(sheet.Name))
-                .Append(" part=").Append(sheet.Part.ToString(CultureInfo.InvariantCulture)).Append('/').Append(sheet.PartCount.ToString(CultureInfo.InvariantCulture))
+                .Append(" part=").Append(sheet.Part.ToString(CultureInfo.InvariantCulture)).Append(
+                    '/').Append(sheet.PartCount.ToString(CultureInfo.InvariantCulture))
                 .Append(" columns=").Append(sheet.ColumnRange).Append(" -->\n");
         }
 
@@ -322,7 +341,9 @@ public static partial class MarkdownRenderer
             builder.Append("<!-- deleted page=").Append(page.Index.ToString(CultureInfo.InvariantCulture)).Append(" -->\n");
             var where = PageLabel.Text(page.SourceLabel, language);
             var notice = page.ImageFile.Length > 0
-                ? Loc.M("{0} of the original document was excluded because an X was drawn over the whole page. The image is saved as `{1}`.", language, where, page.ImageFile)
+                ? Loc.M(
+                    "{0} of the original document was excluded because an X was drawn over the whole page. The image is saved as `{1}`.",
+                    language, where, page.ImageFile)
                 : Loc.M("{0} of the original document was excluded because an X was drawn over the whole page.", language, where);
             builder.Append("\n> **").Append(Loc.M("[Deleted page]", language)).Append("** ").Append(notice).Append('\n');
             return;
@@ -342,7 +363,8 @@ public static partial class MarkdownRenderer
             }
             else
             {
-                builder.Append("\n![").Append(Loc.M("alt|Page {0}", language, page.Index)).Append("](").Append(page.ImageFile).Append(")\n");
+                builder.Append("\n![").Append(Loc.M("alt|Page {0}", language,
+                    page.Index)).Append("](").Append(page.ImageFile).Append(")\n");
             }
         }
 
@@ -351,7 +373,8 @@ public static partial class MarkdownRenderer
             builder.Append("\n> ").Append(Loc.M("This page is blank.", language)).Append('\n');
         }
 
-        // The file of the VLM results has the text of the document too, where the VLM only added to it (FR-150): read alone, it has the pictures and the text.
+        // The file of the VLM results has the text of the document too, where the VLM only added to it (FR-150): read alone, it has the
+        // pictures and the text.
         var addsToStep1 = AddsToStep1(page);
         var pending = new StringBuilder(); // what was read in the pictures of the block before, kept for after its caption
         for (var i = 0; i < document.Blocks.Count && (!vlmOnly || addsToStep1); i++)
@@ -388,16 +411,19 @@ public static partial class MarkdownRenderer
         }
     }
 
-    /// <summary>The VLM only added to the text of Step1 on the page, or did not read it (FR-150): the text of the page is that of Step1.</summary>
+    /// <summary>The VLM only added to the text of Step1 on the page, or did not read it (FR-150): the text of the page is that of
+    /// Step1.</summary>
     /// <remarks>
-    /// A page of joined table rows only, that is not sent (FR-117), has the text of Step1 too: the quote that tells where its rows went. Without it,
+    /// A page of joined table rows only, that is not sent (FR-117), has the text of Step1 too: the quote that tells where its rows went.
+    /// Without it,
     /// the page would be empty in the file of the VLM and in the preview.
     /// </remarks>
     private static bool AddsToStep1(PageRecord page) =>
         (page.Step3 == PageStep3Status.Done && page.ReadAs is PageReading.Pictures or PageReading.None)
         || (page.Step3 == PageStep3Status.Skipped && page.IsJoinedTableOnly && !page.IsDeleted);
 
-    /// <summary>A block that reads as the caption of a figure: one short line that starts with 図, 表, Figure, Fig., Table or Chart (and has no picture of its own).</summary>
+    /// <summary>A block that reads as the caption of a figure: one short line that starts with 図, 表, Figure, Fig., Table or Chart (and has
+    /// no picture of its own).</summary>
     internal static bool IsCaption(string block)
     {
         var text = block.Trim().TrimStart('*', '_').TrimStart();
@@ -412,14 +438,17 @@ public static partial class MarkdownRenderer
         System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
     private static partial System.Text.RegularExpressions.Regex CaptionStart();
 
-    /// <summary>The start of what the VLM read in a picture (FR-150), with the file of the picture; it ends with <see cref="FigureEnd"/>.</summary>
+    /// <summary>The start of what the VLM read in a picture (FR-150), with the file of the picture; it ends with
+    /// <see cref="FigureEnd"/>.</summary>
     public const string FigureStart = "<!-- vlm:figure picture=";
 
     public const string FigureEnd = "<!-- vlm:figure-end -->";
 
-    /// <summary>After a block, what the VLM read in each of its pictures (FR-150), as a quote between two comments. Each is written once (it is taken out of <paramref name="figures"/>).</summary>
+    /// <summary>After a block, what the VLM read in each of its pictures (FR-150), as a quote between two comments. Each is written once
+    /// (it is taken out of <paramref name="figures"/>).</summary>
     /// <param name="drawing">The page image, when the block has drawn shapes that were read in it (a Word drawing); null otherwise.</param>
-    private static void AppendFigures(StringBuilder builder, string block, Dictionary<string, string> figures, string language, string? drawing = null)
+    private static void AppendFigures(StringBuilder builder, string block, Dictionary<string, string> figures,
+        string language, string? drawing = null)
     {
         if (figures.Count == 0)
         {
@@ -447,7 +476,8 @@ public static partial class MarkdownRenderer
 
     /// <summary>
     /// The text of each block as it is written in the Markdown of the document. A table that runs over several pages was cut at the page
-    /// breaks (the text sent with each page image is only the rows of the page); here the parts are one table, written where the table starts, and
+    /// breaks (the text sent with each page image is only the rows of the page); here the parts are one table, written where the table
+    /// starts, and
     /// on the later pages a quote tells where the rows went.
     /// </summary>
     internal static string[] JoinTableParts(IReadOnlyList<Block> blocks, IReadOnlyList<int> effectivePages, string language)
@@ -475,7 +505,8 @@ public static partial class MarkdownRenderer
                 else if (paragraphHead >= 0 && effectivePages[paragraphHead] == block.JoinedToPage)
                 {
                     texts[paragraphHead] += ParagraphJoin.Separator(texts[paragraphHead], block.Markdown) + block.Markdown;
-                    texts[i] = "> " + Loc.M("The rest of this paragraph is joined to the paragraph on page {0}.", language, block.JoinedToPage.Value);
+                    texts[i] = "> " + Loc.M("The rest of this paragraph is joined to the paragraph on page {0}.",
+                        language, block.JoinedToPage.Value);
                 }
 
                 continue;
@@ -498,7 +529,8 @@ public static partial class MarkdownRenderer
                 continue;
             }
 
-            // The first two lines of a part are its header row (the repeated header, or an empty one): they are not rows of the joined table.
+            // The first two lines of a part are its header row (the repeated header, or an empty one): they are not rows of the joined
+            // table.
             texts[head] += "\n" + string.Join('\n', block.Markdown.Split('\n').Skip(2));
             texts[i] = "> " + Loc.M("The rows of this table are joined to the table on page {0}.", language, block.JoinedToPage.Value);
         }
@@ -550,9 +582,11 @@ public static partial class MarkdownRenderer
             return $"<!-- usage page={number} unavailable -->\n";
         }
 
-        string Part(string name, int? value) => value.HasValue ? $" {name}={value.Value.ToString(CultureInfo.InvariantCulture)}" : string.Empty;
+        string Part(string name, int? value) => value.HasValue ? $" {name}={value.Value.ToString(CultureInfo.InvariantCulture)}"
+            : string.Empty;
         var cost = page.CostUsd is { } c ? " cost=" + c.ToString("0.####", CultureInfo.InvariantCulture) : string.Empty;
-        return $"<!-- usage page={number}{Part("prompt", usage.PromptTokens)}{Part("completion", usage.CompletionTokens)}{Part("total", usage.TotalTokens)}{cost} -->\n";
+        return $"<!-- usage page={number}{Part("prompt", usage.PromptTokens)}{Part("completion", usage.CompletionTokens)}"
+            + $"{Part("total", usage.TotalTokens)}{cost} -->\n";
     }
 
     /// <summary>Text for inside an HTML comment: no <c>--</c> or line breaks, and no secret.</summary>
@@ -595,7 +629,8 @@ public static partial class MarkdownRenderer
                     DeleteQuietly(sheetVlm);
                 }
 
-                ChunksWriter.Write(document, Path.Combine(document.OutputFolder, sheet.BaseName + "_chunks.jsonl"), sheet.BaseName + ".md", sheet.Pages, oneOfMany: true);
+                ChunksWriter.Write(document, Path.Combine(document.OutputFolder, sheet.BaseName + "_chunks.jsonl"),
+                    sheet.BaseName + ".md", sheet.Pages, oneOfMany: true);
             }
 
             document.SheetFiles = written;
@@ -627,7 +662,8 @@ public static partial class MarkdownRenderer
         ChunksWriter.Write(document);
     }
 
-    /// <summary>Removes the files of the sheets that were written before (FR-153), except those of <paramref name="keep"/>; no other file.</summary>
+    /// <summary>Removes the files of the sheets that were written before (FR-153), except those of <paramref name="keep"/>; no other
+    /// file.</summary>
     public static void DeleteSheetFiles(DocumentRecord document, IReadOnlyCollection<string> keep)
     {
         foreach (var baseName in document.SheetFiles ?? [])

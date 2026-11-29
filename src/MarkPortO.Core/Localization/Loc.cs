@@ -33,7 +33,8 @@ public static class Loc
 
     public static ResourceManager MarkdownResources { get; } = new("MarkPortO.Core.Resources.Markdown", typeof(Loc).Assembly);
 
-    /// <summary>A message for the screen or the command line, in the language of the current thread (<see cref="CultureInfo.CurrentUICulture"/>).</summary>
+    /// <summary>A message for the screen or the command line, in the language of the current thread
+    /// (<see cref="CultureInfo.CurrentUICulture"/>).</summary>
     public static string T(string key, params object?[] args) =>
         Format(Lookup(MessageResources, key, CultureInfo.CurrentUICulture), args);
 

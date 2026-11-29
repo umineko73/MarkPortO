@@ -32,7 +32,8 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
 {
     public string Name => "step3";
 
-    /// <summary>Documents are taken one at a time. How many pages of a document are read together is the setting of the connection.</summary>
+    /// <summary>Documents are taken one at a time. How many pages of a document are read together is the setting of the
+    /// connection.</summary>
     public int Concurrency => 1;
 
     public async Task ProcessAsync(DocumentWork work, CancellationToken cancellationToken)
@@ -63,8 +64,10 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
             document.VlmPrompt = Jobs.Step3Settings.PromptText(promptName);
             var governor = context.Governor ?? new Step3Governor();
 
-            // The header, the footer and the page number of a Word document are in every page image; the result of the VLM is without them (FR-100).
-            var furniture = document.Kind == DocumentKind.Docx && File.Exists(document.SourcePath) ? PageFurniture.Read(document.SourcePath) : [];
+            // The header, the footer and the page number of a Word document are in every page image; the result of the VLM is without them
+            // (FR-100).
+            var furniture = document.Kind == DocumentKind.Docx && File.Exists(document.SourcePath)
+                ? PageFurniture.Read(document.SourcePath) : [];
 
             MarkOutOfRange(document, context.Options.Pages);
             MarkJoinedTableOnly(document);
@@ -129,7 +132,8 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
                         context.Save(document);
                     }
 
-                    var outcome = await ReadPageAsync(document, page, reader, prompt, figurePrompt, context.MaxLinesPerRead, context.MaxImageSide, furniture, cancellationToken).ConfigureAwait(false);
+                    var outcome = await ReadPageAsync(document, page, reader, prompt, figurePrompt,
+                        context.MaxLinesPerRead, context.MaxImageSide, furniture, cancellationToken).ConfigureAwait(false);
                     lock (gate)
                     {
                         if (outcome.Succeeded)
@@ -175,7 +179,8 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
         }
     }
 
-    /// <summary>The model for the comment in the Markdown: the command and the model (<c>claude haiku</c>), or the model of the server.</summary>
+    /// <summary>The model for the comment in the Markdown: the command and the model (<c>claude haiku</c>), or the model of the
+    /// server.</summary>
     private static string? ModelText(Step3ConnectionInfo? connection) => connection is null
         ? null
         : Jobs.Step3Settings.ModelText(connection.Kind, connection.Command, connection.Model);
@@ -232,12 +237,14 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
 
         if (document.Pages.Count > 0 && document.Pages.All(p => p.IsOutOfRange))
         {
-            throw new InvalidOperationException(Loc.T("The page range '{0}' has no page of this document ({1} pages).", text, document.Pages.Count));
+            throw new InvalidOperationException(Loc.T("The page range '{0}' has no page of this document ({1} pages).",
+                text, document.Pages.Count));
         }
 
         if (range.Highest > document.Pages.Count && !document.Warnings.Any(w => w.Code == "PageRangeCut"))
         {
-            document.Warnings.Add(new Warning("PageRangeCut", Loc.T("The page range '{0}' goes past the last page; it is cut at page {1}.", text, document.Pages.Count)));
+            document.Warnings.Add(new Warning("PageRangeCut", Loc.T("The page range '{0}' goes past the last page; it is cut at page {1}.",
+                text, document.Pages.Count)));
         }
     }
 
@@ -254,7 +261,8 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
             var plan = ReadingPlanner.For(document, page, effective);
             if (plan.Reading == PageReading.Pictures)
             {
-                var (figures, figureUsage, figureCost) = await ReadPicturesAsync(document, page, plan.Pictures, effective, reader, figurePrompt, maxImageSide, cancellationToken).ConfigureAwait(false);
+                var (figures, figureUsage, figureCost) = await ReadPicturesAsync(document, page, plan.Pictures,
+                    effective, reader, figurePrompt, maxImageSide, cancellationToken).ConfigureAwait(false);
                 Record(document, page, PageReading.Pictures, text: null, figures, figureUsage, figureCost, bands: 0, table: null);
                 return new PageOutcome(true, VlmFailureKind.Unknown, string.Empty);
             }
@@ -297,7 +305,8 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
                 for (var i = 0; i < bands.Count; i++)
                 {
                     var strip = Shrink(Crop(png, bands[i]), maxImageSide);
-                    var answer = await ReadOnceAsync(reader, PromptSupplement.Build(prompt, language, i + 1, bands.Count, pageText?.Text, table), strip, cancellationToken).ConfigureAwait(false);
+                    var answer = await ReadOnceAsync(reader, PromptSupplement.Build(prompt, language,
+                        i + 1, bands.Count, pageText?.Text, table), strip, cancellationToken).ConfigureAwait(false);
                     texts.Add(AnswerFences.Strip(answer.Text));
                     usages.Add(answer.Usage);
                     costs.Add(answer.CostUsd);
@@ -311,7 +320,8 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
             // The header and the footer are taken out; a page that the model wrote twice is cut at the second copy (and the header and the
             // footer that stood between the copies are taken out again).
             // A part that the model wrote again further down the page, in another form (a code block written again as a list), is cut too.
-            var cleaned = WithoutNotes(PageFurniture.Strip(RepeatedStart.TrimSection(RepeatedStart.Trim(PageFurniture.Strip(text, furniture))), furniture), pageText?.Notes);
+            var cleaned = WithoutNotes(PageFurniture.Strip(RepeatedStart.TrimSection(RepeatedStart.Trim(PageFurniture.Strip(text,
+                furniture))), furniture), pageText?.Notes);
             Record(document, page, PageReading.Whole, cleaned, figures: null, usage, cost, bands.Count, table);
             return new PageOutcome(true, VlmFailureKind.Unknown, string.Empty);
         }
@@ -327,7 +337,8 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
             // This page is recorded as failed; the others are still read.
             page.Step3 = PageStep3Status.Failed;
             page.Error = SecretRedact(ex.Message);
-            document.Warnings.Add(new Warning("VlmPageFailed", $"{PageLabel.Text(page.SourceLabel, CultureInfo.CurrentUICulture)}: {page.Error}", page.Index));
+            document.Warnings.Add(new Warning("VlmPageFailed",
+                $"{PageLabel.Text(page.SourceLabel, CultureInfo.CurrentUICulture)}: {page.Error}", page.Index));
             DocumentLog.Write(document, $"page {page.Index} ({page.SourceLabel}): Step3 failed: {page.Error}");
             return new PageOutcome(false, (ex as VlmException)?.Kind ?? VlmFailureKind.Unknown, page.Error);
         }
@@ -360,8 +371,10 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
     internal const int MaxFigureContextCharacters = 2000;
 
     /// <summary>
-    /// Reads the pictures that Step1 saved on a page, one by one (FR-150): each with its own image, at the size it was saved (the side of the
-    /// connection is the limit), and the text around it: the block that holds it and the next block of the page. One picture that fails fails the page.
+    /// Reads the pictures that Step1 saved on a page, one by one (FR-150): each with its own image, at the size it was saved (the side of
+    /// the
+    /// connection is the limit), and the text around it: the block that holds it and the next block of the page. One picture that fails
+    /// fails the page.
     /// </summary>
     private static async Task<(List<FigureReading> Figures, UsageInfo Usage, double? Cost)> ReadPicturesAsync(
         DocumentRecord document, PageRecord page, IReadOnlyList<ReadingPlanner.Picture> pictures, IReadOnlyList<int> effective,
@@ -384,8 +397,10 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
                 throw new VlmException(Loc.T("The picture {0} could not be read.", picture.File));
             }
 
-            // For the drawn shapes of a page, the whole text of the page goes with the image, so that what is already written is not written again.
-            var context = picture.Drawing ? PageContext(document, page, effective) : FigureContext(document, page, picture.Block, effective);
+            // For the drawn shapes of a page, the whole text of the page goes with the image, so that what is already written is not
+            // written again.
+            var context = picture.Drawing ? PageContext(document, page, effective)
+                : FigureContext(document, page, picture.Block, effective);
             var prompt = picture.Drawing
                 ? PromptSupplement.WithSupplement(figurePrompt,
                     Loc.M(
@@ -429,11 +444,13 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
             return joined;
         }
 
-        var cut = char.IsHighSurrogate(joined[MaxFigureContextCharacters - 1]) ? MaxFigureContextCharacters - 1 : MaxFigureContextCharacters;
+        var cut = char.IsHighSurrogate(joined[MaxFigureContextCharacters - 1]) ? MaxFigureContextCharacters - 1
+            : MaxFigureContextCharacters;
         return joined[..cut];
     }
 
-    /// <summary>The text of every block of the page, without the files of the pictures, cut at <see cref="PromptSupplement.MaxPageTextCharacters"/>.</summary>
+    /// <summary>The text of every block of the page, without the files of the pictures, cut at
+    /// <see cref="PromptSupplement.MaxPageTextCharacters"/>.</summary>
     private static string PageContext(DocumentRecord document, PageRecord page, IReadOnlyList<int> effective)
     {
         var joined = string.Join("\n\n", document.Blocks
@@ -444,10 +461,13 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
         return joined.Length <= limit ? joined : joined[..(char.IsHighSurrogate(joined[limit - 1]) ? limit - 1 : limit)];
     }
 
-    /// <summary>What the VLM wrote about a picture, without a fence around it; empty when it answered that it has nothing to add (<c>NONE</c>).</summary>
+    /// <summary>What the VLM wrote about a picture, without a fence around it; empty when it answered that it has nothing to add
+    /// (<c>NONE</c>).</summary>
     /// <remarks>
-    /// A small model may say it in a sentence: "Icons and decorative pictures: NONE". A short answer (at most <see cref="MaxNothingAnswerCharacters"/>
-    /// characters and two lines) whose last line ends with NONE is taken as nothing too. A longer answer is kept, also when a value in it is NONE.
+    /// A small model may say it in a sentence: "Icons and decorative pictures: NONE". A short answer (at most
+    /// <see cref="MaxNothingAnswerCharacters"/>
+    /// characters and two lines) whose last line ends with NONE is taken as nothing too. A longer answer is kept, also when a value in it
+    /// is NONE.
     /// </remarks>
     internal static string FigureAnswer(string answer)
     {
@@ -480,10 +500,12 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
     }
 
     /// <summary>The text of a page for the prompt, and what it says about a table that runs over pages.</summary>
-    /// <param name="Notes">The lines that were put in the text in place of a part that is written on an earlier page: a model may copy them into its answer.</param>
+    /// <param name="Notes">The lines that were put in the text in place of a part that is written on an earlier page: a model may copy them
+    /// into its answer.</param>
     internal sealed record PageTextResult(string Text, PromptSupplement.TableContinuation? Table, IReadOnlyList<string>? Notes = null);
 
-    /// <summary>The answer without the lines that were put in the text of the page (<see cref="PageTextResult.Notes"/>): the Markdown writes its own.</summary>
+    /// <summary>The answer without the lines that were put in the text of the page (<see cref="PageTextResult.Notes"/>): the Markdown
+    /// writes its own.</summary>
     internal static string WithoutNotes(string text, IReadOnlyList<string>? notes)
     {
         if (notes is not { Count: > 0 })
@@ -502,8 +524,10 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
     /// job, cut at <see cref="PromptSupplement.MaxPageTextCharacters"/> (a warning tells when).
     /// </summary>
     /// <remarks>
-    /// With the tables of the VLM, a table that runs over pages is read as one: the page where it starts gets the rows of the later pages after
-    /// its own (the VLM writes them all), and a later page gets a line that tells that its rows are already written (<see cref="ContinuedTables"/>).
+    /// With the tables of the VLM, a table that runs over pages is read as one: the page where it starts gets the rows of the later pages
+    /// after
+    /// its own (the VLM writes them all), and a later page gets a line that tells that its rows are already written
+    /// (<see cref="ContinuedTables"/>).
     /// A code block that runs over pages is read the same way, whatever the choice of the tables.
     /// </remarks>
     internal static PageTextResult PageTextOf(DocumentRecord document, PageRecord page, int maxLines)
@@ -539,13 +563,15 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
             else if (chains.Continuations.TryGetValue(i, out var head) && ContinuedTables.IsCode(block))
             {
                 codeWrittenBefore = effective[head];
-                markdown = "> " + Loc.M("The rest of this code is written with the code on page {0}.", document.MarkdownLanguage, effective[head]);
+                markdown = "> " + Loc.M("The rest of this code is written with the code on page {0}.",
+                    document.MarkdownLanguage, effective[head]);
                 notes.Add(markdown);
             }
             else if (chains.Continuations.TryGetValue(i, out head))
             {
                 writtenBefore = effective[head];
-                markdown = "> " + Loc.M("The rows of this table are written with the table on page {0}.", document.MarkdownLanguage, effective[head]);
+                markdown = "> " + Loc.M("The rows of this table are written with the table on page {0}.",
+                    document.MarkdownLanguage, effective[head]);
                 notes.Add(markdown);
             }
             else
@@ -573,18 +599,22 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
         var cut = char.IsHighSurrogate(joined[limit - 1]) ? limit - 1 : limit;
         document.Warnings.Add(new Warning(
             "PageTextCut",
-            Loc.T("{0}: the text of the page was cut at {1} characters for the prompt.", PageLabel.Text(page.SourceLabel, CultureInfo.CurrentUICulture), limit),
+            Loc.T("{0}: the text of the page was cut at {1} characters for the prompt.",
+                PageLabel.Text(page.SourceLabel, CultureInfo.CurrentUICulture), limit),
             page.Index));
         return new PageTextResult(joined[..cut], table, notes);
     }
 
-    /// <summary>The page where a table starts takes the rows of the later pages: it is read, and whole (not in bands), so that the VLM can write them.</summary>
-    /// <remarks>When Step3 adds to the text of Step1 (FR-150), only a page that is read whole can: the others have the table of Step1.</remarks>
+    /// <summary>The page where a table starts takes the rows of the later pages: it is read, and whole (not in bands), so that the VLM can
+    /// write them.</summary>
+    /// <remarks>When Step3 adds to the text of Step1 (FR-150), only a page that is read whole can: the others have the table of
+    /// Step1.</remarks>
     private static bool CarriesRows(DocumentRecord document, int pageIndex, int maxLines) =>
         document.Pages.FirstOrDefault(p => p.Index == pageIndex) is { ReadsInStep3: true } page
         && BandPlanner.Plan(page.TextLines, maxLines).Count == 0
         && (document.Step3Mode == Step3Mode.Transcribe
-            || ReadingPlanner.For(document, page, DocxPageAssigner.EffectivePages(document.Blocks, document.Pages.Count)).Reading == PageReading.Whole);
+            || ReadingPlanner.For(document, page, DocxPageAssigner.EffectivePages(document.Blocks,
+                document.Pages.Count)).Reading == PageReading.Whole);
 
     private static async Task<VlmResponse> ReadOnceAsync(IVlmReader reader, string prompt, byte[] png, CancellationToken cancellationToken)
     {
@@ -633,7 +663,8 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
         }
 
         static int? Add(IEnumerable<int?> values) => values.Any(v => v.HasValue) ? values.Sum(v => v ?? 0) : null;
-        return new UsageInfo(Add(known.Select(u => u.PromptTokens)), Add(known.Select(u => u.CompletionTokens)), Add(known.Select(u => u.TotalTokens)));
+        return new UsageInfo(Add(known.Select(u => u.PromptTokens)), Add(known.Select(u => u.CompletionTokens)),
+            Add(known.Select(u => u.TotalTokens)));
     }
 
     /// <summary>The total of the pages that reported their usage; unavailable when none did.</summary>

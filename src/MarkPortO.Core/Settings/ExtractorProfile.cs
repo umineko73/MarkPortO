@@ -40,7 +40,8 @@ public sealed class ExtractorProfile
     /// <summary>Name or path of the executable.</summary>
     public string Command { get; set; } = string.Empty;
 
-    /// <summary>One argument for each item. <c>{input}</c>, <c>{outdir}</c> and <c>{output}</c> are replaced (also inside an argument).</summary>
+    /// <summary>One argument for each item. <c>{input}</c>, <c>{outdir}</c> and <c>{output}</c> are replaced (also inside an
+    /// argument).</summary>
     public List<string> Args { get; set; } = [];
 
     public ExtractorOutput Output { get; set; } = ExtractorOutput.File;
@@ -50,10 +51,12 @@ public sealed class ExtractorProfile
     /// <summary>Where the command runs. Empty: the work folder of the document.</summary>
     public string? WorkingDirectory { get; set; }
 
-    /// <summary>Environment variables to add. A value is <c>dpapi:&lt;Base64&gt;</c> when it was entered on the screen, or a hand-written plain value.</summary>
+    /// <summary>Environment variables to add. A value is <c>dpapi:&lt;Base64&gt;</c> when it was entered on the screen, or a hand-written
+    /// plain value.</summary>
     public Dictionary<string, string> Env { get; set; } = [];
 
-    /// <summary>The command sends the content of the document outside the PC (a service in the cloud). It runs only with a consent.</summary>
+    /// <summary>The command sends the content of the document outside the PC (a service in the cloud). It runs only with a
+    /// consent.</summary>
     public bool SendsExternally { get; set; }
 
     /// <summary>The consent to send documents outside (the same notice as for the VLM). Null: not given.</summary>
@@ -62,7 +65,8 @@ public sealed class ExtractorProfile
     public const int DefaultTimeoutSeconds = 300;
 }
 
-/// <summary>The extractor (a name in <see cref="AppSettings.Extractors"/>) for each kind of file; empty is the built-in one (FR-111).</summary>
+/// <summary>The extractor (a name in <see cref="AppSettings.Extractors"/>) for each kind of file; empty is the built-in one
+/// (FR-111).</summary>
 public sealed class ExtractorChoice
 {
     public string Docx { get; set; } = string.Empty;

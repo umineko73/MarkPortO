@@ -71,12 +71,15 @@ public sealed class ConnectionChecker(VlmClient client, ConnectionProfile connec
         var code = _codeFactory();
         try
         {
-            var answer = await client.ChatAsync(ImagePrompt, TestImageFactory.Create(code), maxTokens: ImageCheckMaxTokens, cancellationToken).ConfigureAwait(false);
+            var answer = await client.ChatAsync(ImagePrompt, TestImageFactory.Create(code), maxTokens: ImageCheckMaxTokens,
+                cancellationToken).ConfigureAwait(false);
             if (answer.Truncated && string.IsNullOrWhiteSpace(answer.Text))
             {
                 return new CheckResult(
                     false,
-                    Loc.T("The answer was cut off at the token limit ({0}) before it came. This may be a model that thinks before answering, with a very long thinking part.", ImageCheckMaxTokens));
+                    Loc.T(
+                        "The answer was cut off at the token limit ({0}) before it came. This may be a model that thinks before answering, with a very long thinking part.",
+                        ImageCheckMaxTokens));
             }
 
             var read = new string(answer.Text.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
@@ -84,7 +87,8 @@ public sealed class ConnectionChecker(VlmClient client, ConnectionProfile connec
                 ? new CheckResult(true, Loc.T("The image was read. The model '{0}' can analyze images.", connection.Model))
                 : new CheckResult(
                     false,
-                    Loc.T("The content of the image could not be read (answer: '{0}'). The model may not be able to analyze images.", Shorten(answer.Text)));
+                    Loc.T("The content of the image could not be read (answer: '{0}'). The model may not be able to analyze images.",
+                        Shorten(answer.Text)));
         }
         catch (VlmException ex) when (ex.Status is { } status && (int)status is >= 400 and < 500 && !ex.IsAuthenticationFailure
                                      && status is not (HttpStatusCode.NotFound or HttpStatusCode.TooManyRequests))
@@ -102,7 +106,8 @@ public sealed class ConnectionChecker(VlmClient client, ConnectionProfile connec
         try
         {
             await client.ChatAsync("ping", png: null, maxTokens: 1, cancellationToken).ConfigureAwait(false);
-            return new CheckResult(true, Loc.T("Connected (this server does not list its models, so whether the model exists could not be checked)."));
+            return new CheckResult(true,
+                Loc.T("Connected (this server does not list its models, so whether the model exists could not be checked)."));
         }
         catch (VlmException ex)
         {

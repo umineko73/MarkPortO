@@ -35,7 +35,8 @@ public sealed partial class MainViewModel
     /// Looks in the output folder for the earlier run (FR-013e). It decides whether "resume" and "retry failed only" can be
     /// pressed and, when <paramref name="showFiles"/> is set, shows the files of that run in the list.
     /// </summary>
-    /// <param name="inputsChanged">The inputs changed (or the screen starts): the output folder may follow the first input (FR-156).</param>
+    /// <param name="inputsChanged">The inputs changed (or the screen starts): the output folder may follow the first input
+    /// (FR-156).</param>
     private async Task RefreshPreviousAsync(bool showFiles, bool appendToStatus = false, Guid? jobId = null, bool inputsChanged = false)
     {
         var version = ++_scanVersion;
@@ -45,7 +46,8 @@ public sealed partial class MainViewModel
         IsRefreshingFiles = true;
         try
         {
-            await WhileWaitingAsync(() => UiText.Get("Busy_ReadingFiles"), () => RefreshPreviousCoreAsync(version, showFiles, appendToStatus, jobId, inputsChanged));
+            await WhileWaitingAsync(() => UiText.Get("Busy_ReadingFiles"), ()
+                => RefreshPreviousCoreAsync(version, showFiles, appendToStatus, jobId, inputsChanged));
         }
         finally
         {
@@ -78,7 +80,8 @@ public sealed partial class MainViewModel
 
         var settings = _store.Current;
         IReadOnlyList<DocumentKind> types = [.. settings.Input.Types];
-        var (recurse, layout, step2, step3) = (settings.Input.Recurse, settings.Output.FolderLayout, settings.Steps.Step2, settings.Steps.Step3);
+        var (recurse, layout, step2, step3) = (settings.Input.Recurse, settings.Output.FolderLayout,
+            settings.Steps.Step2, settings.Steps.Step3);
 
         // The run of the inputs of the screen (FR-130). Without a run to resume or retry, the newest run that finished is shown (FR-129).
         // "other": the output folder has a run of other inputs that can be resumed; it is not shown, but the status tells where to find it.
@@ -108,7 +111,8 @@ public sealed partial class MainViewModel
     /// FR-156, FR-158: the output folder follows the first input, and the conditions follow its record. Returns the output folder (it may
     /// be null, as settings.json may say), and whether this refresh is still current: not when a newer one has begun (or a run) meanwhile.
     /// </summary>
-    private async Task<(bool Current, string Folder)> FollowTheFirstInputAsync(int version, string folder, IReadOnlyList<string> inputs, bool inputsChanged, List<string> notes)
+    private async Task<(bool Current, string Folder)> FollowTheFirstInputAsync(int version, string folder,
+        IReadOnlyList<string> inputs, bool inputsChanged, List<string> notes)
     {
         // FR-156: the first input, and the output folder it was converted into.
         var history = _store.Current.History;
@@ -184,7 +188,8 @@ public sealed partial class MainViewModel
         return (true, folder);
     }
 
-    /// <summary>The run of these inputs to resume or retry, else the newest that finished, and whether a run of other inputs can be resumed.</summary>
+    /// <summary>The run of these inputs to resume or retry, else the newest that finished, and whether a run of other inputs can be
+    /// resumed.</summary>
     private static (PreviousRun? Run, PreviousRun? Finished, bool Other) FindRuns(string folder, IReadOnlyList<string> inputs, Guid? jobId)
     {
         if (jobId is { } id)
@@ -288,7 +293,8 @@ public sealed partial class MainViewModel
         }
     }
 
-    /// <summary>Shows the text, after the one shown when <paramref name="appendToStatus"/> is set (and something else than "ready" is shown).</summary>
+    /// <summary>Shows the text, after the one shown when <paramref name="appendToStatus"/> is set (and something else than "ready" is
+    /// shown).</summary>
     private void SetStatusAfter(Func<string> text, bool appendToStatus)
     {
         var before = _statusSource;
@@ -299,7 +305,8 @@ public sealed partial class MainViewModel
     /// <summary>
     /// Opens files of the window of past outputs (FR-121, FR-128): their source files become the inputs, their earlier conversions fill the
     /// list of files, and the output folder of the screen becomes <paramref name="outputRoot"/>. Nothing is converted; the user starts it.
-    /// When <paramref name="resumeJobId"/> is given (one file whose run can be resumed), that run is "the previous conversion", so that "resume"
+    /// When <paramref name="resumeJobId"/> is given (one file whose run can be resumed), that run is "the previous conversion", so that
+    /// "resume"
     /// and "retry failed only" work on it. Returns false when a conversion is running.
     /// </summary>
     public async Task<bool> OpenPastAsync(string outputRoot, IReadOnlyList<DocumentRecord> documents, Guid? resumeJobId = null)
@@ -343,7 +350,8 @@ public sealed partial class MainViewModel
         await WhileWaitingAsync(() => UiText.Get("Busy_ReadingFiles"), async () => run = await Task.Run(() =>
         {
             var store = new StateStore(outputRoot);
-            return resumeJobId is { } id && store.LoadJob(id) is { } job ? PreviousRunFinder.ForJob(store, job) : PreviousRunFinder.Find(outputRoot);
+            return resumeJobId is { } id && store.LoadJob(id) is { } job ? PreviousRunFinder.ForJob(store, job)
+                : PreviousRunFinder.Find(outputRoot);
         }));
         if (version != _scanVersion || IsRunning)
         {
@@ -357,8 +365,10 @@ public sealed partial class MainViewModel
             var opened = UiText.Get("Status_PastOpened", count);
             return run switch
             {
-                { CanResume: true } => opened + " / " + UiText.Get("Status_Previous_Resume", run.DoneCount, run.FailedCount, run.UnfinishedCount),
-                { CanRetryFailed: true } => opened + " / " + UiText.Get("Status_Previous_Retry", run.DoneCount, run.FailedCount, run.UnfinishedCount),
+                { CanResume: true } => opened + " / " + UiText.Get("Status_Previous_Resume", run.DoneCount,
+                    run.FailedCount, run.UnfinishedCount),
+                { CanRetryFailed: true } => opened + " / " + UiText.Get("Status_Previous_Retry", run.DoneCount,
+                    run.FailedCount, run.UnfinishedCount),
                 _ => opened,
             };
         });
@@ -371,7 +381,8 @@ public sealed partial class MainViewModel
         var done = result.Documents.Count(d => d.IsDone());
         var failed = result.Documents.Count(d => d.IsFailed());
         var rest = result.Documents.Count - done - failed;
-        var head = result.WasInterrupted ? UiText.Get("Status_Head_Interrupted") : failed > 0 ? UiText.Get("Status_Head_DoneWithFailures") : UiText.Get("Status_Head_Done");
+        var head = result.WasInterrupted ? UiText.Get("Status_Head_Interrupted")
+            : failed > 0 ? UiText.Get("Status_Head_DoneWithFailures") : UiText.Get("Status_Head_Done");
         var summary = UiText.Get("Status_Summary", head, done, failed, rest, result.Job.OutputRoot);
         return result.WasInterrupted && result.Job.StopReason is { } reason ? summary + " " + reason : summary;
     }
@@ -412,7 +423,8 @@ public sealed partial class MainViewModel
     public int FinishedCount => Files.Count(f => f.IsFinished);
 
     /// <summary>The bar of the progress is shown while a run goes on.</summary>
-    public System.Windows.Visibility ProgressVisibility => IsRunning && Files.Count > 0 ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+    public System.Windows.Visibility ProgressVisibility
+        => IsRunning && Files.Count > 0 ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
 
     /// <summary>"3 / 15": the files finished and the files of the run.</summary>
     public string ProgressText => $"{FinishedCount} / {Files.Count}";

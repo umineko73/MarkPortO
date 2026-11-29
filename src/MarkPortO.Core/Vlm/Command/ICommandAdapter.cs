@@ -18,7 +18,8 @@ using MarkPortO.Core.Settings;
 
 namespace MarkPortO.Core.Vlm.Command;
 
-/// <summary>One page (or band) to read: the prompt, the image file and the folder the command runs in. No image file: the prompt only (the connection check).</summary>
+/// <summary>One page (or band) to read: the prompt, the image file and the folder the command runs in. No image file: the prompt only (the
+/// connection check).</summary>
 public sealed record CommandJob(string Prompt, string? ImagePath, string WorkDirectory, string Model, string Effort);
 
 /// <summary>How to call the command for a job (FR-044).</summary>
@@ -31,7 +32,8 @@ public sealed record CommandInvocation(
 
 public sealed record CommandAnswer(string Text, UsageInfo Usage, double? CostUsd);
 
-/// <summary>What was found in the output: the answer, or the message of the command about what went wrong. Both null: nothing usable.</summary>
+/// <summary>What was found in the output: the answer, or the message of the command about what went wrong. Both null: nothing
+/// usable.</summary>
 public sealed record ParsedOutput(CommandAnswer? Answer, string? Error);
 
 /// <summary>The form in which one command is called and its output is read (<c>contracts/vlm-command.md</c>).</summary>
@@ -97,7 +99,8 @@ internal static class AdapterSupport
               ?? $"exit code {result.ExitCode}";
 
     public static int? Int(System.Text.Json.Nodes.JsonNode? node) =>
-        node is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<long>(out var number) ? (int)Math.Min(number, int.MaxValue) : null;
+        node is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<long>(out var number)
+            ? (int)Math.Min(number, int.MaxValue) : null;
 
     public static double? Double(System.Text.Json.Nodes.JsonNode? node) =>
         node is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<double>(out var number) ? number : null;

@@ -55,7 +55,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
 
         public List<SheetInfo?> Sheets { get; } = [];
 
-        /// <summary>How many times the DPI is raised for a page (0-based index in <see cref="Pdf"/>); a page that is not in it has the DPI as it is.</summary>
+        /// <summary>How many times the DPI is raised for a page (0-based index in <see cref="Pdf"/>); a page that is not in it has the DPI
+        /// as it is.</summary>
         public Dictionary<int, double> DpiFactors { get; } = [];
 
         /// <summary>Blocks as 1-based output page numbers are not known for docx until the PDF text is read.</summary>
@@ -131,10 +132,12 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 string? PageImage(int index) => document.Pages.FirstOrDefault(p => p.Index == index) is { ImageFile.Length: > 0 } page
                     ? Path.Combine(document.OutputFolder, page.ImageFile.Replace('/', Path.DirectorySeparatorChar))
                     : null;
-                DocumentLog.Write(document, [.. layout.Pictures.Skipped, .. PictureFiles.Write(document.OutputFolder, document.Blocks, document.Pages.Count, layout.Pictures, PageImage)]);
+                DocumentLog.Write(document, [.. layout.Pictures.Skipped,
+                    .. PictureFiles.Write(document.OutputFolder, document.Blocks, document.Pages.Count, layout.Pictures, PageImage)]);
             }
 
-            // The pages (and their images) are made as always, for Step2, Step3 and the preview; the Markdown is the one of the extractor (FR-112).
+            // The pages (and their images) are made as always, for Step2, Step3 and the preview; the Markdown is the one of the extractor
+            // (FR-112).
             if (context.ExtractorFor(document.Kind) is { } extractor)
             {
                 await ExtractAsync(document, extractor, workDirectory, context.Options.Step3, cancellationToken).ConfigureAwait(false);
@@ -146,7 +149,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
             context.Save(document);
             DocumentLog.Write(document, [
                 .. document.Warnings.Select(w => $"warning {w.Code}: {w.Message}"),
-                $"Step1 done: {document.Pages.Count} pages, {started.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture)} s ({document.Converter})",
+                $"Step1 done: {document.Pages.Count} pages, {started.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture)}"
+                    + $" s ({document.Converter})",
             ]);
         }
         catch (OperationCanceledException)
@@ -161,7 +165,9 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
             document.Step1 = StepStatus.Failed;
             document.Error = new DocumentError(1, ex.Message);
             context.Save(document);
-            DocumentLog.Write(document, $"Step1 failed after {started.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture)} s: {ex.GetType().Name}: {ex.Message}");
+            DocumentLog.Write(document,
+                $"Step1 failed after {started.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture)} s: {ex.GetType().Name}: "
+                + $"{ex.Message}");
             context.Logger.LogWarning("Step 1 failed for {Source}: {Message}", document.SourcePath, ex.Message);
             throw;
         }
@@ -171,7 +177,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         }
     }
 
-    /// <summary>The program that made the Markdown: MarkPortO and its version, then the extractor, or the engine that made the PDF (not for a PDF file, which needs none).</summary>
+    /// <summary>The program that made the Markdown: MarkPortO and its version, then the extractor, or the engine that made the PDF (not for
+    /// a PDF file, which needs none).</summary>
     private static string ConverterText(DocumentRecord document, JobContext context)
     {
         var text = "MarkPortO " + AppVersion.Current;
@@ -180,34 +187,46 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
             return text + "; extractor: " + document.Extractor;
         }
 
-        return document.Kind != DocumentKind.Pdf && context.Engine.Describe(document.Kind) is { Length: > 0 } engine ? text + "; engine: " + engine : text;
+        return document.Kind != DocumentKind.Pdf && context.Engine.Describe(document.Kind) is { Length: > 0 } engine
+            ? text + "; engine: " + engine : text;
     }
 
     // ---- an extractor: an external command writes the Markdown of the whole document, without pages (FR-110 to FR-112) ----
 
-    /// <param name="step3">Step3 reads the pages: a command that gives no text (a scanned PDF) does not stop the document, the VLM reads it.</param>
-    private static async Task ExtractAsync(DocumentRecord document, ExtractorProfile extractor, string workDirectory, bool step3, CancellationToken cancellationToken)
+    /// <param name="step3">Step3 reads the pages: a command that gives no text (a scanned PDF) does not stop the document, the VLM reads
+    /// it.</param>
+    private static async Task ExtractAsync(DocumentRecord document, ExtractorProfile extractor, string workDirectory,
+        bool step3, CancellationToken cancellationToken)
     {
-        var note = "> " + Loc.M("This Markdown was written by the extractor `{0}`. It has no page marks and no references to the page images.", document.MarkdownLanguage, extractor.Name);
+        var note = "> "
+            + Loc.M("This Markdown was written by the extractor `{0}`. It has no page marks and no references to the page images.",
+            document.MarkdownLanguage, extractor.Name);
         var name = Path.GetFileNameWithoutExtension(document.SourcePath);
         ExtractorResult result;
         try
         {
-            result = await ExtractorRunner.RunAsync(extractor, document.SourcePath, Path.Combine(workDirectory, "extractor"), cancellationToken).ConfigureAwait(false);
+            result = await ExtractorRunner.RunAsync(extractor, document.SourcePath, Path.Combine(workDirectory, "extractor"),
+                cancellationToken).ConfigureAwait(false);
         }
         catch (ExtractorException ex) when (ex.GaveNoText && step3)
         {
-            // The pages and their images are made; the VLM reads them into the file of the VLM results, as for any document of an extractor.
-            var empty = "> " + Loc.M("The extractor `{0}` gave no text (a scanned document?). The text comes only from the VLM (Step3).", document.MarkdownLanguage, extractor.Name);
-            AtomicFile.WriteAllText(Path.Combine(document.OutputFolder, MarkdownRenderer.MarkdownFileName(name)), note + "\n\n" + empty + "\n");
-            document.Warnings.Add(new Warning("ExtractorNoText", Loc.T("The extractor '{0}' gave no text (a scanned document?). The text comes only from the VLM (Step3).", extractor.Name)));
+            // The pages and their images are made; the VLM reads them into the file of the VLM results, as for any document of an
+            // extractor.
+            var empty = "> " + Loc.M("The extractor `{0}` gave no text (a scanned document?). The text comes only from the VLM (Step3).",
+                document.MarkdownLanguage, extractor.Name);
+            AtomicFile.WriteAllText(Path.Combine(document.OutputFolder, MarkdownRenderer.MarkdownFileName(name)),
+                note + "\n\n" + empty + "\n");
+            document.Warnings.Add(new Warning("ExtractorNoText", Loc.T(
+                "The extractor '{0}' gave no text (a scanned document?). The text comes only from the VLM (Step3).", extractor.Name)));
             document.Extractor = extractor.Name;
             return;
         }
 
-        AtomicFile.WriteAllText(Path.Combine(document.OutputFolder, MarkdownRenderer.MarkdownFileName(name)), note + "\n\n" + result.Markdown.TrimEnd() + "\n");
+        AtomicFile.WriteAllText(Path.Combine(document.OutputFolder, MarkdownRenderer.MarkdownFileName(name)),
+            note + "\n\n" + result.Markdown.TrimEnd() + "\n");
 
-        // The other files of the command (the pictures that the Markdown refers to) go to the output folder with the same relative paths; nothing is overwritten.
+        // The other files of the command (the pictures that the Markdown refers to) go to the output folder with the same relative paths;
+        // nothing is overwritten.
         foreach (var file in Directory.EnumerateFiles(result.OutputFolder, "*", SearchOption.AllDirectories))
         {
             if (string.Equals(file, result.MarkdownFile, StringComparison.OrdinalIgnoreCase))
@@ -250,7 +269,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         // A shape belongs to the page of the paragraph it is anchored in (its index is a place in the blocks as they were read).
         var effective = DocxPageAssigner.EffectivePages([.. blocks.Select(b => b.Block)], pageTexts.Count);
 
-        // The drawings that are cut out are put on their pages before the tables are cut (a drawing found is no longer read from the page image).
+        // The drawings that are cut out are put on their pages before the tables are cut (a drawing found is no longer read from the page
+        // image).
         PlaceDocxCrops(document, layout, content, effective, pdf, pageTexts.Count);
         MarkDocxCrosses(document, layout, content, effective, pdf, pageTexts.Count);
 
@@ -309,7 +329,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         {
             layout.Warnings.Add(new Warning(
                 "PdfNoText",
-                Loc.T("{0} of {1} pages have no text layer (a scanned page?). Their text comes only from the VLM (Step3).", withoutText, pageCount)));
+                Loc.T("{0} of {1} pages have no text layer (a scanned page?). Their text comes only from the VLM (Step3).",
+                    withoutText, pageCount)));
         }
 
         return layout;
@@ -322,7 +343,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         var document = work.Document;
         var includeHidden = work.Context.Options.IncludeHiddenSlides;
         var layout = new Layout { Pictures = NewPictureCollector(work) };
-        var slides = PptxReader.Read(document.SourcePath, includeHidden, work.Context.Options.IncludeOffSlideText, work.Context.Options.Emphasis, layout.Pictures);
+        var slides = PptxReader.Read(document.SourcePath, includeHidden, work.Context.Options.IncludeOffSlideText,
+            work.Context.Options.Emphasis, layout.Pictures);
         if (slides.Count == 0)
         {
             layout.Warnings.Add(new Warning("EmptyDocument", Loc.T("The presentation has no slides to convert.")));
@@ -369,7 +391,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
     {
         var document = work.Document;
         var layout = new Layout { Pictures = NewPictureCollector(work) };
-        var sheets = XlsxReader.Read(document.SourcePath, work.Context.Options.IncludeHiddenSheets, work.Context.Options.Emphasis, layout.Pictures);
+        var sheets = XlsxReader.Read(document.SourcePath, work.Context.Options.IncludeHiddenSheets,
+            work.Context.Options.Emphasis, layout.Pictures);
         var verdicts = XlsxCrossExtractor.Evaluate(document.SourcePath, sheets);
 
         var unitNumber = 0;
@@ -391,7 +414,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                     layout.Pdf.Add(new PdfPageRef(pdf, i));
                     layout.Labels.Add(PageLabel.Sheet(sheet.Name));
                     layout.Sheets.Add(new SheetInfo(sheet.Name, unit.ColumnRange, unit.Part, unit.PartCount));
-                    if (work.Context.Options.ExcelRange != ExcelRange.PrintArea && ExcelUnitPlanner.DpiFactor(sheet, unit, work.Context.Options.ExcelRange) is var factor and > 1.0)
+                    if (work.Context.Options.ExcelRange != ExcelRange.PrintArea
+                        && ExcelUnitPlanner.DpiFactor(sheet, unit, work.Context.Options.ExcelRange) is var factor and > 1.0)
                     {
                         layout.DpiFactors[layout.Pdf.Count - 1] = factor;
                     }
@@ -405,18 +429,22 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
 
                 if (pdfPages > 0)
                 {
-                    // A long sheet is printed on several pages, one below the other: the rows are put on the page they are on, so that each page has the
-                    // table of its own rows (the text sent with the image of the page), and the Markdown of the document joins them again (FR-090).
+                    // A long sheet is printed on several pages, one below the other: the rows are put on the page they are on, so that each
+                    // page has the
+                    // table of its own rows (the text sent with the image of the page), and the Markdown of the document joins them again
+                    // (FR-090).
                     int[]? rowPages = null;
                     if (pdfPages > 1)
                     {
                         try
                         {
-                            rowPages = ExcelRowPages.Assign(sheet, unit.FromColumnIndex, unit.ToColumnIndex, PdfTextExtractor.GetPageTexts(pdf));
+                            rowPages = ExcelRowPages.Assign(sheet, unit.FromColumnIndex, unit.ToColumnIndex,
+                                PdfTextExtractor.GetPageTexts(pdf));
                         }
                         catch (Exception ex) when (ex is not OperationCanceledException)
                         {
-                            work.Context.Logger.LogWarning("The pages of the rows of '{Sheet}' could not be found: {Message}", sheet.Name, ex.Message);
+                            work.Context.Logger.LogWarning("The pages of the rows of '{Sheet}' could not be found: {Message}",
+                                sheet.Name, ex.Message);
                         }
                     }
 
@@ -438,7 +466,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 {
                     layout.Warnings.Add(new Warning(
                         "SheetSplit",
-                        Loc.T("The sheet '{0}' has too many columns for one image and was split into {1} parts.", sheet.Name, unit.PartCount)));
+                        Loc.T("The sheet '{0}' has too many columns for one image and was split into {1} parts.",
+                            sheet.Name, unit.PartCount)));
                 }
             }
         }
@@ -454,7 +483,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
     // ---- common ----
 
     /// <summary>
-    /// A collector of the pictures when they are saved (FR-133, FR-135): not when an extractor writes the Markdown (FR-110). A metafile is drawn at
+    /// A collector of the pictures when they are saved (FR-133, FR-135): not when an extractor writes the Markdown (FR-110). A metafile is
+    /// drawn at
     /// the DPI of the page images (FR-134).
     /// </summary>
     private static PictureCollector? NewPictureCollector(DocumentWork work, bool shapes = true)
@@ -467,7 +497,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
     }
 
     /// <summary>
-    /// Moves the worked-out places of the drawn shapes of the sheets onto the shapes as the PDF of their pages draws them (FR-136): the engine draws
+    /// Moves the worked-out places of the drawn shapes of the sheets onto the shapes as the PDF of their pages draws them (FR-136): the
+    /// engine draws
     /// the columns and the rows a little differently from what their widths and heights say. A place that is not found in the PDF is kept.
     /// </summary>
     private static void SnapSheetShapes(DocumentRecord document, Layout layout)
@@ -509,7 +540,9 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
                 {
                     opened[reference.PdfPath] = null; // not readable: the worked-out places are used
-                    DocumentLog.Write(document, $"page {index + 1}: the drawing of the shapes could not be read from the PDF ({ex.GetType().Name}); the worked-out place is used");
+                    DocumentLog.Write(document,
+                        $"page {index + 1}: the drawing of the shapes could not be read from the PDF ({ex.GetType().Name}"
+                        + $"); the worked-out place is used");
                 }
             }
         }
@@ -523,14 +556,20 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
     }
 
     /// <summary>
-    /// Puts the drawings of a docx that are cut out (FR-136) on their pages. A drawing is on one of the pages of its paragraph (<see cref="ShapePages"/>):
-    /// the first page of them where it is found. A drawing that the document places on the page is found where drawn things fill its place, other than
-    /// the drawings found before (<see cref="PdfShapeSnap.Fills"/>). One that follows its paragraph is looked for in the PDF near the text of the
-    /// paragraph (<see cref="PdfShapeSnap.FindDown"/>, <see cref="PdfTextPlace"/>). A drawing that is not found for sure is not cut out: the pictures that
-    /// are in it are written in its place (<see cref="CollectedPicture.Fallback"/>). When all the drawings of a paragraph are found, Step3 does not read
+    /// Puts the drawings of a docx that are cut out (FR-136) on their pages. A drawing is on one of the pages of its paragraph
+    /// (<see cref="ShapePages"/>):
+    /// the first page of them where it is found. A drawing that the document places on the page is found where drawn things fill its place,
+    /// other than
+    /// the drawings found before (<see cref="PdfShapeSnap.Fills"/>). One that follows its paragraph is looked for in the PDF near the text
+    /// of the
+    /// paragraph (<see cref="PdfShapeSnap.FindDown"/>, <see cref="PdfTextPlace"/>). A drawing that is not found for sure is not cut out:
+    /// the pictures that
+    /// are in it are written in its place (<see cref="CollectedPicture.Fallback"/>). When all the drawings of a paragraph are found, Step3
+    /// does not read
     /// them again from the page image (FR-150).
     /// </summary>
-    private static void PlaceDocxCrops(DocumentRecord document, Layout layout, DocxContent content, IReadOnlyList<int> effective, string pdfPath, int pageCount)
+    private static void PlaceDocxCrops(DocumentRecord document, Layout layout, DocxContent content,
+        IReadOnlyList<int> effective, string pdfPath, int pageCount)
     {
         if (layout.Pictures is not { CutShapes: true } pictures || !content.Shapes.Any(s => s.Crops is { Count: > 0 }))
         {
@@ -578,8 +617,10 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 return read;
             }
 
-            var taken = new Dictionary<int, List<ShapeArea>>(); // the places of the drawings found on a page: another drawing is not looked for there
-            var cutOut = new List<(DocxCrop Crop, ShapeArea Area)>(); // the drawings of paragraphs (not of cells) that were found, in the order of the document
+            var taken = new Dictionary<int, List<ShapeArea>>();
+            // the places of the drawings found on a page: another drawing is not looked for there
+            var cutOut = new List<(DocxCrop Crop, ShapeArea Area)>();
+            // the drawings of paragraphs (not of cells) that were found, in the order of the document
             List<ShapeArea> Taken(int number) => taken.TryGetValue(number, out var list) ? list : taken[number] = [];
 
             for (var s = 0; s < content.Shapes.Count; s++)
@@ -594,7 +635,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                     pictures.SetArea(crop.Mark, area);
                     if (area is null)
                     {
-                        DocumentLog.Write(document, $"page {host}: a drawing is not found on its page in the PDF; it is not cut out, and the pictures in it are written as they are");
+                        DocumentLog.Write(document,
+                            $"page {host}: a drawing is not found on its page in the PDF; it is not cut out, and the pictures in it are written as they are");
                         continue;
                     }
 
@@ -621,7 +663,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
 
             if (pictures.GroupShapes)
             {
-                JoinNear(document, pictures, cutOut, number => PageOf(number) is { } read ? (read.Width, read.Height) : (210 / 25.4 * 72, 297 / 25.4 * 72));
+                JoinNear(document, pictures, cutOut, number
+                    => PageOf(number) is { } read ? (read.Width, read.Height) : (210 / 25.4 * 72, 297 / 25.4 * 72));
             }
 
             ShapeArea? Place(DocxShapes shapes, DocxCrop crop, int host, int[] candidates)
@@ -635,7 +678,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
 
                     foreach (var number in candidates)
                     {
-                        if (PageOf(number) is { } page && Safe(() => PdfShapeSnap.Fills(page.Drawn, page.Width, page.Height, placed, ShapeAreas.SheetRoomPoints, Taken(number))))
+                        if (PageOf(number) is { } page && Safe(()
+                            => PdfShapeSnap.Fills(page.Drawn, page.Width, page.Height, placed, ShapeAreas.SheetRoomPoints, Taken(number))))
                         {
                             return placed with { Page = number };
                         }
@@ -656,8 +700,10 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                         continue;
                     }
 
-                    // How far down the drawing is meant to be: from the top of its paragraph (or the end of the block before it), or on the page. On a
-                    // page after that of the paragraph, it is not known (where the paragraph went on to): it is found only where it is alone.
+                    // How far down the drawing is meant to be: from the top of its paragraph (or the end of the block before it), or on the
+                    // page. On a
+                    // page after that of the paragraph, it is not known (where the paragraph went on to): it is found only where it is
+                    // alone.
                     double? expected = crop.FollowsParagraph
                         ? (number == host ? AnchorTop(shapes, page.Text) : null) is { } anchor ? anchor + crop.Top : null
                         : crop.Top;
@@ -675,7 +721,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
 
             double? AnchorTop(DocxShapes shapes, PdfTextPlace text) =>
                 shapes.AnchorText is { } own ? text.TopOf(own)
-                : shapes.HostBlockIndex >= 0 && content.Blocks[shapes.HostBlockIndex].SearchText is { Length: > 0 } before ? text.BottomOfEnd(before)
+                : shapes.HostBlockIndex >= 0 && content.Blocks[shapes.HostBlockIndex].SearchText is { Length: > 0 } before
+                    ? text.BottomOfEnd(before)
                 : null;
         }
         finally
@@ -709,47 +756,59 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
     }
 
     /// <summary>
-    /// "Group nearby shapes" (FR-136): the drawings found on a page that are together by <see cref="ShapeGrouping"/> (as on a slide and a sheet) are
+    /// "Group nearby shapes" (FR-136): the drawings found on a page that are together by <see cref="ShapeGrouping"/> (as on a slide and a
+    /// sheet) are
     /// one picture. A diagram is often drawn with shapes anchored in several paragraphs, each found
-    /// apart. The first of them in the document is the picture of all, with the place around them all; the others write nothing (their pictures are
+    /// apart. The first of them in the document is the picture of all, with the place around them all; the others write nothing (their
+    /// pictures are
     /// written in the place of the first if it cannot be cut out).
     /// </summary>
-    private static void JoinNear(DocumentRecord document, PictureCollector pictures, List<(DocxCrop Crop, ShapeArea Area)> cutOut, Func<int, (double Width, double Height)> sizeOf)
+    private static void JoinNear(DocumentRecord document, PictureCollector pictures, List<(DocxCrop Crop, ShapeArea Area)> cutOut,
+        Func<int, (double Width, double Height)> sizeOf)
     {
         foreach (var page in cutOut.GroupBy(c => c.Area.Page))
         {
             var items = page.ToList();
             var height = sizeOf(page.Key ?? 1).Height;
-            var groups = ShapeGrouping.Groups([.. items.Select(i => (i.Area.Top * height, (i.Area.Top + i.Area.Height) * height))], pictures.GroupGapPoints)
+            var groups = ShapeGrouping.Groups([.. items.Select(i => (i.Area.Top * height, (i.Area.Top + i.Area.Height) * height))],
+                pictures.GroupGapPoints)
                 .Select(g => g.Select(i => items[i]).ToList());
             foreach (var group in groups.Where(g => g.Count > 1))
             {
                 var ordered = group.OrderBy(g => cutOut.IndexOf(g)).ToList();
                 var left = ordered.Min(g => g.Area.Left);
                 var top = ordered.Min(g => g.Area.Top);
-                var all = new ShapeArea(left, top, ordered.Max(g => g.Area.Left + g.Area.Width) - left, ordered.Max(g => g.Area.Top + g.Area.Height) - top, page.Key);
+                var all = new ShapeArea(left, top, ordered.Max(g => g.Area.Left + g.Area.Width) - left,
+                    ordered.Max(g => g.Area.Top + g.Area.Height) - top, page.Key);
                 var first = ordered[0].Crop.Mark;
                 pictures.SetArea(first, all);
-                pictures.SetFallback(first, string.Join("\n\n", ordered.Select(g => pictures.Pictures[PictureCollector.NumberOf(g.Crop.Mark)].Fallback).OfType<string>()));
+                pictures.SetFallback(first, string.Join("\n\n", ordered.Select(g
+                    => pictures.Pictures[PictureCollector.NumberOf(g.Crop.Mark)].Fallback).OfType<string>()));
                 foreach (var (crop, _) in ordered.Skip(1))
                 {
                     pictures.SetArea(crop.Mark, null);
                     pictures.SetFallback(crop.Mark, null);
                 }
 
-                DocumentLog.Write(document, $"page {page.Key}: {ordered.Count} drawings near each other are one picture at {Describe(all)}");
+                DocumentLog.Write(document,
+                    $"page {page.Key}: {ordered.Count} drawings near each other are one picture at {Describe(all)}");
             }
         }
     }
 
     /// <summary>
-    /// The pages that the shapes of a paragraph can be on (1-based, first and last): in a table, the page of their row; in a paragraph with text, the
-    /// pages of the paragraph; in a paragraph without text, from the last page of the block before it to the first page of the next block with text
+    /// The pages that the shapes of a paragraph can be on (1-based, first and last): in a table, the page of their row; in a paragraph with
+    /// text, the
+    /// pages of the paragraph; in a paragraph without text, from the last page of the block before it to the first page of the next block
+    /// with text
     /// (empty paragraphs, which have no block, can fill pages in between).
     /// </summary>
-    /// <param name="wholeRow">In a table, every page the row can be on (from its page to that of the next row), not only the page where it begins: a
-    /// "×" anchored in a later paragraph of a cell is drawn where that paragraph is (the "×" check; a cut-out keeps the page of the row).</param>
-    internal static (int First, int Last) ShapePages(DocxContent content, IReadOnlyList<int> effective, int pageCount, DocxShapes shapes, bool wholeRow = false)
+    /// <param name="wholeRow">In a table, every page the row can be on (from its page to that of the next row), not only the page where it
+    /// begins: a
+    /// "×" anchored in a later paragraph of a cell is drawn where that paragraph is (the "×" check; a cut-out keeps the page of the
+    /// row).</param>
+    internal static (int First, int Last) ShapePages(DocxContent content, IReadOnlyList<int> effective,
+        int pageCount, DocxShapes shapes, bool wholeRow = false)
     {
         var count = Math.Max(1, pageCount);
         int Clamp(int page) => Math.Clamp(page, 1, count);
@@ -787,22 +846,30 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         }
 
         // The next block that has text, found in the PDF: a cut-out picture after the paragraph has no page of its own yet.
-        var after = Enumerable.Range(index + 1, Math.Max(0, content.Blocks.Count - index - 1)).FirstOrDefault(i => content.Blocks[i].SearchText.Length > 0, -1);
+        var after = Enumerable.Range(index + 1, Math.Max(0, content.Blocks.Count - index - 1)).FirstOrDefault(i
+            => content.Blocks[i].SearchText.Length > 0, -1);
         var next = after >= 0 && after < effective.Count ? Clamp(effective[after]) : count;
         return (end, Math.Max(end, next));
     }
 
     /// <summary>
-    /// The deleted pages of a docx (FR-012). Each "×" of the document is the shapes of one paragraph that make one (<see cref="CrossShapeDetector"/>),
-    /// or the lines over the page of paragraphs that can be on the same page (<see cref="ShapePages"/>) and make one together (two lines in two
-    /// paragraphs): it can be on the pages of those paragraphs. Lines of several "×" (empty paragraphs on several pages) are as many "×" as pairs of
-    /// lines the other way round. Each "×" deletes the first of its pages where the PDF draws a "×" (<see cref="PdfShapeSnap.HasCross"/>) that is
-    /// not deleted by another one. When the PDF does not show where it is, no page is taken as deleted: a page is not lost because the place of a
+    /// The deleted pages of a docx (FR-012). Each "×" of the document is the shapes of one paragraph that make one
+    /// (<see cref="CrossShapeDetector"/>),
+    /// or the lines over the page of paragraphs that can be on the same page (<see cref="ShapePages"/>) and make one together (two lines in
+    /// two
+    /// paragraphs): it can be on the pages of those paragraphs. Lines of several "×" (empty paragraphs on several pages) are as many "×" as
+    /// pairs of
+    /// lines the other way round. Each "×" deletes the first of its pages where the PDF draws a "×" (<see cref="PdfShapeSnap.HasCross"/>)
+    /// that is
+    /// not deleted by another one. When the PDF does not show where it is, no page is taken as deleted: a page is not lost because the
+    /// place of a
     /// drawing was not found.
     /// </summary>
-    private static void MarkDocxCrosses(DocumentRecord document, Layout layout, DocxContent content, IReadOnlyList<int> effective, string pdfPath, int pageCount)
+    private static void MarkDocxCrosses(DocumentRecord document, Layout layout, DocxContent content,
+        IReadOnlyList<int> effective, string pdfPath, int pageCount)
     {
-        var crosses = new List<(int First, int Last, CrossVerdict Verdict, List<(int First, int Last, bool AntiDiagonal)>? Lines, (bool Lines, bool Multiply) Kinds)>();
+        var crosses = new List<(int First, int Last, CrossVerdict Verdict, List<(int First, int Last, bool AntiDiagonal)>? Lines,
+            (bool Lines, bool Multiply) Kinds)>();
         var rest = new List<(int First, int Last, IReadOnlyList<ShapeBox> Boxes)>();
         foreach (var shapes in content.Shapes.Where(s => s.Boxes.Count > 0))
         {
@@ -815,21 +882,24 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
             else
             {
                 MarkDeleted(layout, first, verdict, PageLabel.Page(first)); // a freehand drawing over the page is warned about
-                if (shapes.Boxes.Where(b => CrossShapeDetector.IsLargeLine(b, CrossShapeDetector.WordCoverageThreshold)).ToList() is { Count: > 0 } lines)
+                if (shapes.Boxes.Where(b
+                    => CrossShapeDetector.IsLargeLine(b, CrossShapeDetector.WordCoverageThreshold)).ToList() is { Count: > 0 } lines)
                 {
                     rest.Add((first, last, lines));
                 }
             }
         }
 
-        // The lines over the page of paragraphs whose pages overlap are taken together (other shapes do not make those pages fewer): a "×" is a
+        // The lines over the page of paragraphs whose pages overlap are taken together (other shapes do not make those pages fewer): a "×"
+        // is a
         // line each way that can both be on its page (LineCrossPages).
         foreach (var group in Overlapping(rest))
         {
             var verdict = CrossShapeDetector.Evaluate(group.SelectMany(g => g.Boxes), CrossShapeDetector.WordCoverageThreshold);
             if (verdict.IsCross)
             {
-                crosses.Add((group.Min(g => g.First), group.Max(g => g.Last), verdict, [.. group.SelectMany(g => g.Boxes.Select(b => (g.First, g.Last, b.AntiDiagonal)))], (true, false)));
+                crosses.Add((group.Min(g => g.First), group.Max(g => g.Last), verdict,
+                    [.. group.SelectMany(g => g.Boxes.Select(b => (g.First, g.Last, b.AntiDiagonal)))], (true, false)));
             }
         }
 
@@ -844,7 +914,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         foreach (var (first, last, verdict, lines, kinds) in crosses)
         {
             bool Deletable(int p) => !layout.DeletedPages.Contains(p) && HasCross(p, kinds);
-            var pages = lines is null ? [.. Enumerable.Range(first, last - first + 1).Where(Deletable).Take(1)] : LineCrossPages(lines, Deletable);
+            var pages = lines is null ? [.. Enumerable.Range(first, last - first + 1).Where(Deletable).Take(1)]
+                : LineCrossPages(lines, Deletable);
             foreach (var page in pages)
             {
                 MarkDeleted(layout, page, verdict, PageLabel.Page(page));
@@ -852,12 +923,15 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
 
             if (pages.Count == 0)
             {
-                DocumentLog.Write(document, $"pages {first} to {last}: shapes make a \"×\", but no \"×\" is found on those pages in the PDF; no page is taken as deleted");
+                DocumentLog.Write(document,
+                    $"pages {first} to {last}"
+                    + $": shapes make a \"×\", but no \"×\" is found on those pages in the PDF; no page is taken as deleted");
             }
         }
 
         // The groups of the shapes whose pages overlap (one after another, by their first pages).
-        static List<List<(int First, int Last, IReadOnlyList<ShapeBox> Boxes)>> Overlapping(List<(int First, int Last, IReadOnlyList<ShapeBox> Boxes)> all)
+        static List<List<(int First, int Last, IReadOnlyList<ShapeBox> Boxes)>> Overlapping(List<(int First,
+            int Last, IReadOnlyList<ShapeBox> Boxes)> all)
         {
             var groups = new List<List<(int First, int Last, IReadOnlyList<ShapeBox> Boxes)>>();
             var reach = int.MinValue;
@@ -880,7 +954,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         {
             try
             {
-                return pdf is not null && number >= 1 && number <= pdf.NumberOfPages && PdfShapeSnap.HasCross(pdf.GetPage(number), kinds.Lines, kinds.Multiply);
+                return pdf is not null && number >= 1 && number <= pdf.NumberOfPages
+                    && PdfShapeSnap.HasCross(pdf.GetPage(number), kinds.Lines, kinds.Multiply);
             }
             catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
             {
@@ -891,11 +966,14 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
 
     private static string Describe(ShapeArea? area) => area is null
         ? "nowhere"
-        : string.Create(CultureInfo.InvariantCulture, $"left {area.Left:0.###}, top {area.Top:0.###}, {area.Width:0.###} x {area.Height:0.###} of the page");
+        : string.Create(CultureInfo.InvariantCulture,
+            $"left {area.Left:0.###}, top {area.Top:0.###}, {area.Width:0.###} x {area.Height:0.###} of the page");
 
     /// <summary>
-    /// Works out where the drawn shapes of one printed part of a sheet are on its pages (FR-136), from the widths of the columns, the heights of the
-    /// rows and how much the part is shrunk to fit the A3 page (<see cref="ExcelTempCopy"/>). Not for a sheet that follows its own print setup.
+    /// Works out where the drawn shapes of one printed part of a sheet are on its pages (FR-136), from the widths of the columns, the
+    /// heights of the
+    /// rows and how much the part is shrunk to fit the A3 page (<see cref="ExcelTempCopy"/>). Not for a sheet that follows its own print
+    /// setup.
     /// </summary>
     private static void PlaceSheetShapes(
         DocumentRecord document, PictureCollector? pictures, SheetContent sheet, ExcelUnit unit, ExcelRange range,
@@ -918,7 +996,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         int PageInPart(int row) => rowPages is null || rowPages.Count == 0 ? 0 : rowPages[Math.Clamp(row, 0, rowPages.Count - 1)];
 
         bool InUnit(int column) => column >= unit.FromColumnIndex && column <= unit.ToColumnIndex;
-        var shapes = sheet.Shapes.Where(s => s.Parts is { Count: > 1 } parts ? parts.Any(p => InUnit(p.Column)) : InUnit(s.Column)).ToList();
+        var shapes = sheet.Shapes.Where(s => s.Parts is { Count: > 1 } parts ? parts.Any(p => InUnit(p.Column))
+            : InUnit(s.Column)).ToList();
         if (shapes.Count == 0)
         {
             return;
@@ -928,7 +1007,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         double TopOfPage(int page) => Sum(heights, 0, Enumerable.Range(0, heights.Length).FirstOrDefault(r => PageInPart(r) == page));
         double Worked(double sheetY, int page) => ShapeAreas.SheetMarginPoints + (sheetY - TopOfPage(page)) * scale;
 
-        // The rows are printed a little taller or shorter than their heights say; the rows whose text is found on the page tell how (PdfRowFit).
+        // The rows are printed a little taller or shorter than their heights say; the rows whose text is found on the page tell how
+        // (PdfRowFit).
         var fits = new Dictionary<int, PdfRowFit?>();
         using var pdf = OpenForFit(pdfPath);
         PdfRowFit? FitOf(int page)
@@ -938,7 +1018,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 var rows = Enumerable.Range(0, sheet.Rows.Length)
                     .Where(r => PageInPart(r) == page && heights[r] > 0)
                     .Select(r => (Text: Enumerable.Range(unit.FromColumnIndex, unit.ToColumnIndex - unit.FromColumnIndex + 1)
-                        .Select(c => c < sheet.Rows[r].Length ? sheet.Rows[r][c].Trim() : string.Empty).FirstOrDefault(t => t.Length > 0) ?? string.Empty,
+                        .Select(c => c < sheet.Rows[r].Length ? sheet.Rows[r][c].Trim() : string.Empty).FirstOrDefault(t
+                            => t.Length > 0) ?? string.Empty,
                         Bottom: Worked(Sum(heights, 0, r + 1), page)))
                     .Where(r => r.Text.Length > 0)
                     .ToList();
@@ -969,17 +1050,22 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 y = fit.Map(y);
             }
 
-            return ShapeAreas.Of(x, y, sheetWidth * scale, height, degrees, ShapeAreas.SheetRoomPoints, pageWidth, pageHeight, pageOf(page));
+            return ShapeAreas.Of(x, y, sheetWidth * scale, height, degrees, ShapeAreas.SheetRoomPoints,
+                pageWidth, pageHeight, pageOf(page));
         }
 
-        void Log(double sheetX, double sheetY, double sheetWidth, double sheetHeight, PdfRowFit? fit, int page, ShapeArea? area, string what) => DocumentLog.Write(document,
-            FormattableString.Invariant($"sheet '{sheet.Name}': {what} at {sheetX:0.#},{sheetY:0.#} ({sheetWidth:0.#} x {sheetHeight:0.#} pt), part {partWidth:0.#} x {heights.Sum():0.#} pt shrunk to {scale:0.##}")
-            + (fit is null ? ", rows not found in the PDF" : FormattableString.Invariant($", rows fitted by {fit.Rows} found in the PDF ({fit.Scale:0.###} x + {fit.Offset:0.#} pt)"))
+        void Log(double sheetX, double sheetY, double sheetWidth, double sheetHeight, PdfRowFit? fit,
+            int page, ShapeArea? area, string what) => DocumentLog.Write(document,
+            FormattableString.Invariant(
+                $"sheet '{sheet.Name}': {what} at {sheetX:0.#},{sheetY:0.#} ({sheetWidth:0.#} x {sheetHeight:0.#} pt), part {partWidth:0.#} x {heights.Sum():0.#} pt shrunk to {scale:0.##}")
+            + (fit is null ? ", rows not found in the PDF"
+                : FormattableString.Invariant($", rows fitted by {fit.Rows} found in the PDF ({fit.Scale:0.###} x + {fit.Offset:0.#} pt)"))
             + FormattableString.Invariant($": page {pageOf(page)} at {Describe(area)}"));
 
         foreach (var shape in shapes)
         {
-            // Shapes cut out together that are printed on more than one page, or in more than one part across: each page of each part is cut out
+            // Shapes cut out together that are printed on more than one page, or in more than one part across: each page of each part is
+            // cut out
             // on its own, and written at the cell of its top shape (so on its page), in place of the picture of them all (which goes).
             if (shape.Parts is { Count: > 1 } parts
                 && (parts.Any(p => !InUnit(p.Column)) || parts.Select(p => PageInPart(p.Row)).Distinct().Count() > 1))
@@ -1002,9 +1088,11 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                     }
 
                     var piece = Place(left, top, width, height, 0, onPage.Key, out var pieceFit);
-                    placed.Add(new SheetPicture(onPage.Min(p => p.Row), onPage.Min(p => p.Column), PictureCollector.Markdown(described ? null : shape.Description, pictures.AddShape(piece))));
+                    placed.Add(new SheetPicture(onPage.Min(p => p.Row), onPage.Min(p => p.Column),
+                        PictureCollector.Markdown(described ? null : shape.Description, pictures.AddShape(piece))));
                     described = true;
-                    Log(left, top, width, height, pieceFit, onPage.Key, piece, $"{onPage.Count()} of {parts.Count} drawn shapes cut out together (printed on more than one page)");
+                    Log(left, top, width, height, pieceFit, onPage.Key, piece,
+                        $"{onPage.Count()} of {parts.Count} drawn shapes cut out together (printed on more than one page)");
                 }
 
                 if (placed.Count > 0)
@@ -1016,7 +1104,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
             }
 
             var page = PageInPart(shape.Row);
-            var area = pictures.Pictures[shape.Mark].Area = Place(shape.X, shape.Y, shape.Width, shape.Height, shape.Degrees, page, out var fit);
+            var area = pictures.Pictures[shape.Mark].Area = Place(shape.X, shape.Y, shape.Width, shape.Height,
+                shape.Degrees, page, out var fit);
             Log(shape.X, shape.Y, shape.Width, shape.Height, fit, page, area, "a drawn shape");
         }
     }
@@ -1034,8 +1123,10 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
     }
 
     /// <summary>
-    /// The pages that the lines over the page of a "×" drawn in several paragraphs delete (FR-012): each "×" is a line each way (down to the right,
-    /// up to the right) that can both be on its page (the pages of their paragraphs), on a page where the PDF draws one (<paramref name="deletable"/>).
+    /// The pages that the lines over the page of a "×" drawn in several paragraphs delete (FR-012): each "×" is a line each way (down to
+    /// the right,
+    /// up to the right) that can both be on its page (the pages of their paragraphs), on a page where the PDF draws one
+    /// (<paramref name="deletable"/>).
     /// A line goes into one "×" at most; page by page, the lines whose pages end first are taken first.
     /// </summary>
     internal static List<int> LineCrossPages(IReadOnlyList<(int First, int Last, bool AntiDiagonal)> lines, Func<int, bool> deletable)
@@ -1097,7 +1188,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         var copy = Path.Combine(workDirectory, "fields-updated.docx");
         try
         {
-            if (await updating.TryUpdateFieldsAsync(work.Document.SourcePath, copy, work.Context.EngineTimeout, cancellationToken).ConfigureAwait(false) && File.Exists(copy))
+            if (await updating.TryUpdateFieldsAsync(work.Document.SourcePath, copy, work.Context.EngineTimeout,
+                cancellationToken).ConfigureAwait(false) && File.Exists(copy))
             {
                 return copy;
             }
@@ -1107,7 +1199,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
             // the original is read
         }
 
-        work.Context.Logger.LogInformation("The fields of {Source} could not be updated by Word; the numbers saved in the file are used.", work.Document.SourcePath);
+        work.Context.Logger.LogInformation("The fields of {Source} could not be updated by Word; the numbers saved in the file are used.",
+            work.Document.SourcePath);
         return null;
     }
 
@@ -1156,7 +1249,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                     opened[reference.PdfPath] = pdfDocument;
                 }
 
-                var pageDpi = layout.DpiFactors.TryGetValue(i, out var factor) ? Math.Clamp((int)Math.Round(dpi * factor), dpi, Math.Max(dpi, MaxRaisedDpi)) : dpi;
+                var pageDpi = layout.DpiFactors.TryGetValue(i, out var factor)
+                    ? Math.Clamp((int)Math.Round(dpi * factor), dpi, Math.Max(dpi, MaxRaisedDpi)) : dpi;
                 var rendered = await PdfRenderer.RenderPageAsync(
                     pdfDocument,
                     reference.PageIndexInPdf,
@@ -1173,7 +1267,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
 
                 DocumentLog.Write(document, $"page {index} ({page.SourceLabel}): {rendered.Width} x {rendered.Height} px at {pageDpi} dpi"
                     + $" ({DocumentLog.PageSize(rendered.Width, rendered.Height, pageDpi)}), {imageFile}"
-                    + (page.IsDeleted ? "; deleted page (a × over the whole page): its text is left out and the VLM does not read it" : string.Empty)
+                    + (page.IsDeleted ? "; deleted page (a × over the whole page): its text is left out and the VLM does not read it"
+                        : string.Empty)
                     + (page.IsBlank
                         ? (document.Kind == DocumentKind.Docx
                             ? "; blank page (nothing but the header and the footer): the VLM does not read it"
@@ -1190,7 +1285,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                DocumentLog.Write(document, $"page {index} ({page.SourceLabel}): the image could not be made: {ex.GetType().Name}: {ex.Message}");
+                DocumentLog.Write(document,
+                    $"page {index} ({page.SourceLabel}): the image could not be made: {ex.GetType().Name}: {ex.Message}");
                 throw;
             }
 
@@ -1218,7 +1314,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         document.Warnings = [.. carried, .. layout.Warnings];
     }
 
-    /// <summary>The lines of text of a page, from the PDF, for cutting the page into bands (FR-041); <c>null</c> when they cannot be read.</summary>
+    /// <summary>The lines of text of a page, from the PDF, for cutting the page into bands (FR-041); <c>null</c> when they cannot be
+    /// read.</summary>
     private static List<LineSpan>? TextLinesOf(PdfPageRef reference, Dictionary<string, UglyToad.PdfPig.PdfDocument?> sources)
     {
         try

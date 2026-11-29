@@ -86,11 +86,14 @@ public partial class PromptsWindow : Window
     private string? AskName(DocumentKind kind, string title, string initial, string? current)
     {
         var box = new TextBox { Text = initial, MinWidth = 320, Margin = new Thickness(0, 0, 0, 6) };
-        var error = new TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, MinHeight = 18, Margin = new Thickness(0, 0, 0, 6) };
+        var error = new TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap,
+            MinHeight = 18, Margin = new Thickness(0, 0, 0, 6) };
         var ok = new Button { Content = UiText.Get("Prompts_Ok"), IsDefault = true, Width = 80, Margin = new Thickness(0, 0, 8, 0) };
         var cancel = new Button { Content = UiText.Get("Prompts_Cancel"), IsCancel = true, Width = 80 };
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { ok, cancel } };
-        var panel = new StackPanel { Margin = new Thickness(12), Children = { new TextBlock { Text = UiText.Get("Prompts_NameLabel"), Margin = new Thickness(0, 0, 0, 4) }, box, error, buttons } };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
+            Children = { ok, cancel } };
+        var panel = new StackPanel { Margin = new Thickness(12), Children = { new TextBlock { Text = UiText.Get("Prompts_NameLabel"),
+            Margin = new Thickness(0, 0, 0, 4) }, box, error, buttons } };
         var dialog = new Window
         {
             Title = title,
@@ -105,7 +108,8 @@ public partial class PromptsWindow : Window
         ok.Click += (_, _) =>
         {
             var name = box.Text.Trim();
-            var others = _store.Current.Vlm.Prompts.VariantsOf(kind).Items.Where(p => !string.Equals(p.Name, current, StringComparison.OrdinalIgnoreCase));
+            var others = _store.Current.Vlm.Prompts.VariantsOf(kind).Items.Where(p
+                => !string.Equals(p.Name, current, StringComparison.OrdinalIgnoreCase));
             if (name.Length == 0
                 || PromptPresets.IsStandardName(name)
                 || name.Contains('\n', StringComparison.Ordinal)
@@ -146,8 +150,10 @@ public partial class PromptsWindow : Window
         public FigureEditor(PromptsWindow window)
         {
             _window = window;
-            Box = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(6) };
-            var note = new TextBlock { Text = UiText.Get("Prompts_FigureNote"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 6, 6, 0) };
+            Box = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(6) };
+            var note = new TextBlock { Text = UiText.Get("Prompts_FigureNote"), TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(6, 6, 6, 0) };
             var grid = new Grid();
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -189,8 +195,10 @@ public partial class PromptsWindow : Window
         private readonly PromptsWindow _window;
         private readonly DocumentKind _kind;
         private readonly ComboBox _list = new() { MinWidth = 240, Margin = new Thickness(0, 0, 8, 0) };
-        private readonly Button _add = new() { Content = UiText.Get("Prompts_Add"), Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 6, 0) };
-        private readonly Button _rename = new() { Content = UiText.Get("Prompts_Rename"), Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 6, 0) };
+        private readonly Button _add = new() { Content = UiText.Get("Prompts_Add"), Padding = new Thickness(8, 2, 8, 2),
+            Margin = new Thickness(0, 0, 6, 0) };
+        private readonly Button _rename = new() { Content = UiText.Get("Prompts_Rename"), Padding = new Thickness(8, 2, 8, 2),
+            Margin = new Thickness(0, 0, 6, 0) };
         private readonly Button _delete = new() { Content = UiText.Get("Prompts_Delete"), Padding = new Thickness(8, 2, 8, 2) };
         private bool _loading;
         private int _shown = -1; // the index in the list of the prompt that the box shows; 0 is the standard prompt
@@ -199,9 +207,11 @@ public partial class PromptsWindow : Window
         {
             _window = window;
             _kind = kind;
-            Box = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(6) };
+            Box = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(6) };
             var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 6, 6, 0) };
-            bar.Children.Add(new TextBlock { Text = UiText.Get("Prompts_UsedLabel"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
+            bar.Children.Add(new TextBlock { Text = UiText.Get("Prompts_UsedLabel"), VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 6, 0) });
             bar.Children.Add(_list);
             bar.Children.Add(_add);
             bar.Children.Add(_rename);

@@ -22,9 +22,11 @@ namespace MarkPortO.Core.Ooxml;
 /// <param name="Geometry">The preset name (for example <c>mathMultiply</c>, <c>line</c>) or <c>custGeom</c> for a freehand shape.</param>
 /// <param name="WidthFraction">Width as a fraction of the page width (1 = the whole width).</param>
 /// <param name="HeightFraction">Height as a fraction of the page height.</param>
-/// <param name="AntiDiagonal">For a line: it runs from the top right to the bottom left. Otherwise from the top left to the bottom right.</param>
+/// <param name="AntiDiagonal">For a line: it runs from the top right to the bottom left. Otherwise from the top left to the bottom
+/// right.</param>
 /// <param name="HasText">The shape holds text (a text box, or a shape with words in it): Step1 writes the text.</param>
-public sealed record ShapeBox(string Geometry, double WidthFraction, double HeightFraction, bool AntiDiagonal = false, bool HasText = false);
+public sealed record ShapeBox(string Geometry, double WidthFraction, double HeightFraction, bool AntiDiagonal = false,
+    bool HasText = false);
 
 /// <summary>What the shapes of one page add up to.</summary>
 /// <param name="IsCross">The page carries a "×" over (nearly) the whole page: it is a deleted page (FR-012).</param>
@@ -85,7 +87,8 @@ public static class CrossShapeDetector
     }
 
     /// <summary>A line over the whole page: half of a "×" of two lines, which may be drawn in another paragraph.</summary>
-    public static bool IsLargeLine(ShapeBox shape, double threshold = CoverageThreshold) => IsLarge(shape, threshold) && LineGeometries.Contains(shape.Geometry);
+    public static bool IsLargeLine(ShapeBox shape, double threshold = CoverageThreshold)
+        => IsLarge(shape, threshold) && LineGeometries.Contains(shape.Geometry);
 
     private static bool IsLarge(ShapeBox shape, double threshold) =>
         shape.WidthFraction >= threshold && shape.HeightFraction >= threshold;

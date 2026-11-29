@@ -18,8 +18,10 @@ using System.Text;
 namespace MarkPortO.Core.Markdown;
 
 /// <summary>
-/// Code in a document: a run in a code style or in a fixed-width font is written between backticks, and paragraphs of code are written as a fenced
-/// code block (FR-140). Like bold and italic (<see cref="TextEmphasis"/>), the readers put one private character at each end of the text of a
+/// Code in a document: a run in a code style or in a fixed-width font is written between backticks, and paragraphs of code are written as a
+/// fenced
+/// code block (FR-140). Like bold and italic (<see cref="TextEmphasis"/>), the readers put one private character at each end of the text of
+/// a
 /// run, so that two runs next to each other are one span; <see cref="MarkdownText.ResolveMarks"/> writes the backticks.
 /// </summary>
 public static class CodeText
@@ -31,7 +33,8 @@ public static class CodeText
 
     public static bool HasMarks(string text) => text.Contains(CodeMark);
 
-    /// <summary>The text between the marks. The white space at its two ends stays outside; a text of nothing but white space is left as it is.</summary>
+    /// <summary>The text between the marks. The white space at its two ends stays outside; a text of nothing but white space is left as it
+    /// is.</summary>
     public static string Wrap(string text)
     {
         var core = text.Trim();
@@ -128,7 +131,8 @@ public static class CodeText
         return builder.ToString();
     }
 
-    /// <summary>Text as a span of code: the fence is longer than any run of backticks in the text (and a space keeps a backtick at the edge from joining it).</summary>
+    /// <summary>Text as a span of code: the fence is longer than any run of backticks in the text (and a space keeps a backtick at the edge
+    /// from joining it).</summary>
     public static string Span(string code)
     {
         var fence = new string('`', LongestRun(code) + 1);
@@ -137,7 +141,8 @@ public static class CodeText
     }
 
     /// <summary>
-    /// The lines as a fenced code block. The fence is longer than any line of backticks in the code; the comment opener is made harmless (the same
+    /// The lines as a fenced code block. The fence is longer than any line of backticks in the code; the comment opener is made harmless
+    /// (the same
     /// as everywhere in the Markdown: it would look like a marker of MarkPortO).
     /// </summary>
     public static string Block(IEnumerable<string> lines)
@@ -205,7 +210,8 @@ public static class CodeText
         return false;
     }
 
-    /// <summary>A style that the document uses for code: the name or the id says so (Verbatim Char, Source Code, HTML Code, HTML Preformatted, Code, コード, ...).</summary>
+    /// <summary>A style that the document uses for code: the name or the id says so (Verbatim Char, Source Code, HTML Code, HTML
+    /// Preformatted, Code, コード, ...).</summary>
     public static bool IsCodeStyleName(string? name)
     {
         if (string.IsNullOrWhiteSpace(name))
@@ -214,7 +220,8 @@ public static class CodeText
         }
 
         var compact = name.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
-        foreach (var known in new[] { "VerbatimChar", "SourceCode", "HTMLCode", "HTMLPreformatted", "HTMLTypewriter", "CodeChar", "CodeBlock", "InlineCode", "コード", "ソースコード" })
+        foreach (var known in new[] { "VerbatimChar", "SourceCode", "HTMLCode", "HTMLPreformatted",
+            "HTMLTypewriter", "CodeChar", "CodeBlock", "InlineCode", "コード", "ソースコード" })
         {
             if (compact.Equals(known, StringComparison.OrdinalIgnoreCase))
             {

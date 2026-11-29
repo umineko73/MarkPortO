@@ -139,7 +139,8 @@ public static class ExcelTempCopy
         var keepOwn = pageRange == ExcelRange.PrintArea;
         foreach (var existing in names.Elements<DefinedName>().ToList())
         {
-            if (existing.Name?.Value is "_xlnm.Print_Area" or "_xlnm.Print_Titles" && !(keepOwn && existing.LocalSheetId?.Value == (uint)sheetIndex))
+            if (existing.Name?.Value is "_xlnm.Print_Area" or "_xlnm.Print_Titles"
+                && !(keepOwn && existing.LocalSheetId?.Value == (uint)sheetIndex))
             {
                 existing.Remove();
             }
@@ -186,7 +187,8 @@ public static class ExcelTempCopy
         worksheet.AddChild(new PageSetup
         {
             PaperSize = PaperSizeA3,
-            Orientation = range == ExcelRange.Sheet && !ExcelUnitPlanner.IsLandscape(sheet) ? OrientationValues.Portrait : OrientationValues.Landscape,
+            Orientation = range == ExcelRange.Sheet && !ExcelUnitPlanner.IsLandscape(sheet) ? OrientationValues.Portrait
+                : OrientationValues.Landscape,
             FitToWidth = 1u,
             FitToHeight = range == ExcelRange.Sheet ? 1u : 0u,
         });

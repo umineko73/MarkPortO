@@ -41,7 +41,8 @@ public sealed class ConvertService
 
     /// <param name="vlm">The VLM connection, needed when step 3 is on. It is not disposed by this class.</param>
     /// <param name="extractors">The external commands that can write Markdown (FR-110).</param>
-    public ConvertService(IDocumentEngine engine, ILogger? logger = null, TimeSpan? engineTimeout = null, VlmSetup? vlm = null, IReadOnlyList<ExtractorProfile>? extractors = null)
+    public ConvertService(IDocumentEngine engine, ILogger? logger = null, TimeSpan? engineTimeout = null,
+        VlmSetup? vlm = null, IReadOnlyList<ExtractorProfile>? extractors = null)
     {
         _vlm = vlm;
         _extractors = extractors ?? [];
@@ -129,7 +130,8 @@ public sealed class ConvertService
         using var jobLock = store.TryAcquireLock(job.JobId)
             ?? throw new ConvertStartException(Loc.T("This job is already running in another process."));
         // Another process may have finished after the initial search. Read the state again under the lock.
-        job = store.LoadJob(job.JobId) ?? throw new JobNotFoundException(Loc.T("The job {0} was not found in {1}.", job.JobId, request.OutputFolder));
+        job = store.LoadJob(job.JobId) ?? throw new JobNotFoundException(Loc.T("The job {0} was not found in {1}.",
+            job.JobId, request.OutputFolder));
         if (!reread
             && !files
             && job.Status is not (JobStatus.Interrupted or JobStatus.Running)
@@ -154,10 +156,12 @@ public sealed class ConvertService
         }
 
         CheckExtractors(job.Options.Extractors);
-        var availability = reread || documents.All(d => d.Kind == DocumentKind.Pdf) ? EngineAvailability.Available : _engine.CheckAvailability();
+        var availability = reread || documents.All(d => d.Kind == DocumentKind.Pdf) ? EngineAvailability.Available
+            : _engine.CheckAvailability();
         if (!availability.IsAvailable)
         {
-            throw new ConvertStartException(availability.Reason ?? Loc.T("The conversion engine is not available.")) { Item = ConvertStartException.EngineItem };
+            throw new ConvertStartException(availability.Reason
+                ?? Loc.T("The conversion engine is not available.")) { Item = ConvertStartException.EngineItem };
         }
 
         if (files)
@@ -375,10 +379,12 @@ public sealed class ConvertService
     /// <summary>What the job records about the connection of Step 3 (FR-055): not the key, not the path of the command.</summary>
     private static Step3ConnectionInfo? DescribeConnection(VlmSetup vlm) =>
         vlm.Connection is { } c
-            ? new Step3ConnectionInfo(c.Kind.ToString().ToLowerInvariant(), c.Command?.ToString().ToLowerInvariant(), vlm.CommandVersion, string.IsNullOrWhiteSpace(c.Model) ? null : c.Model)
+            ? new Step3ConnectionInfo(c.Kind.ToString().ToLowerInvariant(), c.Command?.ToString().ToLowerInvariant(),
+                vlm.CommandVersion, string.IsNullOrWhiteSpace(c.Model) ? null : c.Model)
             : null;
 
-    /// <summary>The extractors that are chosen must be there, be complete, have a program that is found, and have the consent when they send documents outside (FR-110, FR-111).</summary>
+    /// <summary>The extractors that are chosen must be there, be complete, have a program that is found, and have the consent when they
+    /// send documents outside (FR-110, FR-111).</summary>
     private void CheckExtractors(ExtractorChoice choice)
     {
         foreach (var kind in new[] { DocumentKind.Docx, DocumentKind.Xlsx, DocumentKind.Pptx, DocumentKind.Pdf })
@@ -390,9 +396,11 @@ public sealed class ConvertService
             }
 
             var profile = _extractors.FirstOrDefault(e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase))
-                ?? throw new ConvertStartException(Loc.T("The extractor '{0}' is not in the settings.", name)) { Item = ConvertStartException.ExtractorItem };
+                ?? throw new ConvertStartException(Loc.T("The extractor '{0}' is not in the settings.",
+                    name)) { Item = ConvertStartException.ExtractorItem };
             var problem = ExtractorRunner.Validate(profile)
-                ?? (ExtractorRunner.FindProgram(profile.Command) is null ? Loc.T("The command '{0}' of the extractor '{1}' was not found.", profile.Command, profile.Name) : null)
+                ?? (ExtractorRunner.FindProgram(profile.Command) is null
+                    ? Loc.T("The command '{0}' of the extractor '{1}' was not found.", profile.Command, profile.Name) : null)
                 ?? (ExternalConsent.StateOf(profile) is ConsentState.Missing or ConsentState.Outdated
                     ? Loc.T(
                         "The extractor '{0}' sends documents outside; it needs your consent first (markporto-cli consent {0}).",
@@ -449,7 +457,8 @@ public sealed class ConvertService
 
         if (!result.Ok)
         {
-            throw new ConvertStartException(Loc.T("The VLM connection check failed, so the conversion was not started. {0}", result.Message));
+            throw new ConvertStartException(Loc.T("The VLM connection check failed, so the conversion was not started. {0}",
+                result.Message));
         }
     }
 
@@ -511,10 +520,12 @@ public sealed class ConvertService
         }
 
         // A PDF is read as it is: no Office or LibreOffice is needed for a run that has only PDF files.
-        var availability = request.Inputs.All(i => OoxmlPackage.KindOf(i.Path) == DocumentKind.Pdf) ? EngineAvailability.Available : _engine.CheckAvailability();
+        var availability = request.Inputs.All(i => OoxmlPackage.KindOf(i.Path) == DocumentKind.Pdf)
+            ? EngineAvailability.Available : _engine.CheckAvailability();
         if (!availability.IsAvailable)
         {
-            throw new ConvertStartException(availability.Reason ?? Loc.T("The conversion engine is not available.")) { Item = ConvertStartException.EngineItem };
+            throw new ConvertStartException(availability.Reason
+                ?? Loc.T("The conversion engine is not available.")) { Item = ConvertStartException.EngineItem };
         }
     }
 
@@ -546,7 +557,8 @@ public sealed class ConvertService
             var input = ordered[i];
             var parent = input.RelativeDirectory.Length == 0
                 ? outputRoot
-                : Path.Combine([outputRoot, .. input.RelativeDirectory.Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries).Select(OutputNamer.Sanitize)]);
+                : Path.Combine([outputRoot, .. input.RelativeDirectory.Split(['\\', '/'],
+                    StringSplitOptions.RemoveEmptyEntries).Select(OutputNamer.Sanitize)]);
 
             // A document converted again goes to the folder of its earlier conversion (FR-126, FR-127).
             PreviousOutput? previous = null;

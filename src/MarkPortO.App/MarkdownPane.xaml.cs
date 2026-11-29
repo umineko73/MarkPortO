@@ -31,7 +31,8 @@ public partial class MarkdownPane : UserControl
     private bool _navigating;
     private long _renderVersion;
 
-    // What is shown now. A refresh that brings the same text does nothing; one that brings other text for the same page (its result came in)
+    // What is shown now. A refresh that brings the same text does nothing; one that brings other text for the same page (its result came
+    // in)
     // keeps the scroll position, and a new page starts at the top (FR-068).
     private string? _shownMarkdown;
     private string? _shownFolder;
@@ -125,7 +126,8 @@ public partial class MarkdownPane : UserControl
         set => HeaderText.Text = value;
     }
 
-    /// <summary>The page shown asks for the page after it (1) or before it (-1): the wheel at the end of the page, or an arrow key.</summary>
+    /// <summary>The page shown asks for the page after it (1) or before it (-1): the wheel at the end of the page, or an arrow
+    /// key.</summary>
     public event Action<int>? PageStepRequested;
 
     /// <summary>True when the WebView2 runtime is not there, so the Markdown can only be shown as written.</summary>
@@ -139,11 +141,13 @@ public partial class MarkdownPane : UserControl
             var environment = await CoreWebView2Environment.CreateAsync(null, data);
             await Web.EnsureCoreWebView2Async(environment);
             var settings = Web.CoreWebView2.Settings;
-            // The pages carry a policy that allows no script of their own (MarkdownHtml); only the one script below, put in by the program, runs.
+            // The pages carry a policy that allows no script of their own (MarkdownHtml); only the one script below, put in by the program,
+            // runs.
             settings.IsScriptEnabled = true;
             settings.AreDefaultContextMenusEnabled = false;
             settings.AreDevToolsEnabled = false;
-            // The messages that the page script sends are "next", "previous", "scroll", "wheel-next", "wheel-previous", "fit-next" and "fit-previous" (the page itself cannot run script).
+            // The messages that the page script sends are "next", "previous", "scroll", "wheel-next", "wheel-previous", "fit-next" and
+            // "fit-previous" (the page itself cannot run script).
             settings.IsWebMessageEnabled = true;
             Web.CoreWebView2.WebMessageReceived += (_, args) =>
             {
@@ -159,7 +163,8 @@ public partial class MarkdownPane : UserControl
                         WheelGesture.Scrolled();
                         break;
                     case { } message when message.StartsWith("y:", StringComparison.Ordinal):
-                        if (!_navigating && double.TryParse(message.AsSpan(2), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var y))
+                        if (!_navigating && double.TryParse(message.AsSpan(2), System.Globalization.NumberStyles.Float,
+                            System.Globalization.CultureInfo.InvariantCulture, out var y))
                         {
                             _scrollY = y;
                         }
@@ -192,10 +197,12 @@ public partial class MarkdownPane : UserControl
             var mermaidFolder = Path.Combine(AppContext.BaseDirectory, "Assets", "mermaid");
             if (Directory.Exists(mermaidFolder))
             {
-                Web.CoreWebView2.SetVirtualHostNameToFolderMapping(MarkdownHtml.MermaidHost, mermaidFolder, CoreWebView2HostResourceAccessKind.Allow);
+                Web.CoreWebView2.SetVirtualHostNameToFolderMapping(MarkdownHtml.MermaidHost, mermaidFolder,
+                    CoreWebView2HostResourceAccessKind.Allow);
             }
 
-            await Web.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(DragScrollScript.Replace("@MERMAID@", MarkdownHtml.MermaidScript, StringComparison.Ordinal));
+            await Web.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(DragScrollScript.Replace("@MERMAID@",
+                MarkdownHtml.MermaidScript, StringComparison.Ordinal));
             // The zoom (Ctrl+wheel) goes back to the default with every new document; it is kept here and put back (FR-096).
             Web.ZoomFactorChanged += (_, _) =>
             {
@@ -227,12 +234,14 @@ public partial class MarkdownPane : UserControl
                 if (_restoreScroll)
                 {
                     _restoreScroll = false;
-                    _ = Web.CoreWebView2.ExecuteScriptAsync("window.scrollTo(0, " + _scrollY.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")");
+                    _ = Web.CoreWebView2.ExecuteScriptAsync("window.scrollTo(0, "
+                        + _scrollY.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")");
                 }
             };
             _ready = true;
         }
-        catch (Exception ex) when (ex is WebView2RuntimeNotFoundException or InvalidOperationException or System.Runtime.InteropServices.COMException or ArgumentException)
+        catch (Exception ex) when (ex is WebView2RuntimeNotFoundException or InvalidOperationException
+            or System.Runtime.InteropServices.COMException or ArgumentException)
         {
             // Without the WebView2 runtime the Markdown is shown as text.
             WebFailed = true;
@@ -262,7 +271,8 @@ public partial class MarkdownPane : UserControl
         RawBox.Text = markdown;
         if (samePage)
         {
-            RawBox.Dispatcher.BeginInvoke(() => RawBox.ScrollToVerticalOffset(rawOffset), System.Windows.Threading.DispatcherPriority.Loaded);
+            RawBox.Dispatcher.BeginInvoke(() => RawBox.ScrollToVerticalOffset(rawOffset),
+                System.Windows.Threading.DispatcherPriority.Loaded);
         }
 
         if (!rendered || WebFailed)

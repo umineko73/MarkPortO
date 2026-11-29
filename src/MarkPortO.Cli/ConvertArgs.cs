@@ -31,7 +31,8 @@ public sealed record ConvertArgs
 
     public bool? Recurse { get; init; }
 
-    /// <summary>Both hidden sheets and hidden slides; <see cref="IncludeHiddenSheets"/> and <see cref="IncludeHiddenSlides"/> set one and are applied after it.</summary>
+    /// <summary>Both hidden sheets and hidden slides; <see cref="IncludeHiddenSheets"/> and <see cref="IncludeHiddenSlides"/> set one and
+    /// are applied after it.</summary>
     public bool? IncludeHidden { get; init; }
 
     public bool? IncludeHiddenSheets { get; init; }
@@ -148,7 +149,8 @@ public static class ConvertArgsResolver
     /// <param name="args">The command line.</param>
     /// <param name="fromFile">The settings read from settings.json.</param>
     /// <param name="requireInputs">False when resuming: the inputs then only help to pick the job.</param>
-    public static (AppSettings? Settings, IReadOnlyList<string> Errors) Resolve(ConvertArgs args, AppSettings fromFile, bool requireInputs = true)
+    public static (AppSettings? Settings, IReadOnlyList<string> Errors) Resolve(ConvertArgs args,
+        AppSettings fromFile, bool requireInputs = true)
     {
         var errors = new List<string>();
 
@@ -165,7 +167,9 @@ public static class ConvertArgsResolver
             }
             else
             {
-                errors.Add($"--preset: there is no preset named '{args.Preset}' (the built-in ones are {ConversionPreset.Human} and {ConversionPreset.Rag}).");
+                errors.Add(
+                    $"--preset: there is no preset named '{args.Preset}' (the built-in ones are {ConversionPreset.Human} and "
+                    + $"{ConversionPreset.Rag}).");
             }
         }
 
@@ -254,7 +258,8 @@ public static class ConvertArgsResolver
             {
                 settings.Images.ExcelRange = ExcelRange.Columns; // "rows" was removed
             }
-            else if (Enum.TryParse<ExcelRange>(args.ExcelRange.Replace("-", string.Empty, StringComparison.Ordinal), ignoreCase: true, out var excelRange) && Enum.IsDefined(excelRange))
+            else if (Enum.TryParse<ExcelRange>(args.ExcelRange.Replace("-", string.Empty, StringComparison.Ordinal),
+                ignoreCase: true, out var excelRange) && Enum.IsDefined(excelRange))
             {
                 settings.Images.ExcelRange = excelRange;
             }
@@ -371,7 +376,8 @@ public static class ConvertArgsResolver
     }
 
     /// <summary>
-    /// <c>--prompt</c> names the prompt of every kind that has one of this name; <c>--prompt-xlsx</c> and the like name the prompt of one kind, which must have it (FR-115).
+    /// <c>--prompt</c> names the prompt of every kind that has one of this name; <c>--prompt-xlsx</c> and the like name the prompt of one
+    /// kind, which must have it (FR-115).
     /// </summary>
     private static void ApplyPrompts(ConvertArgs args, AppSettings settings, List<string> errors)
     {

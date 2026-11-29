@@ -69,7 +69,8 @@ public static class ApiKeyResolver
             {
                 return new ResolvedKey(
                     null,
-                    Loc.T("The environment variable {0} is not set (the access key of the connection '{1}').", connection.ApiKeyEnv, connection.Name));
+                    Loc.T("The environment variable {0} is not set (the access key of the connection '{1}').",
+                        connection.ApiKeyEnv, connection.Name));
             }
 
             SecretRegistry.Shared.Register(value);

@@ -34,7 +34,8 @@ public static class PictureConverter
     /// <summary>The content types that are turned into a PNG.</summary>
     public static bool CanConvert(string contentType) => KindOf(contentType) is not null;
 
-    /// <summary>The PNG of the picture, drawn at <paramref name="dpi"/> when it is a metafile; throws when the picture cannot be read.</summary>
+    /// <summary>The PNG of the picture, drawn at <paramref name="dpi"/> when it is a metafile; throws when the picture cannot be
+    /// read.</summary>
     public static byte[] ToPng(byte[] data, string contentType, int dpi)
     {
         var kind = KindOf(contentType) ?? throw new NotSupportedException(contentType);

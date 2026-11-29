@@ -19,8 +19,10 @@ using MarkPortO.Core.Localization;
 namespace MarkPortO.Core.Settings;
 
 /// <summary>
-/// A preset of the conversion (FR-151): the settings of Step1 to Step3 that make the Markdown fit a purpose. Choosing it puts its values into the
-/// settings; they can be changed afterwards. The inputs, the output folder, the engine, the VLM connection, the language and the options of each
+/// A preset of the conversion (FR-151): the settings of Step1 to Step3 that make the Markdown fit a purpose. Choosing it puts its values
+/// into the
+/// settings; they can be changed afterwards. The inputs, the output folder, the engine, the VLM connection, the language and the options of
+/// each
 /// kind of file are not in it: they depend on the machine and on the documents, not on the purpose.
 /// </summary>
 public sealed class ConversionPreset
@@ -57,7 +59,8 @@ public sealed class ConversionPreset
 
     public bool DropRepeatedTables { get; set; }
 
-    /// <summary>The prompt of each kind of file, by name; empty is the standard one, and so is a name that the settings do not have.</summary>
+    /// <summary>The prompt of each kind of file, by name; empty is the standard one, and so is a name that the settings do not
+    /// have.</summary>
     public PromptNames PromptNames { get; set; } = new();
 
     public bool StructureNote { get; set; } = true;
@@ -114,7 +117,8 @@ public sealed class ConversionPreset
     public static ConversionPreset? Find(AppSettings settings, string? name) =>
         string.IsNullOrWhiteSpace(name)
             ? null
-            : FindBuiltIn(name) ?? settings.Presets.FirstOrDefault(p => string.Equals(p.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
+            : FindBuiltIn(name) ?? settings.Presets.FirstOrDefault(p
+                => string.Equals(p.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The name that the screen shows: the built-in ones in the language of the screen, the others as they are.</summary>
     public static string DisplayName(string name) => name switch
@@ -151,7 +155,8 @@ public sealed class ConversionPreset
         Chunks = settings.Output.Chunks,
     };
 
-    /// <summary>Puts the values of the preset into the settings. A prompt name that the settings do not have becomes the standard prompt.</summary>
+    /// <summary>Puts the values of the preset into the settings. A prompt name that the settings do not have becomes the standard
+    /// prompt.</summary>
     public void ApplyTo(AppSettings settings)
     {
         settings.Input.Emphasis = Emphasis;
@@ -177,7 +182,8 @@ public sealed class ConversionPreset
     }
 
     /// <summary>
-    /// Step3 of the preset for these settings: on only when a VLM connection is chosen. A preset that reads with the VLM must not stop a conversion on a
+    /// Step3 of the preset for these settings: on only when a VLM connection is chosen. A preset that reads with the VLM must not stop a
+    /// conversion on a
     /// machine without one; with a connection set up later, choosing the preset again turns Step3 on.
     /// </summary>
     private bool Step3For(AppSettings settings) => Step3 && settings.FindConnection(settings.Vlm.Selected) is not null;
@@ -193,15 +199,19 @@ public sealed class ConversionPreset
             return string.Equals(wanted, now.PromptNames.For(kind), StringComparison.OrdinalIgnoreCase);
         }
 
-        return Emphasis == now.Emphasis && ExtractPictures == now.ExtractPictures && ExtractShapes == now.ExtractShapes && GroupNearShapes == now.GroupNearShapes
-            && Dpi == now.Dpi && Step2 == now.Step2 && PageImage == now.PageImage && Step3For(settings) == now.Step3 && Step3Mode == now.Step3Mode
+        return Emphasis == now.Emphasis && ExtractPictures == now.ExtractPictures && ExtractShapes == now.ExtractShapes
+            && GroupNearShapes == now.GroupNearShapes
+            && Dpi == now.Dpi && Step2 == now.Step2 && PageImage == now.PageImage && Step3For(settings) == now.Step3
+                && Step3Mode == now.Step3Mode
             && VlmSeparate == now.VlmSeparate && Step1Tables == now.Step1Tables && DropRepeatedTables == now.DropRepeatedTables
             && StructureNote == now.StructureNote && Chunks == now.Chunks
-            && SamePrompt(DocumentKind.Docx) && SamePrompt(DocumentKind.Xlsx) && SamePrompt(DocumentKind.Pptx) && SamePrompt(DocumentKind.Pdf);
+            && SamePrompt(DocumentKind.Docx) && SamePrompt(DocumentKind.Xlsx) && SamePrompt(DocumentKind.Pptx)
+                && SamePrompt(DocumentKind.Pdf);
     }
 
     /// <summary>
-    /// What the Markdown and the job record of the preset that the settings were made with: its name, with <c>(modified)</c> when the settings were changed
+    /// What the Markdown and the job record of the preset that the settings were made with: its name, with <c>(modified)</c> when the
+    /// settings were changed
     /// after it was chosen; null when no preset is chosen or it is not there any more.
     /// </summary>
     public static string? RecordText(AppSettings settings) =>
@@ -209,8 +219,10 @@ public sealed class ConversionPreset
             ? preset.Matches(settings) ? preset.Name : preset.Name + " (modified)"
             : null;
 
-    /// <summary>A name that a preset of the user can have: not empty, not a built-in name, no line break and no <c>--</c> (it goes into a comment).</summary>
+    /// <summary>A name that a preset of the user can have: not empty, not a built-in name, no line break and no <c>--</c> (it goes into a
+    /// comment).</summary>
     public static bool IsValidUserName(string? name) =>
         !string.IsNullOrWhiteSpace(name) && FindBuiltIn(name) is null
-        && !name.Contains('\n', StringComparison.Ordinal) && !name.Contains('\r', StringComparison.Ordinal) && !name.Contains("--", StringComparison.Ordinal);
+        && !name.Contains('\n', StringComparison.Ordinal) && !name.Contains('\r', StringComparison.Ordinal)
+            && !name.Contains("--", StringComparison.Ordinal);
 }

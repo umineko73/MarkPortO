@@ -20,24 +20,29 @@ using UglyToad.PdfPig.Core;
 namespace MarkPortO.Core.Pdf;
 
 /// <summary>
-/// Moves the worked-out place of a drawn shape of a sheet onto the shape as it is drawn in the PDF of its page (FR-136). The place comes from the
-/// widths of the columns and the heights of the rows, which the engine can draw a little differently; the PDF has the lines and fills of the shape.
+/// Moves the worked-out place of a drawn shape of a sheet onto the shape as it is drawn in the PDF of its page (FR-136). The place comes
+/// from the
+/// widths of the columns and the heights of the rows, which the engine can draw a little differently; the PDF has the lines and fills of
+/// the shape.
 /// </summary>
 public static class PdfShapeSnap
 {
-    /// <summary>How far around the worked-out place the drawing of the shape is looked for: this part of its size on each side, and at least <see cref="MinReachPoints"/>.</summary>
+    /// <summary>How far around the worked-out place the drawing of the shape is looked for: this part of its size on each side, and at
+    /// least <see cref="MinReachPoints"/>.</summary>
     public const double Reach = 0.25;
 
     public const double MinReachPoints = 12;
 
-    /// <summary>How far from the place down the page where a drawing that follows its paragraph is expected it may start (<see cref="FindDown"/>).</summary>
+    /// <summary>How far from the place down the page where a drawing that follows its paragraph is expected it may start
+    /// (<see cref="FindDown"/>).</summary>
     public const double ExpectedReachPoints = 36;
 
     /// <summary>The drawing that is found must cover this part of the worked-out place, or the place is kept as it is.</summary>
     public const double MinCover = 0.3;
 
     /// <summary>
-    /// The place of the shape on the page, moved onto the paths of the page that lie wholly inside the place with <see cref="Reach"/> around it
+    /// The place of the shape on the page, moved onto the paths of the page that lie wholly inside the place with <see cref="Reach"/>
+    /// around it
     /// and touch the place itself, with <paramref name="roomPoints"/> around them. The place as it is when no such paths are found.
     /// </summary>
     public static ShapeArea Snap(Page page, ShapeArea area, double roomPoints)
@@ -98,11 +103,13 @@ public static class PdfShapeSnap
             return area;
         }
 
-        return ShapeAreas.Of(foundLeft.Value, foundTop.Value, foundRight.Value - foundLeft.Value, foundBottom.Value - foundTop.Value, 0, roomPoints, width, height, area.Page) ?? area;
+        return ShapeAreas.Of(foundLeft.Value, foundTop.Value, foundRight.Value - foundLeft.Value,
+            foundBottom.Value - foundTop.Value, 0, roomPoints, width, height, area.Page) ?? area;
     }
 
     /// <summary>
-    /// The drawn things of a page (the paths that are filled or stroked, and the pictures), as boxes in points from the top left. A box that covers
+    /// The drawn things of a page (the paths that are filled or stroked, and the pictures), as boxes in points from the top left. A box
+    /// that covers
     /// nearly the whole page (a page border, a background) is left out.
     /// </summary>
     public static IReadOnlyList<DrawnBox> Drawn(Page page)
@@ -135,18 +142,22 @@ public static class PdfShapeSnap
         return boxes;
     }
 
-    /// <summary>Two crossing lines of a "×" each reach over this part of the page across and down at least (<see cref="CrossShapeDetector.CoverageThreshold"/>, less a little).</summary>
+    /// <summary>Two crossing lines of a "×" each reach over this part of the page across and down at least
+    /// (<see cref="CrossShapeDetector.CoverageThreshold"/>, less a little).</summary>
     public const double CrossLineCover = 0.6;
 
     /// <summary>
-    /// The outline of a multiply shape reaches over this part of the page across and down at least: the engine draws the "×" of the shape inside its
+    /// The outline of a multiply shape reaches over this part of the page across and down at least: the engine draws the "×" of the shape
+    /// inside its
     /// box, about 0.7 of it across and 0.6 down.
     /// </summary>
     public const double CrossShapeCover = 0.35;
 
     /// <summary>
-    /// A "×" over the page is drawn on the page (FR-012), in the forms that <see cref="CrossShapeDetector"/> knows: two straight lines that cross (one
-    /// down to the right, one up to the right), each over <see cref="CrossLineCover"/> of the page; or the outline of a multiply shape (12 straight
+    /// A "×" over the page is drawn on the page (FR-012), in the forms that <see cref="CrossShapeDetector"/> knows: two straight lines that
+    /// cross (one
+    /// down to the right, one up to the right), each over <see cref="CrossLineCover"/> of the page; or the outline of a multiply shape (12
+    /// straight
     /// sides) over <see cref="CrossShapeCover"/> of it. A logo, a frame, a background or a diagram is not one.
     /// </summary>
     public static bool HasCross(Page page) => HasCross(page, lines: true, multiply: true);
@@ -172,7 +183,8 @@ public static class PdfShapeSnap
             foreach (var subpath in path)
             {
                 var commands = subpath.Commands;
-                if (commands.Any(c => c is not (PdfSubpath.Move or PdfSubpath.Line or PdfSubpath.Close)) || subpath.GetBoundingRectangle() is not { } box)
+                if (commands.Any(c => c is not (PdfSubpath.Move or PdfSubpath.Line or PdfSubpath.Close))
+                    || subpath.GetBoundingRectangle() is not { } box)
                 {
                     continue;
                 }
@@ -183,7 +195,8 @@ public static class PdfShapeSnap
                     var (from, to) = (sides[0].From, sides[0].To);
                     ((to.X - from.X) * (to.Y - from.Y) < 0 ? downs : ups).Add((from, to));
                 }
-                else if (multiply && sides.Count is >= 11 and <= 12 && box.Width >= CrossShapeCover * width && box.Height >= CrossShapeCover * height && IsMultiply(subpath, box))
+                else if (multiply && sides.Count is >= 11 and <= 12 && box.Width >= CrossShapeCover * width
+                    && box.Height >= CrossShapeCover * height && IsMultiply(subpath, box))
                 {
                     return true;
                 }
@@ -194,7 +207,8 @@ public static class PdfShapeSnap
     }
 
     /// <summary>
-    /// Two lines make a "×": they meet inside both of them, not near the end of either (lines that would meet only beyond their ends, or a "V"
+    /// Two lines make a "×": they meet inside both of them, not near the end of either (lines that would meet only beyond their ends, or a
+    /// "V"
     /// whose lines meet at their ends, are not one).
     /// </summary>
     private static bool Cross((PdfPoint From, PdfPoint To) a, (PdfPoint From, PdfPoint To) b)
@@ -213,7 +227,8 @@ public static class PdfShapeSnap
         return t > end && t < 1 - end && u > end && u < 1 - end;
     }
 
-    // The outline of a multiply shape: 12 corners, 4 of them inside, where the arms of the "×" meet (near the middle), and 8 at the ends of the arms
+    // The outline of a multiply shape: 12 corners, 4 of them inside, where the arms of the "×" meet (near the middle), and 8 at the ends of
+    // the arms
     // (near the edge of its box). A polygon of 12 sides has all its corners near the edge.
     private static bool IsMultiply(PdfSubpath subpath, PdfRectangle box)
     {
@@ -230,10 +245,12 @@ public static class PdfShapeSnap
 
         // Each corner from the middle, as a part of the half of the box across and down.
         var middle = box.Centroid;
-        var parts = corners.Select(p => (X: Math.Abs(p.X - middle.X) / (box.Width / 2), Y: Math.Abs(p.Y - middle.Y) / (box.Height / 2))).ToList();
+        var parts = corners.Select(p
+            => (X: Math.Abs(p.X - middle.X) / (box.Width / 2), Y: Math.Abs(p.Y - middle.Y) / (box.Height / 2))).ToList();
         static double Reach((double X, double Y) p) => Math.Sqrt(p.X * p.X + p.Y * p.Y);
 
-        // The arms of a "×" go to the corners of its box, and they meet on the lines across and down through the middle. The arms of a "+" go to
+        // The arms of a "×" go to the corners of its box, and they meet on the lines across and down through the middle. The arms of a "+"
+        // go to
         // the middles of the sides, and meet on the diagonals.
         var inner = parts.Where(p => Reach(p) < 0.7).ToList();
         var outer = parts.Where(p => Reach(p) > 0.9).ToList();
@@ -242,7 +259,8 @@ public static class PdfShapeSnap
             && outer.All(p => Math.Min(p.X, p.Y) > 0.35);
     }
 
-    // A box lies wholly in one of the areas (parts of a page of pageWidth by pageHeight points): it is a drawing found before. A drawing that only
+    // A box lies wholly in one of the areas (parts of a page of pageWidth by pageHeight points): it is a drawing found before. A drawing
+    // that only
     // reaches into one is another drawing.
     private static bool InAny(DrawnBox box, IReadOnlyList<ShapeArea>? areas, double pageWidth, double pageHeight)
     {
@@ -256,16 +274,21 @@ public static class PdfShapeSnap
             && box.Top >= a.Top * pageHeight - Slack && box.Bottom <= (a.Top + a.Height) * pageHeight + Slack);
     }
 
-    /// <summary>The drawn things in a place must reach over this part of it across and down (without its room), or it is not the drawing there.</summary>
+    /// <summary>The drawn things in a place must reach over this part of it across and down (without its room), or it is not the drawing
+    /// there.</summary>
     public const double MinFill = 0.5;
 
     /// <summary>
-    /// The drawing that the document places at <paramref name="area"/> (parts of a page of <paramref name="pageWidth"/> by <paramref name="pageHeight"/>
-    /// points, with <paramref name="roomPoints"/> around it) is drawn there: the drawn things that lie in it (with <see cref="Reach"/> around it), other
-    /// than the drawings found before (<paramref name="taken"/>), reach over <see cref="MinFill"/> of it across and down. A small logo in a corner of
+    /// The drawing that the document places at <paramref name="area"/> (parts of a page of <paramref name="pageWidth"/> by
+    /// <paramref name="pageHeight"/>
+    /// points, with <paramref name="roomPoints"/> around it) is drawn there: the drawn things that lie in it (with <see cref="Reach"/>
+    /// around it), other
+    /// than the drawings found before (<paramref name="taken"/>), reach over <see cref="MinFill"/> of it across and down. A small logo in a
+    /// corner of
     /// the place does not.
     /// </summary>
-    public static bool Fills(IReadOnlyList<DrawnBox> boxes, double pageWidth, double pageHeight, ShapeArea area, double roomPoints, IReadOnlyList<ShapeArea>? taken = null)
+    public static bool Fills(IReadOnlyList<DrawnBox> boxes, double pageWidth, double pageHeight, ShapeArea area,
+        double roomPoints, IReadOnlyList<ShapeArea>? taken = null)
     {
         // The room was cut off at the edge of the page (ShapeAreas.Of): it is not taken off that side again.
         const double Edge = 1e-6;
@@ -288,7 +311,8 @@ public static class PdfShapeSnap
         double? foundLeft = null, foundTop = null, foundRight = null, foundBottom = null;
         foreach (var box in boxes)
         {
-            var inside = box.Left >= left - reachX && box.Right <= right + reachX && box.Top >= top - reachY && box.Bottom <= bottom + reachY;
+            var inside = box.Left >= left - reachX && box.Right <= right + reachX && box.Top >= top - reachY
+                && box.Bottom <= bottom + reachY;
             var touches = box.Left <= right && box.Right >= left && box.Top <= bottom && box.Bottom >= top;
             if (!inside || !touches || InAny(box, taken, pageWidth, pageHeight))
             {
@@ -306,21 +330,28 @@ public static class PdfShapeSnap
             return false;
         }
 
-        // A side of a place that is no more than its room (a line, or a thin drawing whose room the edge of the page cut on one side) is filled by
+        // A side of a place that is no more than its room (a line, or a thin drawing whose room the edge of the page cut on one side) is
+        // filled by
         // anything on it.
         bool Over(double from, double to, double placeFrom, double placeTo) =>
-            placeTo - placeFrom <= 2 * roomPoints + 1 || Math.Min(to, placeTo) - Math.Max(from, placeFrom) >= MinFill * (placeTo - placeFrom);
+            placeTo - placeFrom <= 2 * roomPoints + 1 || Math.Min(to, placeTo) - Math.Max(from,
+                placeFrom) >= MinFill * (placeTo - placeFrom);
         return Over(foundLeft.Value, foundRight.Value, left, right) && Over(foundTop.Value, foundBottom.Value, top, bottom);
     }
 
     /// <summary>
-    /// Finds a drawing on a page (of <paramref name="pageWidth"/> by <paramref name="pageHeight"/> points) from its size (<paramref name="width"/> by
-    /// <paramref name="height"/>, parts of the page) and, when it is known, its place across (<paramref name="left"/>; else anywhere between
-    /// <paramref name="bandLeft"/> and <paramref name="bandRight"/>). The drawn things that fit across, and are not in <paramref name="taken"/> (the
-    /// drawings found before), are taken in windows of the height of the drawing that start at the top of one of them. When <paramref name="expectedTop"/>
+    /// Finds a drawing on a page (of <paramref name="pageWidth"/> by <paramref name="pageHeight"/> points) from its size
+    /// (<paramref name="width"/> by
+    /// <paramref name="height"/>, parts of the page) and, when it is known, its place across (<paramref name="left"/>; else anywhere
+    /// between
+    /// <paramref name="bandLeft"/> and <paramref name="bandRight"/>). The drawn things that fit across, and are not in
+    /// <paramref name="taken"/> (the
+    /// drawings found before), are taken in windows of the height of the drawing that start at the top of one of them. When
+    /// <paramref name="expectedTop"/>
     /// is known, the drawing is the window of about its size (half of it each way at least) that starts nearest to it, within
     /// <see cref="ExpectedReachPoints"/> (or half the height of the drawing); when it
-    /// is not, the windows that have at least half of the most that a window has must all be in one place, which is the drawing, of about its size
+    /// is not, the windows that have at least half of the most that a window has must all be in one place, which is the drawing, of about
+    /// its size
     /// too. When the place across is
     /// not known, what is found must not be much wider than the drawing (two drawings side by side are not one). Its area, with
     /// <paramref name="roomPoints"/> around it, or null when it is not found for sure.
@@ -349,7 +380,8 @@ public static class PdfShapeSnap
         var acrossLeft = (left ?? bandLeft) * pageWidth - reachX;
         var acrossRight = (left is { } l ? l + width : bandRight) * pageWidth + reachX;
         var boxes = drawn
-            .Where(b => b.Left >= acrossLeft && b.Right <= acrossRight && b.Bottom - b.Top <= h + reachY && !InAny(b, taken, pageWidth, pageHeight))
+            .Where(b => b.Left >= acrossLeft && b.Right <= acrossRight && b.Bottom - b.Top <= h + reachY
+                && !InAny(b, taken, pageWidth, pageHeight))
             .OrderBy(b => b.Top)
             .ToList();
         if (boxes.Count == 0)
@@ -384,7 +416,8 @@ public static class PdfShapeSnap
         }
 
         // A window of the drawing has about its size: at least half of it each way (a side of no size, a line, is any size).
-        var w = width * pageWidth - (left is null ? 0 : 2 * roomPoints); // a width with a place across has the room in it (DocxReader.CropPlace)
+        var w = width * pageWidth - (left is null ? 0 : 2 * roomPoints);
+        // a width with a place across has the room in it (DocxReader.CropPlace)
         bool OfTheSize(int i) => (h < 1 || down[i] >= h / 2) && (w < 1 || across[i] >= w / 2);
 
         var start = -1;
@@ -394,7 +427,8 @@ public static class PdfShapeSnap
             var near = Math.Max(ExpectedReachPoints, h / 2);
             for (var i = 0; i < boxes.Count; i++)
             {
-                if (weights[i] > 0 && OfTheSize(i) && Math.Abs(boxes[i].Top - y) <= near && (start < 0 || Math.Abs(boxes[i].Top - y) < Math.Abs(boxes[start].Top - y)))
+                if (weights[i] > 0 && OfTheSize(i) && Math.Abs(boxes[i].Top - y) <= near
+                    && (start < 0 || Math.Abs(boxes[i].Top - y) < Math.Abs(boxes[start].Top - y)))
                 {
                     start = i;
                 }

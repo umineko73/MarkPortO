@@ -19,8 +19,10 @@ using System.Text.RegularExpressions;
 namespace MarkPortO.Core.Markdown;
 
 /// <summary>
-/// Bold text is written between <c>**</c>, italic text between <c>*</c> (FR-101). The readers do not write the marks themselves: they put one private
-/// character at each end of the text, so that two runs next to each other are one span, and so that the places that look for the text of a page
+/// Bold text is written between <c>**</c>, italic text between <c>*</c> (FR-101). The readers do not write the marks themselves: they put
+/// one private
+/// character at each end of the text, so that two runs next to each other are one span, and so that the places that look for the text of a
+/// page
 /// (in the text of the PDF) can leave the marks out. The characters become <c>**</c> and <c>*</c> where the Markdown is written
 /// (<see cref="MarkdownText.ResolveMarks"/>).
 /// </summary>
@@ -32,7 +34,8 @@ public static partial class TextEmphasis
     /// <summary>The place of a <c>*</c>.</summary>
     public const char ItalicMark = '';
 
-    /// <summary>The text between the marks of bold. The white space at its two ends stays outside (Markdown does not take <c>** text**</c> for bold).</summary>
+    /// <summary>The text between the marks of bold. The white space at its two ends stays outside (Markdown does not take <c>** text**</c>
+    /// for bold).</summary>
     public static string Bold(string text) => Wrap(text, BoldMark);
 
     public static string Italic(string text) => Wrap(text, ItalicMark);
@@ -51,7 +54,8 @@ public static partial class TextEmphasis
 
     public static bool HasMarks(string text) => text.Contains(BoldMark) || text.Contains(ItalicMark);
 
-    /// <summary>Two spans next to each other (or with only white space between them) are one: the end of the first and the start of the second go.</summary>
+    /// <summary>Two spans next to each other (or with only white space between them) are one: the end of the first and the start of the
+    /// second go.</summary>
     public static string Merge(string text)
     {
         if (!HasMarks(text))
@@ -71,7 +75,8 @@ public static partial class TextEmphasis
         return text;
     }
 
-    /// <summary>The marks written as <c>**</c> and <c>*</c>, line by line: a span that does not end in its line (a cut paragraph) loses its mark.</summary>
+    /// <summary>The marks written as <c>**</c> and <c>*</c>, line by line: a span that does not end in its line (a cut paragraph) loses its
+    /// mark.</summary>
     public static string Resolve(string text)
     {
         if (!HasMarks(text))
@@ -104,7 +109,8 @@ public static partial class TextEmphasis
             return line;
         }
 
-        // The marks come in pairs. The last of an odd number has no partner, and a pair that Markdown would not take for a span (see CanOpen) goes.
+        // The marks come in pairs. The last of an odd number has no partner, and a pair that Markdown would not take for a span (see
+        // CanOpen) goes.
         var dropped = new HashSet<int>();
         for (var k = 0; k < positions.Count; k += 2)
         {
@@ -137,8 +143,10 @@ public static partial class TextEmphasis
         return builder.ToString();
     }
 
-    // CommonMark: a delimiter run that starts a span is "left-flanking": the character after it is not white space, and is not punctuation unless the
-    // character before it is white space or punctuation. One that ends a span is "right-flanking", the same the other way round. So **「重要」**です
+    // CommonMark: a delimiter run that starts a span is "left-flanking": the character after it is not white space, and is not punctuation
+    // unless the
+    // character before it is white space or punctuation. One that ends a span is "right-flanking", the same the other way round. So
+    // **「重要」**です
     // (punctuation inside, a letter outside) is not bold in a Markdown viewer: the marks are left out there. The marks of the other kind
     // (italic in bold) are looked through.
     private static bool CanOpen(string line, int at)
@@ -181,7 +189,8 @@ public static partial class TextEmphasis
     private static bool IsPunctuation(char c) => char.IsPunctuation(c) || char.IsSymbol(c);
 
     /// <summary>The text without the marks (to look for it in the text of a PDF).</summary>
-    public static string Remove(string text) => text.Replace(BoldMark.ToString(), string.Empty, StringComparison.Ordinal).Replace(ItalicMark.ToString(), string.Empty, StringComparison.Ordinal);
+    public static string Remove(string text) => text.Replace(BoldMark.ToString(), string.Empty,
+        StringComparison.Ordinal).Replace(ItalicMark.ToString(), string.Empty, StringComparison.Ordinal);
 
     [GeneratedRegex("([])(\\s*)\\1")]
     private static partial Regex Adjacent();

@@ -45,7 +45,8 @@ public static class ExecutableResolver
         var hasDirectory = name.Contains('\\') || name.Contains('/') || Path.IsPathRooted(name);
         var folders = hasDirectory
             ? [string.Empty]
-            : (readEnvironment("PATH") ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            : (readEnvironment("PATH") ?? string.Empty).Split(Path.PathSeparator,
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
         foreach (var folder in folders)
         {

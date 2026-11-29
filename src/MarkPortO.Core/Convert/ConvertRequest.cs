@@ -27,7 +27,8 @@ namespace MarkPortO.Core.Convert;
 public sealed record PlannedInput(string Path, string RelativeDirectory = "");
 
 /// <summary>Where a document was written by an earlier conversion, and the name the file list showed for it.</summary>
-/// <param name="SheetFiles">The files of the sheets that the earlier conversion wrote (FR-153), so that they are removed with its other output.</param>
+/// <param name="SheetFiles">The files of the sheets that the earlier conversion wrote (FR-153), so that they are removed with its other
+/// output.</param>
 public sealed record PreviousOutput(string OutputFolder, string DisplayName, IReadOnlyList<string>? SheetFiles = null);
 
 /// <summary>What to convert and how (the input of <see cref="ConvertService"/>).</summary>
@@ -119,7 +120,8 @@ public sealed record ConvertResult(JobState Job, IReadOnlyList<DocumentRecord> D
 
 public static class DocumentRecordExtensions
 {
-    /// <summary>The name for the file list and the command line's progress: the path from the given folder, or the file name (FR-013a).</summary>
+    /// <summary>The name for the file list and the command line's progress: the path from the given folder, or the file name
+    /// (FR-013a).</summary>
     public static string Display(this DocumentRecord document) =>
         document.DisplayName.Length > 0 ? document.DisplayName : Path.GetFileName(document.SourcePath);
 
@@ -142,7 +144,8 @@ public static class DocumentRecordExtensions
 /// <summary>The run cannot start (a bad setting, an engine that is not available ...). Nothing has been written.</summary>
 public class ConvertStartException(string message) : Exception(message)
 {
-    /// <summary>Which item of the conditions the message is about, when there is one (<c>engine</c>): the screen opens it (FR-102).</summary>
+    /// <summary>Which item of the conditions the message is about, when there is one (<c>engine</c>): the screen opens it
+    /// (FR-102).</summary>
     public string? Item { get; init; }
 
     public const string EngineItem = "engine";

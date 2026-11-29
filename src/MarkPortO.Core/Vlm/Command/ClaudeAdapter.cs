@@ -66,7 +66,8 @@ public sealed class ClaudeAdapter : ICommandAdapter
             ["message"] = new JsonObject { ["role"] = "user", ["content"] = content },
         };
 
-        var line = message.ToJsonString(new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+        var line = message.ToJsonString(new System.Text.Json.JsonSerializerOptions
+            { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         return new CommandInvocation(arguments, line + "\n", AdapterSupport.NoEnvironment, null);
     }
 
@@ -97,7 +98,8 @@ public sealed class ClaudeAdapter : ICommandAdapter
         if (usage is not null)
         {
             // The input tokens that came from the cache are input tokens too.
-            var parts = new[] { "input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens" }.Select(k => AdapterSupport.Int(usage[k])).ToList();
+            var parts = new[] { "input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens" }.Select(k
+                => AdapterSupport.Int(usage[k])).ToList();
             int? prompt = parts.Any(p => p.HasValue) ? parts.Sum(p => p ?? 0) : null;
             usageInfo = AdapterSupport.Usage(prompt, AdapterSupport.Int(usage["output_tokens"]));
         }

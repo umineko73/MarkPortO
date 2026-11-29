@@ -37,16 +37,19 @@ public sealed class CommandVlmReader : IVlmReader
     private readonly IReadOnlyDictionary<string, string?> _extraEnvironment;
 
     /// <param name="extraEnvironment">Variables added to those of the adapter; a test uses them to steer a stand-in command.</param>
-    public CommandVlmReader(ConnectionProfile connection, IReadOnlyList<TimeSpan>? rateLimitWaits = null, string? workParent = null, IReadOnlyDictionary<string, string?>? extraEnvironment = null)
+    public CommandVlmReader(ConnectionProfile connection, IReadOnlyList<TimeSpan>? rateLimitWaits = null,
+        string? workParent = null, IReadOnlyDictionary<string, string?>? extraEnvironment = null)
     {
         _extraEnvironment = extraEnvironment ?? new Dictionary<string, string?>();
         _connection = connection;
-        _adapter = CommandAdapters.For(connection.Command ?? throw new ArgumentException("The connection has no command.", nameof(connection)));
+        _adapter = CommandAdapters.For(connection.Command ?? throw new ArgumentException("The connection has no command.",
+            nameof(connection)));
         _rateLimitWaits = rateLimitWaits ?? DefaultRateLimitWaits;
         _workParent = workParent;
     }
 
-    public string Executable => string.IsNullOrWhiteSpace(_connection.Executable) ? _adapter.DefaultExecutable : _connection.Executable.Trim();
+    public string Executable => string.IsNullOrWhiteSpace(_connection.Executable) ? _adapter.DefaultExecutable
+        : _connection.Executable.Trim();
 
     public async Task<VlmResponse> ReadAsync(string prompt, byte[] png, CancellationToken cancellationToken)
     {

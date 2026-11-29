@@ -47,13 +47,15 @@ public static class DocxPageAssigner
 
     private const int MinimumWindow = 2000;
 
-    /// <summary>How far after the row before it the next row of a table is looked for (the rows of a table follow one another closely).</summary>
+    /// <summary>How far after the row before it the next row of a table is looked for (the rows of a table follow one another
+    /// closely).</summary>
     private const int MinimumRowWindow = 1000;
 
     /// <summary>A paragraph with less text than this is not looked at for a page break.</summary>
     private const int MinimumSplitLength = 30;
 
-    /// <summary>How far from the end of a page (and from the start of the next one) text of a header or a footer may stand between the two parts of a paragraph.</summary>
+    /// <summary>How far from the end of a page (and from the start of the next one) text of a header or a footer may stand between the two
+    /// parts of a paragraph.</summary>
     private const int PageEdgeWindow = 400;
 
     /// <summary>The part of a paragraph after a page break has at least this much text.</summary>
@@ -165,7 +167,8 @@ public static class DocxPageAssigner
 
     /// <summary>
     /// The texts that a block is looked for by, best first. A paragraph has its own text. A table has its first cell, and when that is
-    /// too short to be found (a header such as "No" or "項目"), the whole first row and its longest cells: a table is not left without a page.
+    /// too short to be found (a header such as "No" or "項目"), the whole first row and its longest cells: a table is not left without a
+    /// page.
     /// </summary>
     private static List<string> StartCandidates(DocxBlock item)
     {
@@ -205,8 +208,10 @@ public static class DocxPageAssigner
     }
 
     /// <summary>
-    /// The parts of a paragraph that start at <paramref name="position"/> of the text of the PDF, one for each page that it is on: the text goes on at the
-    /// start of the next page, after the text of a header if there is one. Null when the text does not go on the way a page break would make it.
+    /// The parts of a paragraph that start at <paramref name="position"/> of the text of the PDF, one for each page that it is on: the text
+    /// goes on at the
+    /// start of the next page, after the text of a header if there is one. Null when the text does not go on the way a page break would
+    /// make it.
     /// </summary>
     private static List<ParagraphSegment>? FindSegments(string haystack, string text, int[] pageStarts, int position)
     {
@@ -220,7 +225,8 @@ public static class DocxPageAssigner
             var matched = CommonPrefix(haystack, current, text, offset);
             if (matched == 0 && result.Count > 0)
             {
-                // After a page break the page may begin with the text of a header: the next text of the paragraph is looked for near the start.
+                // After a page break the page may begin with the text of a header: the next text of the paragraph is looked for near the
+                // start.
                 var needle = text.Substring(offset, Math.Min(LongNeedle, text.Length - offset));
                 var found = needle.Length >= MinimumTail ? haystack.IndexOf(needle, current, StringComparison.Ordinal) : -1;
                 if (found < 0 || found - current > PageEdgeWindow)
@@ -264,7 +270,8 @@ public static class DocxPageAssigner
     private static int CommonPrefix(string haystack, int haystackStart, string text, int textStart)
     {
         var count = 0;
-        while (haystackStart + count < haystack.Length && textStart + count < text.Length && haystack[haystackStart + count] == text[textStart + count])
+        while (haystackStart + count < haystack.Length && textStart + count < text.Length
+            && haystack[haystackStart + count] == text[textStart + count])
         {
             count++;
         }
@@ -272,7 +279,8 @@ public static class DocxPageAssigner
         return count;
     }
 
-    /// <summary>The place in <paramref name="plain"/> where <paramref name="normalizedCount"/> characters of its normalized text have been read.</summary>
+    /// <summary>The place in <paramref name="plain"/> where <paramref name="normalizedCount"/> characters of its normalized text have been
+    /// read.</summary>
     private static int OriginalIndex(string plain, int normalizedCount)
     {
         if (normalizedCount <= 0)
@@ -346,10 +354,13 @@ public static class DocxPageAssigner
     }
 
     /// <summary>
-    /// Finds the page of each line of a code block, as <see cref="AssignRows"/> does for the rows of a table. An empty or short line (too short to be
-    /// found) stays on the page of the line before it. Sets <see cref="DocxBlock.CodeLinePages"/> and returns the position after the last line that was found.
+    /// Finds the page of each line of a code block, as <see cref="AssignRows"/> does for the rows of a table. An empty or short line (too
+    /// short to be
+    /// found) stays on the page of the line before it. Sets <see cref="DocxBlock.CodeLinePages"/> and returns the position after the last
+    /// line that was found.
     /// </summary>
-    private static int AssignCodeLines(DocxBlock item, IReadOnlyList<string> lines, string haystack, int[] pageStarts, int start, int window)
+    private static int AssignCodeLines(DocxBlock item, IReadOnlyList<string> lines, string haystack,
+        int[] pageStarts, int start, int window)
     {
         var pages = new int[lines.Count];
         var page = item.Block.PageIndex ?? 1;
@@ -506,7 +517,8 @@ public static class DocxPageAssigner
         return result;
     }
 
-    /// <summary>Removes white space and folds full-width/half-width and similar forms, so PDF text and document text compare equal.</summary>
+    /// <summary>Removes white space and folds full-width/half-width and similar forms, so PDF text and document text compare
+    /// equal.</summary>
     public static string Normalize(string text)
     {
         var folded = text.Normalize(NormalizationForm.FormKC);

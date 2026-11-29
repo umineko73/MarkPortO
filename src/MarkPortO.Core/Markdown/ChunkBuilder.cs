@@ -51,7 +51,8 @@ public sealed class Chunk
 }
 
 /// <summary>
-/// Cuts a document into chunks for retrieval (FR-152, contracts/chunks-format.md), from the records of Step1 (the blocks and the pages) and the
+/// Cuts a document into chunks for retrieval (FR-152, contracts/chunks-format.md), from the records of Step1 (the blocks and the pages) and
+/// the
 /// readings of Step3, not from the Markdown: the pages of each block and the joins of tables and code over pages are known there.
 /// </summary>
 public static partial class ChunkBuilder
@@ -121,7 +122,8 @@ public static partial class ChunkBuilder
                         foreach (var part in Segments(text))
                         {
                             // What the VLM read in a picture of the slide goes after the text that has the picture (FR-150).
-                            var withReadings = part.Kind == ChunkKind.Text ? part with { Text = part.Text + Readings(part.Text, figures, language, null) } : part;
+                            var withReadings = part.Kind == ChunkKind.Text
+                                ? part with { Text = part.Text + Readings(part.Text, figures, language, null) } : part;
                             Add(cutter, withReadings, pages, sheet, ChunkKind.Slide);
                         }
 
@@ -131,12 +133,14 @@ public static partial class ChunkBuilder
                         cutter.Code(text, pages, sheet);
                         break;
                     default:
-                        cutter.Text(text + Readings(text, figures, language, block.HasDrawing ? page.ImageFile : null), pages, sheet, ChunkKind.Text);
+                        cutter.Text(text + Readings(text, figures, language, block.HasDrawing ? page.ImageFile : null),
+                            pages, sheet, ChunkKind.Text);
                         break;
                 }
             }
 
-            // A page with no text of Step1 that the VLM read whole: what it read is the text of the page (Decision 011: elsewhere the text of Step1 is used).
+            // A page with no text of Step1 that the VLM read whole: what it read is the text of the page (Decision 011: elsewhere the text
+            // of Step1 is used).
             if (!hasText && WholeReading(page) is { } reading)
             {
                 cutter.Break();
@@ -152,7 +156,8 @@ public static partial class ChunkBuilder
     private static List<Chunk> FromExtractor(DocumentRecord document)
     {
         var cutter = new Cutter();
-        var path = Path.Combine(document.OutputFolder, MarkdownRenderer.MarkdownFileName(Path.GetFileNameWithoutExtension(document.SourcePath)));
+        var path = Path.Combine(document.OutputFolder,
+            MarkdownRenderer.MarkdownFileName(Path.GetFileNameWithoutExtension(document.SourcePath)));
         var markdown = File.Exists(path) ? File.ReadAllText(path) : string.Empty;
         var first = true;
         foreach (var part in Segments(markdown))
@@ -203,7 +208,8 @@ public static partial class ChunkBuilder
 
     /// <summary>The text that the VLM read on a page that it read whole, or null.</summary>
     private static string? WholeReading(PageRecord page) =>
-        page.Step3 == PageStep3Status.Done && page.ReadAs is not (PageReading.Pictures or PageReading.None) && page.VlmText is { } text && text.Trim().Length > 0
+        page.Step3 == PageStep3Status.Done && page.ReadAs is not (PageReading.Pictures or PageReading.None)
+            && page.VlmText is { } text && text.Trim().Length > 0
             ? MarkdownText.NeutraliseMarkers(text.Trim())
             : null;
 
@@ -211,7 +217,8 @@ public static partial class ChunkBuilder
     private static Dictionary<string, string> Figures(DocumentRecord document)
     {
         var figures = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var page in document.Pages.Where(p => p.Step3 == PageStep3Status.Done && p.ReadAs == PageReading.Pictures && p.Figures is not null))
+        foreach (var page in document.Pages.Where(p => p.Step3 == PageStep3Status.Done && p.ReadAs == PageReading.Pictures
+            && p.Figures is not null))
         {
             foreach (var figure in page.Figures!.Where(f => f.Text.Trim().Length > 0))
             {
@@ -222,7 +229,8 @@ public static partial class ChunkBuilder
         return figures;
     }
 
-    /// <summary>The readings of the pictures of a block, as quotes, in the same words as the Markdown (without its comments). Each is used once.</summary>
+    /// <summary>The readings of the pictures of a block, as quotes, in the same words as the Markdown (without its comments). Each is used
+    /// once.</summary>
     private static string Readings(string block, Dictionary<string, string> figures, string language, string? drawing)
     {
         if (figures.Count == 0)
@@ -249,9 +257,11 @@ public static partial class ChunkBuilder
         return builder.ToString();
     }
 
-    /// <summary>The quote that took the place of a part of a table, code or paragraph that was joined to the part on an earlier page.</summary>
+    /// <summary>The quote that took the place of a part of a table, code or paragraph that was joined to the part on an earlier
+    /// page.</summary>
     private static bool IsJoinNote(Block block, string text) =>
-        block.JoinedToPage is not null && !string.Equals(text, block.Markdown, StringComparison.Ordinal) && text.StartsWith("> ", StringComparison.Ordinal);
+        block.JoinedToPage is not null && !string.Equals(text, block.Markdown, StringComparison.Ordinal)
+            && text.StartsWith("> ", StringComparison.Ordinal);
 
     /// <summary>
     /// For each block, the last page it runs to: the page of the last part that was joined to it. The parts are followed as
@@ -389,7 +399,8 @@ public static partial class ChunkBuilder
         }
     }
 
-    /// <summary>Puts the pieces of a document into chunks: a new chunk at each heading, paragraphs together up to <see cref="MaxChars"/>, tables and code alone.</summary>
+    /// <summary>Puts the pieces of a document into chunks: a new chunk at each heading, paragraphs together up to <see cref="MaxChars"/>,
+    /// tables and code alone.</summary>
     private sealed class Cutter
     {
         private readonly List<Chunk> _chunks = [];
@@ -477,7 +488,8 @@ public static partial class ChunkBuilder
         {
             if (_text.Length > 0)
             {
-                _chunks.Add(new Chunk { Headings = Path, Kind = _kind, FirstPage = _first, LastPage = _last, Sheet = _sheet, Text = _text.ToString() });
+                _chunks.Add(new Chunk { Headings = Path, Kind = _kind, FirstPage = _first, LastPage = _last,
+                    Sheet = _sheet, Text = _text.ToString() });
             }
 
             _text.Clear();
@@ -492,7 +504,8 @@ public static partial class ChunkBuilder
         }
 
         private void Add(string kind, string text, (int First, int Last)? pages, string? sheet) =>
-            _chunks.Add(new Chunk { Headings = Path, Kind = kind, FirstPage = pages?.First, LastPage = pages?.Last, Sheet = sheet, Text = text });
+            _chunks.Add(new Chunk { Headings = Path, Kind = kind, FirstPage = pages?.First, LastPage = pages?.Last,
+                Sheet = sheet, Text = text });
 
         private void Extend((int First, int Last)? pages)
         {

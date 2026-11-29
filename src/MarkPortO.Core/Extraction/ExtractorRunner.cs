@@ -34,10 +34,12 @@ public sealed class ExtractorException(string message, bool gaveNoText = false) 
 /// <param name="ErrorTail">The end of the standard error (the key and the environment values are hidden).</param>
 /// <param name="OutputFolder">The folder of the command (<c>{outdir}</c>); the files it wrote besides the Markdown are in it.</param>
 /// <param name="MarkdownFile">The file that the Markdown was read from; <c>null</c> when it came from the standard output.</param>
-public sealed record ExtractorResult(string Markdown, double Seconds, int ExitCode, string ErrorTail, string OutputFolder, string? MarkdownFile);
+public sealed record ExtractorResult(string Markdown, double Seconds, int ExitCode, string ErrorTail,
+    string OutputFolder, string? MarkdownFile);
 
 /// <summary>
-/// Runs an extractor on one file (FR-110, FR-112): no shell, each argument on its own, no window; the whole process tree is stopped at a time-out
+/// Runs an extractor on one file (FR-110, FR-112): no shell, each argument on its own, no window; the whole process tree is stopped at a
+/// time-out
 /// or when the run is cancelled. The standard output and the standard error are read up to <see cref="MaximumOutput"/> characters.
 /// </summary>
 public static class ExtractorRunner
@@ -73,9 +75,11 @@ public static class ExtractorRunner
             return Loc.T("The arguments of the extractor '{0}' have no {{input}}.", profile.Name);
         }
 
-        if (profile.Output == ExtractorOutput.File && !profile.Args.Any(a => a.Contains("{output}", StringComparison.Ordinal) || a.Contains("{outdir}", StringComparison.Ordinal)))
+        if (profile.Output == ExtractorOutput.File && !profile.Args.Any(a
+            => a.Contains("{output}", StringComparison.Ordinal) || a.Contains("{outdir}", StringComparison.Ordinal)))
         {
-            return Loc.T("The arguments of the extractor '{0}' have no {{output}} or {{outdir}}, but the command is to write a file.", profile.Name);
+            return Loc.T("The arguments of the extractor '{0}' have no {{output}} or {{outdir}}, but the command is to write a file.",
+                profile.Name);
         }
 
         if (profile.TimeoutSeconds < 1)
@@ -95,13 +99,16 @@ public static class ExtractorRunner
             return null;
         }
 
-        if (Path.IsPathRooted(name) || name.Contains(Path.DirectorySeparatorChar, StringComparison.Ordinal) || name.Contains(Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
+        if (Path.IsPathRooted(name) || name.Contains(Path.DirectorySeparatorChar, StringComparison.Ordinal)
+            || name.Contains(Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
         {
             return File.Exists(name) ? Path.GetFullPath(name) : null;
         }
 
-        var extensions = (Environment.GetEnvironmentVariable("PATHEXT") ?? ".COM;.EXE;.BAT;.CMD").Split(';', StringSplitOptions.RemoveEmptyEntries);
-        foreach (var folder in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        var extensions = (Environment.GetEnvironmentVariable("PATHEXT") ?? ".COM;.EXE;.BAT;.CMD").Split(';',
+            StringSplitOptions.RemoveEmptyEntries);
+        foreach (var folder in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator,
+            StringSplitOptions.RemoveEmptyEntries))
         {
             foreach (var candidate in new[] { name }.Concat(extensions.Select(e => name + e)))
             {
@@ -122,9 +129,11 @@ public static class ExtractorRunner
         return null;
     }
 
-    /// <summary>Runs the command on <paramref name="input"/>; the folder <paramref name="workFolder"/> is made if it is not there.</summary>
+    /// <summary>Runs the command on <paramref name="input"/>; the folder <paramref name="workFolder"/> is made if it is not
+    /// there.</summary>
     /// <exception cref="ExtractorException">The command could not give a Markdown.</exception>
-    public static async Task<ExtractorResult> RunAsync(ExtractorProfile profile, string input, string workFolder, CancellationToken cancellationToken)
+    public static async Task<ExtractorResult> RunAsync(ExtractorProfile profile, string input, string workFolder,
+        CancellationToken cancellationToken)
     {
         if (Validate(profile) is { } problem)
         {
@@ -229,7 +238,8 @@ public static class ExtractorRunner
     }
 
     /// <summary>
-    /// The Markdown that the command wrote: <c>{output}</c>; or, when the command chose the name itself (it was given <c>{outdir}</c> only), the
+    /// The Markdown that the command wrote: <c>{output}</c>; or, when the command chose the name itself (it was given <c>{outdir}</c>
+    /// only), the
     /// <c>.md</c> file of the folder: the one named like the input, or the only one, or the largest.
     /// </summary>
     private static string? FindMarkdownFile(string outputFile, string outputFolder, string input)
@@ -258,7 +268,8 @@ public static class ExtractorRunner
         }
         catch (System.Security.Cryptography.CryptographicException)
         {
-            throw new ExtractorException("An environment value of the extractor cannot be read on this PC or by this user; enter it again.");
+            throw new ExtractorException(
+                "An environment value of the extractor cannot be read on this PC or by this user; enter it again.");
         }
     }
 

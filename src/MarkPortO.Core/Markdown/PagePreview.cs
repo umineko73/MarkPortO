@@ -20,8 +20,10 @@ namespace MarkPortO.Core.Markdown;
 
 /// <summary>One page of a converted document, for the preview (FR-068): its image and its part of the Markdown.</summary>
 /// <param name="ImagePath">The full path of the PNG, or null when the page has no image (yet).</param>
-/// <param name="Markdown">What the Markdown of the document has for the page: from its <c>&lt;!-- page: N --&gt;</c> to the next one.</param>
-/// <param name="Vlm">The result of Step 3 for the page: from the separate file, or the part of the page between <c>vlm:begin</c> and <c>vlm:end</c>. Null when there is none.</param>
+/// <param name="Markdown">What the Markdown of the document has for the page: from its <c>&lt;!-- page: N --&gt;</c> to the next
+/// one.</param>
+/// <param name="Vlm">The result of Step 3 for the page: from the separate file, or the part of the page between <c>vlm:begin</c> and
+/// <c>vlm:end</c>. Null when there is none.</param>
 public sealed record PreviewPage(
     int Index,
     string Label,
@@ -57,8 +59,10 @@ public static partial class PagePreview
     public static IReadOnlyList<PreviewPage> Load(DocumentRecord document)
     {
         var name = Path.GetFileNameWithoutExtension(document.SourcePath);
-        var markdown = new Dictionary<int, string>(SplitPages(ReadOrEmpty(Path.Combine(document.OutputFolder, MarkdownRenderer.MarkdownFileName(name)))));
-        var vlmFile = new Dictionary<int, string>(SplitPages(ReadOrEmpty(Path.Combine(document.OutputFolder, MarkdownRenderer.VlmFileName(name)))));
+        var markdown = new Dictionary<int, string>(SplitPages(ReadOrEmpty(Path.Combine(document.OutputFolder,
+            MarkdownRenderer.MarkdownFileName(name)))));
+        var vlmFile = new Dictionary<int, string>(SplitPages(ReadOrEmpty(Path.Combine(document.OutputFolder,
+            MarkdownRenderer.VlmFileName(name)))));
 
         // An xlsx written sheet by sheet (FR-153): each page is in the file of its sheet; the page numbers are those of the book.
         foreach (var sheet in MarkdownRenderer.SheetOutputs(document))
@@ -74,8 +78,10 @@ public static partial class PagePreview
             }
         }
 
-        // The Markdown of an extractor has no pages: the whole of it is shown with every page, and it stays where it is when the page changes (FR-114).
-        var whole = document.Extractor is null ? null : ReadOrEmpty(Path.Combine(document.OutputFolder, MarkdownRenderer.MarkdownFileName(name))).Trim();
+        // The Markdown of an extractor has no pages: the whole of it is shown with every page, and it stays where it is when the page
+        // changes (FR-114).
+        var whole = document.Extractor is null ? null
+            : ReadOrEmpty(Path.Combine(document.OutputFolder, MarkdownRenderer.MarkdownFileName(name))).Trim();
 
         var result = new List<PreviewPage>();
         foreach (var page in document.Pages)
@@ -108,16 +114,19 @@ public static partial class PagePreview
                 }
             }
 
-            result.Add(new PreviewPage(page.Index, page.SourceLabel, page.IsDeleted, page.Step3, image, text, vlm, page.IsOutOfRange, page.ReadsInStep3, page.RereadMark));
+            result.Add(new PreviewPage(page.Index, page.SourceLabel, page.IsDeleted, page.Step3, image,
+                text, vlm, page.IsOutOfRange, page.ReadsInStep3, page.RereadMark));
         }
 
         return result;
     }
 
     /// <summary>The Markdown of a page without the result of the VLM that is written in it (it is shown on its own).</summary>
-    public static string WithoutVlm(string pageMarkdown) => FigureBlock().Replace(VlmBlock().Replace(pageMarkdown, string.Empty), "\n").Trim();
+    public static string WithoutVlm(string pageMarkdown)
+        => FigureBlock().Replace(VlmBlock().Replace(pageMarkdown, string.Empty), "\n").Trim();
 
-    /// <summary>The text of each page of a Markdown file: after its <c>&lt;!-- page: N --&gt;</c> line, to the next one. The words before the first page are not a page.</summary>
+    /// <summary>The text of each page of a Markdown file: after its <c>&lt;!-- page: N --&gt;</c> line, to the next one. The words before
+    /// the first page are not a page.</summary>
     public static IReadOnlyDictionary<int, string> SplitPages(string markdown)
     {
         var result = new Dictionary<int, string>();

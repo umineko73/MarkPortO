@@ -65,7 +65,8 @@ public sealed record PageRow(int Index, string Label, bool IsDeleted, string Vlm
 /// <param name="PageCount">Number of pages (images) so far.</param>
 /// <param name="DeletedPageCount">How many of them are deleted pages.</param>
 /// <param name="Message">The reason of a failure, or the note about a restart; empty otherwise.</param>
-/// <param name="UsageText">Total VLM usage of the file; <c>取得不可</c> when step 3 finished or failed without it; empty before that and when step 3 is not used.</param>
+/// <param name="UsageText">Total VLM usage of the file; <c>取得不可</c> when step 3 finished or failed without it; empty before that and when
+/// step 3 is not used.</param>
 /// <param name="Pages">The pages, for the detail view.</param>
 /// <param name="FullPath">The full path of the source, for the tooltip.</param>
 /// <param name="Source">The document the row was made from, to make the texts again when the language changes.</param>
@@ -141,7 +142,8 @@ public static class FileStatusProjector
 
         if (document.IsDone())
         {
-            return document.Pages.Any(p => p.Step3 == PageStep3Status.Failed) ? FileDisplayState.DoneWithPageFailures : FileDisplayState.Done;
+            return document.Pages.Any(p => p.Step3 == PageStep3Status.Failed) ? FileDisplayState.DoneWithPageFailures
+                : FileDisplayState.Done;
         }
 
         var interrupted = document.Step1 == StepStatus.Interrupted
@@ -178,14 +180,16 @@ public static class FileStatusProjector
 
     /// <summary>How many of the pages step 3 reads are finished (read or failed); the deleted pages are not counted.</summary>
     /// <remarks>
-    /// When the marked pages are read again (FR-138), only they are counted: a page that is read loses its mark, so the pages still to read are the
+    /// When the marked pages are read again (FR-138), only they are counted: a page that is read loses its mark, so the pages still to read
+    /// are the
     /// marked pages that wait or are being read (a page that failed keeps its mark, and is finished).
     /// </remarks>
     public static (int Read, int Total) Step3Progress(DocumentRecord document)
     {
         if (document.RereadTotal > 0)
         {
-            var left = document.Pages.Count(p => p.ReadsInStep3 && p.RereadMark && p.Step3 is PageStep3Status.Pending or PageStep3Status.Running);
+            var left = document.Pages.Count(p => p.ReadsInStep3 && p.RereadMark && p.Step3 is PageStep3Status.Pending
+                or PageStep3Status.Running);
             return (Math.Max(0, document.RereadTotal - left), document.RereadTotal);
         }
 
@@ -231,7 +235,8 @@ public static class FileStatusProjector
         }
 
         var restarted = document.Warnings.FirstOrDefault(w => w.Code == Jobs.ResumePlanner.RestartedCode);
-        return restarted is null ? string.Empty : Loc.T("The input file changed since the earlier run, so the earlier result was discarded and the file is converted again.");
+        return restarted is null ? string.Empty
+            : Loc.T("The input file changed since the earlier run, so the earlier result was discarded and the file is converted again.");
     }
 
     /// <summary>The file total: the saved total, or the sum of the pages' usage when there is none yet.</summary>
@@ -252,7 +257,8 @@ public static class FileStatusProjector
         return new UsageInfo(Sum(u => u.PromptTokens), Sum(u => u.CompletionTokens), Sum(u => u.TotalTokens));
     }
 
-    /// <summary>The usage of the file: the tokens when they are known; 取得不可 only once step 3 has finished or failed; empty before that.</summary>
+    /// <summary>The usage of the file: the tokens when they are known; 取得不可 only once step 3 has finished or failed; empty before
+    /// that.</summary>
     private static string FileUsageText(DocumentRecord document)
     {
         var total = TotalUsage(document);
@@ -262,7 +268,8 @@ public static class FileStatusProjector
             return string.Empty;
         }
 
-        // Step3 finished without sending any page (FR-150: the text of Step1 was enough): nothing was used, which is not a failure to know it.
+        // Step3 finished without sending any page (FR-150: the text of Step1 was enough): nothing was used, which is not a failure to know
+        // it.
         if (total is null && cost is null && document.Step3 == StepStatus.Done
             && document.Pages.Where(p => p.ReadsInStep3).All(p => p.Step3 == PageStep3Status.Done && p.ReadAs == PageReading.None))
         {
@@ -281,9 +288,11 @@ public static class FileStatusProjector
 
     private static string UsageText(UsageInfo? usage, double? costUsd = null)
     {
-        string Part(string name, int? value) => value.HasValue ? string.Create(CultureInfo.InvariantCulture, $"{name}={value.Value}") : string.Empty;
+        string Part(string name, int? value) => value.HasValue ? string.Create(CultureInfo.InvariantCulture, $"{name}={value.Value}")
+            : string.Empty;
         var tokens = usage is { IsAvailable: true }
-            ? string.Join(' ', new[] { Part("prompt", usage.PromptTokens), Part("completion", usage.CompletionTokens), Part("total", usage.TotalTokens) }.Where(t => t.Length > 0))
+            ? string.Join(' ', new[] { Part("prompt", usage.PromptTokens), Part("completion", usage.CompletionTokens),
+                Part("total", usage.TotalTokens) }.Where(t => t.Length > 0))
             : UnavailableText;
         return costUsd is { } cost ? string.Create(CultureInfo.InvariantCulture, $"{tokens} cost=${cost:0.####}") : tokens;
     }
@@ -293,13 +302,15 @@ public static class FileStatusProjector
     {
         PageStep3Status.Done when page.ReadAs == PageReading.None => NotSentText,
         PageStep3Status.Done => UsageText(page.Usage, page.CostUsd),
-        PageStep3Status.Failed => string.IsNullOrWhiteSpace(page.Error) ? UnavailableText : string.Join(' ', page.Error.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)),
+        PageStep3Status.Failed => string.IsNullOrWhiteSpace(page.Error) ? UnavailableText
+            : string.Join(' ', page.Error.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)),
         _ => string.Empty,
     };
 
     /// <summary>The VLM read the page before, or tried to: it has a result (kept until it is read again), or it failed.</summary>
     /// <remarks>A page that Step3 only added to (FR-150) has no text of its own: what it was read with is recorded.</remarks>
-    private static bool WasReadBefore(PageRecord page) => page.VlmText is not null || page.ReadMode is not null || page.Step3 == PageStep3Status.Failed;
+    private static bool WasReadBefore(PageRecord page) => page.VlmText is not null || page.ReadMode is not null
+        || page.Step3 == PageStep3Status.Failed;
 
     private static PageRow ToRow(PageRecord page, bool usesVlm)
     {

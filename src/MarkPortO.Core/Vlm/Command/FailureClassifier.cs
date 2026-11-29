@@ -59,10 +59,12 @@ public static partial class FailureClassifier
         return line.Length <= MaxSummaryLength ? line : line[..(MaxSummaryLength - 1)] + "…";
     }
 
-    [GeneratedRegex(@"usage limit|limit reached|reached your|quota|credit balance|out of credits|weekly limit|insufficient_quota", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"usage limit|limit reached|reached your|quota|credit balance|out of credits|weekly limit|insufficient_quota",
+        RegexOptions.IgnoreCase)]
     private static partial Regex UsageLimitPattern();
 
-    [GeneratedRegex(@"not logged in|log ?in\b|login|unauthori[sz]ed|authentication|invalid api key|\b401\b|no credentials", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"not logged in|log ?in\b|login|unauthori[sz]ed|authentication|invalid api key|\b401\b|no credentials",
+        RegexOptions.IgnoreCase)]
     private static partial Regex NotLoggedInPattern();
 
     [GeneratedRegex(@"rate[ _-]?limit|too many requests|overloaded|\b429\b|\b529\b", RegexOptions.IgnoreCase)]

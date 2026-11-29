@@ -85,7 +85,8 @@ public sealed partial class MainViewModel
     {
         MainRun.Resume => ResumeText(),
         MainRun.Start => Files.Count > 0 ? UiText.Get("Main_RunStartCount", Files.Count) : UiText.Get("Main_Start"),
-        MainRun.Changed => ChangedFileCount is > 0 and var changed ? UiText.Get("Main_RunChangedCount", changed) : UiText.Get("Main_ChangedOnly"),
+        MainRun.Changed => ChangedFileCount is > 0 and var changed ? UiText.Get("Main_RunChangedCount", changed)
+            : UiText.Get("Main_ChangedOnly"),
         _ => IsRunning ? UiText.Get("Main_RunRunning") : UiText.Get("Main_RunNothing"),
     };
 
@@ -98,14 +99,17 @@ public sealed partial class MainViewModel
     };
 
     /// <summary>"Changed files" in the menu, with how many files it converts when the list knows it.</summary>
-    public string ChangedMenuText => ChangedFileCount is > 0 and var changed ? UiText.Get("Main_ChangedOnlyCount", changed) : UiText.Get("Main_ChangedOnly");
+    public string ChangedMenuText => ChangedFileCount is > 0 and var changed ? UiText.Get("Main_ChangedOnlyCount", changed)
+        : UiText.Get("Main_ChangedOnly");
 
     /// <summary>"Run Step3 again" in the menu, with how many pages it reads.</summary>
-    public string RereadMenuText => RereadPageCount is > 0 and var pages ? UiText.Get("Main_RereadCount", pages) : UiText.Get("Main_Reread");
+    public string RereadMenuText => RereadPageCount is > 0 and var pages ? UiText.Get("Main_RereadCount", pages)
+        : UiText.Get("Main_Reread");
 
     /// <summary>The files chosen in the list can be converted again from Step1.</summary>
     public bool CanReconvertSelected =>
-        CanEdit && (Selected is { Source: not null } || _selectedFiles.Any(f => f.Source is not null)); // a file with an earlier conversion (ReconvertAsync)
+        CanEdit && (Selected is { Source: not null } || _selectedFiles.Any(f => f.Source is not null));
+        // a file with an earlier conversion (ReconvertAsync)
 
     private IReadOnlyList<FileItemViewModel> _selectedFiles = [];
 
@@ -116,7 +120,8 @@ public sealed partial class MainViewModel
         Raise(nameof(CanReconvertSelected));
     }
 
-    /// <summary>The files of the list that "Resume" takes: those that go on (or are tried again), those that get a step, and the new ones.</summary>
+    /// <summary>The files of the list that "Resume" takes: those that go on (or are tried again), those that get a step, and the new
+    /// ones.</summary>
     public (int GoOn, int Steps, int New) ResumeCounts
     {
         get
@@ -168,13 +173,15 @@ public sealed partial class MainViewModel
             var elsewhere = _entries.Select(e => e.Job).OfType<JobState>().Distinct()
                 .Where(j => j.Options.FolderLayout != layout && j.Inputs.Any(Directory.Exists)).Select(j => j.JobId).ToHashSet();
             return _entries.Count(e => e.State != FileState.RunningElsewhere // the run leaves out a file that another process converts
-                && (e.Document is not { } document || !document.IsDone() || e.State == FileState.Changed || elsewhere.Contains(document.JobId)));
+                && (e.Document is not { } document || !document.IsDone() || e.State == FileState.Changed
+                    || elsewhere.Contains(document.JobId)));
         }
     }
 
     /// <summary>
     /// The pages "Run Step3 again" reads (FR-139), as <see cref="RereadAsync"/> takes them: the job of the first file of the list that has
-    /// some; of its documents in the list, the marked pages and the pages read with other settings than those of now (they are marked when it
+    /// some; of its documents in the list, the marked pages and the pages read with other settings than those of now (they are marked when
+    /// it
     /// starts); and the marked pages of its documents that the list does not show (the reading takes the whole job).
     /// </summary>
     public int RereadPageCount
@@ -191,7 +198,8 @@ public sealed partial class MainViewModel
         foreach (var document in Files.Select(f => f.Source).OfType<DocumentRecord>())
         {
             var stale = document.Step3 == StepStatus.Done
-                ? RereadMarks.Stale(document, CurrentStep3(document.Kind).Model, CurrentStep3(document.Kind).Prompt, CurrentStep3(document.Kind).Mode).Select(p => p.Index).ToHashSet()
+                ? RereadMarks.Stale(document, CurrentStep3(document.Kind).Model, CurrentStep3(document.Kind).Prompt,
+                    CurrentStep3(document.Kind).Mode).Select(p => p.Index).ToHashSet()
                 : [];
             var pages = RereadMarks.Markable(document).Count(p => p.RereadMark || stale.Contains(p.Index));
             if (pages == 0 || document.JobId == Guid.Empty || (job is { } id && id != document.JobId))
@@ -207,7 +215,8 @@ public sealed partial class MainViewModel
         }
     }
 
-    /// <summary>The marked pages of the documents of a job that the list does not show; read once for each list (they change only when a run ends).</summary>
+    /// <summary>The marked pages of the documents of a job that the list does not show; read once for each list (they change only when a
+    /// run ends).</summary>
     private int UnlistedMarkedPages(Guid job)
     {
         if (_unlistedMarks is { } known && known.Job == job)
@@ -215,7 +224,8 @@ public sealed partial class MainViewModel
             return known.Pages;
         }
 
-        var listed = Files.Select(f => f.Source).OfType<DocumentRecord>().Where(d => d.JobId == job).Select(d => d.DocId).ToHashSet(StringComparer.Ordinal);
+        var listed = Files.Select(f => f.Source).OfType<DocumentRecord>().Where(d => d.JobId == job).Select(d
+            => d.DocId).ToHashSet(StringComparer.Ordinal);
         var pages = 0;
         try
         {
@@ -253,12 +263,15 @@ public sealed partial class MainViewModel
     private (string? Model, string Prompt, Step3Mode Mode) CurrentStep3(DocumentKind kind)
     {
         var settings = _store.Current;
-        return (Step3Settings.ModelText(settings.FindConnection(settings.Vlm.Selected)), Step3Settings.PromptText(settings.Vlm.Prompts.VariantsOf(kind).Selected), settings.Steps.Step3Mode);
+        return (Step3Settings.ModelText(settings.FindConnection(settings.Vlm.Selected)),
+            Step3Settings.PromptText(settings.Vlm.Prompts.VariantsOf(kind).Selected), settings.Steps.Step3Mode);
     }
 
-    /// <summary>How many pages of the list were read with other settings than those on the screen (the connection, the prompt of their kind of file): Step 3 can be run again for them.</summary>
+    /// <summary>How many pages of the list were read with other settings than those on the screen (the connection, the prompt of their kind
+    /// of file): Step 3 can be run again for them.</summary>
     public int StaleCount() => Files.Sum(f => f.Source is { } document && document.Step3 == StepStatus.Done
-        ? RereadMarks.Stale(document, CurrentStep3(document.Kind).Model, CurrentStep3(document.Kind).Prompt, CurrentStep3(document.Kind).Mode).Count()
+        ? RereadMarks.Stale(document, CurrentStep3(document.Kind).Model, CurrentStep3(document.Kind).Prompt,
+            CurrentStep3(document.Kind).Mode).Count()
         : 0);
 
     /// <summary>The state of "Run Step 3 again" is worked out again (the settings of Step 3 or the list changed).</summary>
@@ -314,7 +327,8 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>
-    /// Reads the marked pages again (FR-139): only those pages go to the VLM, with the connection and the prompts that are chosen on the screen. Step 1 and
+    /// Reads the marked pages again (FR-139): only those pages go to the VLM, with the connection and the prompts that are chosen on the
+    /// screen. Step 1 and
     /// Step 2 are not done again, and the earlier text of a page stays until the page has been read.
     /// </summary>
     public Task RereadAsync()
@@ -324,7 +338,8 @@ public sealed partial class MainViewModel
             return Task.CompletedTask;
         }
 
-        // The pages that were read with other settings than those on the screen are read again too: they are marked, so that the list shows it.
+        // The pages that were read with other settings than those on the screen are read again too: they are marked, so that the list shows
+        // it.
         var store = new StateStore(_store.Current.Output.Folder);
         foreach (var file in Files.Where(f => f.Source is { Step3: StepStatus.Done }).ToList())
         {
@@ -338,7 +353,8 @@ public sealed partial class MainViewModel
         }
 
         // The files of the list are one run (FR-130): the marked pages of the first file's job. A document of another job is not read here.
-        var jobId = Files.Where(f => f.RereadCount.Marked > 0).Select(f => f.Source?.JobId).FirstOrDefault(id => id is { } v && v != Guid.Empty);
+        var jobId = Files.Where(f => f.RereadCount.Marked > 0).Select(f => f.Source?.JobId).FirstOrDefault(id
+            => id is { } v && v != Guid.Empty);
         if (jobId is null)
         {
             SetStatus(() => UiText.Get("Status_RereadNoJob"));
@@ -386,7 +402,8 @@ public sealed partial class MainViewModel
 
     public RelayCommand PromptsCommand { get; }
 
-    /// <summary>How the page image of a page is written in the Markdown: 0 an image that a viewer shows, 1 a comment that it does not, 2 a link (FR-149).</summary>
+    /// <summary>How the page image of a page is written in the Markdown: 0 an image that a viewer shows, 1 a comment that it does not, 2 a
+    /// link (FR-149).</summary>
     public int PageImageIndex
     {
         get => (int)_store.Current.Steps.PageImage;
@@ -420,7 +437,8 @@ public sealed partial class MainViewModel
         set => VlmSeparate = value == 1;
     }
 
-    /// <summary>What is done with the tables of the VLM result where the text of the page has a table: 0 they stay, 1 Step1 replaces them, 2 they are left out (FR-105).</summary>
+    /// <summary>What is done with the tables of the VLM result where the text of the page has a table: 0 they stay, 1 Step1 replaces them,
+    /// 2 they are left out (FR-105).</summary>
     public int Step1TablesIndex
     {
         get => (int)_store.Current.Steps.Step1Tables;
@@ -437,7 +455,8 @@ public sealed partial class MainViewModel
 
     /// <summary>Leave the tables that the VLM wrote again on a page out of the Markdown (FR-124).</summary>
     /// <summary>
-    /// "Start" and "Reconvert all" write a file that was converted before into its earlier folder (true) or into a new folder (false) (FR-129).
+    /// "Start" and "Reconvert all" write a file that was converted before into its earlier folder (true) or into a new folder (false)
+    /// (FR-129).
     /// The two items of the drop-down list beside the buttons are the two values (<see cref="SameFolderIndex"/>).
     /// </summary>
     public bool SameFolder
@@ -511,7 +530,8 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>The name of the VLM connection in use, for display.</summary>
-    public string ConnectionInUse => string.IsNullOrEmpty(_store.Current.Vlm.Selected) ? UiText.Get("Conn_None") : _store.Current.Vlm.Selected;
+    public string ConnectionInUse => string.IsNullOrEmpty(_store.Current.Vlm.Selected) ? UiText.Get("Conn_None")
+        : _store.Current.Vlm.Selected;
 
     private Task OpenConnectionSettingsAsync()
     {
@@ -525,7 +545,8 @@ public sealed partial class MainViewModel
         ShowExtractorSettings?.Invoke();
 
         // The window may have added, removed or renamed extractors, or changed what is chosen.
-        foreach (var name in new[] { nameof(ExtractorChoices), nameof(ExtractorVisibility), nameof(ExtractorDocx), nameof(ExtractorXlsx), nameof(ExtractorPptx), nameof(ExtractorPdf) })
+        foreach (var name in new[] { nameof(ExtractorChoices), nameof(ExtractorVisibility), nameof(ExtractorDocx),
+            nameof(ExtractorXlsx), nameof(ExtractorPptx), nameof(ExtractorPdf) })
         {
             Raise(name);
         }
@@ -569,7 +590,8 @@ public sealed partial class MainViewModel
     private TaskCompletionSource? _runFinished;
 
     /// <summary>
-    /// Asks a conversion that is running to stop, and waits until it has closed what it opened (Office, the connection, the state of the job).
+    /// Asks a conversion that is running to stop, and waits until it has closed what it opened (Office, the connection, the state of the
+    /// job).
     /// Returns false when it did not finish within the time.
     /// </summary>
     public async Task<bool> StopAsync(TimeSpan timeout)

@@ -41,7 +41,8 @@ public sealed partial class MainViewModel
     {
         get
         {
-            var index = _store.Current.Vlm.Connections.FindIndex(c => string.Equals(c.Name, _store.Current.Vlm.Selected, StringComparison.OrdinalIgnoreCase));
+            var index = _store.Current.Vlm.Connections.FindIndex(c
+                => string.Equals(c.Name, _store.Current.Vlm.Selected, StringComparison.OrdinalIgnoreCase));
             return index < 0 ? 0 : index + 1;
         }
 

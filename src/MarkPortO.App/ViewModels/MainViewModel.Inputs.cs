@@ -41,7 +41,8 @@ public sealed partial class MainViewModel
     /// <summary>
     /// Adds inputs in their order. When the earlier output folder or conditions of one of them differ from those of the first (FR-160), one
     /// question asks first: "Add" adds them (the output folder and the conditions stay those of the first), "Cancel" changes nothing.
-    /// The records are read away from the screen, which waits for them (<see cref="ShowsWait"/>); inputs added while it waits are added after
+    /// The records are read away from the screen, which waits for them (<see cref="ShowsWait"/>); inputs added while it waits are added
+    /// after
     /// those, in turn (a drop is not lost).
     /// </summary>
     private Task AddInputsAsync(IReadOnlyList<string> paths) => _addTurn = AddInTurnAsync(_addTurn, paths, _inputsReplaced);
@@ -58,7 +59,8 @@ public sealed partial class MainViewModel
             // what the inputs before met is theirs: these are still added
         }
 
-        var adding = paths.Where(p => !InputPaths.Contains(p, StringComparer.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var adding = paths.Where(p
+            => !InputPaths.Contains(p, StringComparer.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (adding.Count == 0 || replaced != _inputsReplaced)
         {
             return;
@@ -66,7 +68,8 @@ public sealed partial class MainViewModel
 
         List<string> differences = [];
         IReadOnlyList<string> already = [.. InputPaths];
-        await WhileWaitingAsync(() => UiText.Get("Busy_CheckingInputs"), async () => differences = await Task.Run(() => AddDifferences(adding, already)));
+        await WhileWaitingAsync(() => UiText.Get("Busy_CheckingInputs"), async ()
+            => differences = await Task.Run(() => AddDifferences(adding, already)));
         if (!IsRunning && replaced == _inputsReplaced) // the list it was checked against was not put in whole meanwhile
         {
             AddChecked(adding, differences);
@@ -95,7 +98,8 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>
-    /// The added inputs whose earlier output folder or conditions differ from those of the first (FR-160), one line each. The first is that of
+    /// The added inputs whose earlier output folder or conditions differ from those of the first (FR-160), one line each. The first is that
+    /// of
     /// the list, or else the one of the added inputs that would be the first. The conditions of the first are those of its record.
     /// </summary>
     internal List<string> AddDifferences(IReadOnlyList<string> adding, IReadOnlyList<string>? inputs = null)
@@ -103,7 +107,8 @@ public sealed partial class MainViewModel
         var history = _store.Current.History;
         var output = _store.Current.Output.Folder;
         var before = inputs ?? [.. InputPaths];
-        var first = PreviousState.FindFirst(output, before, history, out _) ?? PreviousState.FindFirst(output, [.. before, .. adding], history, out _);
+        var first = PreviousState.FindFirst(output, before, history, out _)
+            ?? PreviousState.FindFirst(output, [.. before, .. adding], history, out _);
         var lines = new List<string>();
         if (first is null)
         {
@@ -131,7 +136,9 @@ public sealed partial class MainViewModel
 
             if (parts.Count > 0)
             {
-                lines.Add($"{Path.GetFileName(input.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))}: {string.Join(UiText.Get("List_Separator"), parts)}");
+                lines.Add(
+                    $"{Path.GetFileName(input.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))}: "
+                    + $"{string.Join(UiText.Get("List_Separator"), parts)}");
             }
         }
 

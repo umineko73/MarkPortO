@@ -56,13 +56,16 @@ public sealed partial class MainViewModel
 
     public bool TypePdf { get => HasType(DocumentKind.Pdf); set => SetType(DocumentKind.Pdf, value); }
 
-    // The extractor for each kind of file (FR-111): the external commands are written in settings.json. The choices are shown only when there are some.
+    // The extractor for each kind of file (FR-111): the external commands are written in settings.json. The choices are shown only when
+    // there are some.
     public sealed record ExtractorItem(string Name, string Display);
 
     public IReadOnlyList<ExtractorItem> ExtractorChoices =>
-        [new(string.Empty, UiText.Get("Main_Cond_ExtractorBuiltIn")), .. _store.Current.Extractors.Select(e => new ExtractorItem(e.Name, e.Name))];
+        [new(string.Empty, UiText.Get("Main_Cond_ExtractorBuiltIn")), .. _store.Current.Extractors.Select(e
+            => new ExtractorItem(e.Name, e.Name))];
 
-    public System.Windows.Visibility ExtractorVisibility => _store.Current.Extractors.Count > 0 ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+    public System.Windows.Visibility ExtractorVisibility
+        => _store.Current.Extractors.Count > 0 ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
 
     public string ExtractorDocx { get => _store.Current.Input.Extractors.Docx; set => SetExtractor(DocumentKind.Docx, value); }
 
@@ -72,7 +75,8 @@ public sealed partial class MainViewModel
 
     public string ExtractorPdf { get => _store.Current.Input.Extractors.Pdf; set => SetExtractor(DocumentKind.Pdf, value); }
 
-    // The options beside a kind are for the built-in extraction; they do nothing to the Markdown of an extractor, so they are off while one is chosen.
+    // The options beside a kind are for the built-in extraction; they do nothing to the Markdown of an extractor, so they are off while one
+    // is chosen.
     public bool XlsxOptionsEnabled => ExtractorXlsx.Length == 0;
 
     public bool PptxOptionsEnabled => ExtractorPptx.Length == 0;
@@ -88,7 +92,8 @@ public sealed partial class MainViewModel
     private void SetExtractor(DocumentKind kind, string? name)
     {
         _store.Update(s => s.Input.Extractors.Set(kind, name ?? string.Empty));
-        Raise(kind switch { DocumentKind.Docx => nameof(ExtractorDocx), DocumentKind.Xlsx => nameof(ExtractorXlsx), DocumentKind.Pptx => nameof(ExtractorPptx), _ => nameof(ExtractorPdf) });
+        Raise(kind switch { DocumentKind.Docx => nameof(ExtractorDocx), DocumentKind.Xlsx => nameof(ExtractorXlsx),
+            DocumentKind.Pptx => nameof(ExtractorPptx), _ => nameof(ExtractorPdf) });
         RaiseOptions();
     }
 
@@ -118,7 +123,8 @@ public sealed partial class MainViewModel
         }
     }
 
-    /// <summary>Where the output of a folder goes (FR-154): 0 makes a folder of its name, 1 puts what is in it straight into the output folder.</summary>
+    /// <summary>Where the output of a folder goes (FR-154): 0 makes a folder of its name, 1 puts what is in it straight into the output
+    /// folder.</summary>
     public int FolderLayoutIndex
     {
         get => _store.Current.Output.FolderLayout == FolderLayout.Contents ? 1 : 0;

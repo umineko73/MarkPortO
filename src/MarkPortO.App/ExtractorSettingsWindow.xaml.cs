@@ -32,7 +32,8 @@ public partial class ExtractorSettingsWindow : Window
         DataContext = _viewModel;
     }
 
-    /// <summary>A new extractor has a temporary name: put the cursor in the name box, selected, so the user can type the real one.</summary>
+    /// <summary>A new extractor has a temporary name: put the cursor in the name box, selected, so the user can type the real
+    /// one.</summary>
     private void OnAddClicked(object sender, RoutedEventArgs e) =>
         Dispatcher.BeginInvoke(() =>
         {
@@ -80,7 +81,8 @@ public partial class ExtractorSettingsWindow : Window
             return;
         }
 
-        var dialog = new OpenFileDialog { Title = UiText.Get("Ext_TryPick"), Filter = UiText.Get("Ext_TryFilter") + "|*.docx;*.xlsx;*.pptx;*.pdf|*.*|*.*" };
+        var dialog = new OpenFileDialog { Title = UiText.Get("Ext_TryPick"),
+            Filter = UiText.Get("Ext_TryFilter") + "|*.docx;*.xlsx;*.pptx;*.pdf|*.*|*.*" };
         if (dialog.ShowDialog(this) == true)
         {
             await editor.TryAsync(dialog.FileName);

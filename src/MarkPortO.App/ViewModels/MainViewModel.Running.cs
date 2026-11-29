@@ -117,7 +117,8 @@ public sealed partial class MainViewModel
 
     /// <summary>
     /// The interrupted runs of the inputs that a new run replaces (FR-013g): when the list has the files of the inputs, only the runs whose
-    /// unfinished files are all in it. A run with a file that the list does not take (a type taken off since, for example) is kept for a later
+    /// unfinished files are all in it. A run with a file that the list does not take (a type taken off since, for example) is kept for a
+    /// later
     /// "Resume", as the main button offers "Start" then (run button review MP-07).
     /// </summary>
     public IReadOnlyList<Guid> RunsAStartReplaces()
@@ -138,13 +139,15 @@ public sealed partial class MainViewModel
         return
         [
             .. runs.Where(job => job.Documents.All(id =>
-                store.LoadDocument(job.JobId, id) is not { } document || document.IsDone() || listed.Contains(Path.GetFullPath(document.SourcePath))))
+                store.LoadDocument(job.JobId, id) is not { } document || document.IsDone()
+                    || listed.Contains(Path.GetFullPath(document.SourcePath))))
                 .Select(j => j.JobId),
         ];
     }
 
     /// <summary>
-    /// "Start" and "Reconvert all" (FR-129): every file of the inputs is converted with the conditions on the screen. A file that was converted
+    /// "Start" and "Reconvert all" (FR-129): every file of the inputs is converted with the conditions on the screen. A file that was
+    /// converted
     /// before goes to a new folder or into its earlier folder, as chosen beside the buttons (<see cref="SameFolder"/>).
     /// </summary>
     private Task StartAllAsync() => StartAsync(SameFolder ? RunKind.SameFolders : RunKind.New);
@@ -156,7 +159,8 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>
-    /// Remembers the output folder of the inputs (FR-156): of all of them for "Start" and "Reconvert all"; of those not remembered yet for the
+    /// Remembers the output folder of the inputs (FR-156): of all of them for "Start" and "Reconvert all"; of those not remembered yet for
+    /// the
     /// runs that convert files for the first time ("Resume", "changed files").
     /// </summary>
     private void RememberOutputs(bool onlyNew, IReadOnlyCollection<string>? only = null)
@@ -198,14 +202,16 @@ public sealed partial class MainViewModel
         /// <summary>The output folder is gone: it cannot be gone back to.</summary>
         OutputGone,
 
-        /// <summary>The output folder has no record of the input: going back puts in the input and the folder, not the conditions.</summary>
+        /// <summary>The output folder has no record of the input: going back puts in the input and the folder, not the
+        /// conditions.</summary>
         NoRecord,
     }
 
     /// <summary>The history with the state of each input now. The records of each output folder are read once.</summary>
     public IReadOnlyList<(Core.Settings.OutputMemory Memory, HistoryState State)> OutputHistoryStates()
     {
-        var records = new Dictionary<string, IReadOnlyDictionary<string, (JobState Job, DocumentRecord Document)>>(StringComparer.OrdinalIgnoreCase);
+        var records = new Dictionary<string, IReadOnlyDictionary<string, (JobState Job,
+            DocumentRecord Document)>>(StringComparer.OrdinalIgnoreCase);
         return [.. OutputHistory.Select(o => (o, StateOf(o)))];
 
         HistoryState StateOf(Core.Settings.OutputMemory memory)
@@ -284,7 +290,8 @@ public sealed partial class MainViewModel
 
     private Task StartRunCoreAsync(RunKind kind, IReadOnlyList<Guid> replaced) => RunAsync(async (service, snapshot, token) =>
     {
-        var found = InputEnumerator.Enumerate(snapshot.Input.Paths, snapshot.Input.Types, snapshot.Input.Recurse, snapshot.Output.FolderLayout);
+        var found = InputEnumerator.Enumerate(snapshot.Input.Paths, snapshot.Input.Types, snapshot.Input.Recurse,
+            snapshot.Output.FolderLayout);
         var elsewhere = RunElsewhere(snapshot);
         if (elsewhere.Count > 0)
         {
@@ -336,7 +343,8 @@ public sealed partial class MainViewModel
             return Task.CompletedTask;
         }
 
-        // Pages that wait to be read again by Step 3 (FR-138): the conversion starts from Step 1 with the settings on the screen, so the marks are not used.
+        // Pages that wait to be read again by Step 3 (FR-138): the conversion starts from Step 1 with the settings on the screen, so the
+        // marks are not used.
         var waiting = documents.Sum(d => RereadMarks.Count(d).Marked);
         var note = waiting > 0 ? UiText.Get("Confirm_ReconvertMarked", waiting) : string.Empty;
         if (Confirm is { } confirm && !confirm(UiText.Get("Confirm_Reconvert", documents.Count, note)))
@@ -357,7 +365,8 @@ public sealed partial class MainViewModel
             var previous = new Dictionary<string, PreviousOutput>(StringComparer.OrdinalIgnoreCase);
             foreach (var document in documents.Where(d => Directory.Exists(d.OutputFolder)))
             {
-                previous[Path.GetFullPath(document.SourcePath)] = new PreviousOutput(document.OutputFolder, document.DisplayName, document.SheetFiles);
+                previous[Path.GetFullPath(document.SourcePath)] = new PreviousOutput(document.OutputFolder,
+                    document.DisplayName, document.SheetFiles);
             }
 
             var paths = documents.Select(d => d.SourcePath).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -423,9 +432,11 @@ public sealed partial class MainViewModel
         var current = _store.Current;
         IReadOnlyList<string> inputs = [.. current.Input.Paths];
         IReadOnlyList<DocumentKind> types = [.. current.Input.Types];
-        var (folder, recurse, layout, step2, step3) = (current.Output.Folder, current.Input.Recurse, current.Output.FolderLayout, current.Steps.Step2, current.Steps.Step3);
+        var (folder, recurse, layout, step2, step3) = (current.Output.Folder, current.Input.Recurse,
+            current.Output.FolderLayout, current.Steps.Step2, current.Steps.Step3);
         IReadOnlyList<FileEntry> found = [];
-        await WhileWaitingAsync(() => UiText.Get("Busy_ReadingFiles"), async () => found = await Task.Run(() => FileStates.Find(folder, inputs, types, recurse, layout, step2, step3)));
+        await WhileWaitingAsync(() => UiText.Get("Busy_ReadingFiles"), async ()
+            => found = await Task.Run(() => FileStates.Find(folder, inputs, types, recurse, layout, step2, step3)));
         var planned = FileStates.ToResume(found);
         if (IsRunning)
         {
@@ -444,7 +455,8 @@ public sealed partial class MainViewModel
         await RunAsync(async (service, snapshot, token) =>
         {
             var entries = FileStates.Find(
-                snapshot.Output.Folder, snapshot.Input.Paths, snapshot.Input.Types, snapshot.Input.Recurse, snapshot.Output.FolderLayout, snapshot.Steps.Step2, snapshot.Steps.Step3);
+                snapshot.Output.Folder, snapshot.Input.Paths, snapshot.Input.Types, snapshot.Input.Recurse,
+                    snapshot.Output.FolderLayout, snapshot.Steps.Step2, snapshot.Steps.Step3);
             var take = FileStates.ToResume(entries);
             if (take.Count == 0)
             {
@@ -499,7 +511,8 @@ public sealed partial class MainViewModel
             var fresh = take.Where(e => e.State == FileState.NotConverted).Select(e => e.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
             if (fresh.Count > 0 && !token.IsCancellationRequested)
             {
-                var found = InputEnumerator.Enumerate(snapshot.Input.Paths, snapshot.Input.Types, snapshot.Input.Recurse, snapshot.Output.FolderLayout);
+                var found = InputEnumerator.Enumerate(snapshot.Input.Paths, snapshot.Input.Types,
+                    snapshot.Input.Recurse, snapshot.Output.FolderLayout);
                 last = await service.RunAsync(
                     new ConvertRequest
                     {
@@ -529,7 +542,8 @@ public sealed partial class MainViewModel
     /// the same folder. Looked for again just before the run.
     /// </summary>
     private static HashSet<string> RunElsewhere(AppSettings snapshot) =>
-        [.. FileStates.Find(snapshot.Output.Folder, snapshot.Input.Paths, snapshot.Input.Types, snapshot.Input.Recurse, snapshot.Output.FolderLayout, snapshot.Steps.Step2, snapshot.Steps.Step3)
+        [.. FileStates.Find(snapshot.Output.Folder, snapshot.Input.Paths, snapshot.Input.Types, snapshot.Input.Recurse,
+            snapshot.Output.FolderLayout, snapshot.Steps.Step2, snapshot.Steps.Step3)
             .Where(e => e.State == FileState.RunningElsewhere)
             .Select(e => e.Path)];
 
@@ -541,7 +555,8 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>
-    /// A step switched on or off changes "Step2/3 not run", and the subfolders, the kinds and the folder layout change the files (FR-157): the
+    /// A step switched on or off changes "Step2/3 not run", and the subfolders, the kinds and the folder layout change the files (FR-157):
+    /// the
     /// list is made again, also when it shows the rows of the run that has just ended.
     /// </summary>
     private void RefreshEntriesForSteps()
@@ -559,12 +574,15 @@ public sealed partial class MainViewModel
         return Task.CompletedTask;
     }
 
-    /// <param name="fill">The list is filled with the files of the run when it is planned; without it the rows of the list are updated (FR-157).</param>
+    /// <param name="fill">The list is filled with the files of the run when it is planned; without it the rows of the list are updated
+    /// (FR-157).</param>
     /// <param name="readsStep3">
-    /// Whether the run reads pages with the VLM, when it is known better than by Step3 on the screen ("Resume" per file, FR-157): a run that
+    /// Whether the run reads pages with the VLM, when it is known better than by Step3 on the screen ("Resume" per file, FR-157): a run
+    /// that
     /// reads none does not need a connection, though Step3 is on (its files have it done).
     /// </param>
-    private async Task RunAsync(Func<ConvertService, AppSettings, CancellationToken, Task<ConvertResult>> run, Action<string>? afterPlanned = null, bool fill = true, bool? readsStep3 = null)
+    private async Task RunAsync(Func<ConvertService, AppSettings, CancellationToken, Task<ConvertResult>> run,
+        Action<string>? afterPlanned = null, bool fill = true, bool? readsStep3 = null)
     {
         _store.KeepConditions();
         // The run uses a copy, so a change on the screen during the run does not change a run in progress.
@@ -634,7 +652,8 @@ public sealed partial class MainViewModel
         }
         finally
         {
-            // Closing Office can take seconds (and much longer when it is stuck): not on the thread of the screen, so that the window answers.
+            // Closing Office can take seconds (and much longer when it is stuck): not on the thread of the screen, so that the window
+            // answers.
             await Task.Run(() =>
             {
                 (engine as IDisposable)?.Dispose();

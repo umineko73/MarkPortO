@@ -35,15 +35,18 @@ public static class PdfPackage
         }
         catch (Exception ex) when (ex is PdfDocumentEncryptedException)
         {
-            throw new InvalidDocumentException(Loc.T("The file cannot be opened as a .{0} document. It looks like a password-protected document.", "pdf"), ex);
+            throw new InvalidDocumentException(
+                Loc.T("The file cannot be opened as a .{0} document. It looks like a password-protected document.", "pdf"), ex);
         }
-        catch (Exception ex) when (ex is PdfDocumentFormatException or IOException or InvalidOperationException or ArgumentException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is PdfDocumentFormatException or IOException or InvalidOperationException
+            or ArgumentException or UnauthorizedAccessException)
         {
             throw new InvalidDocumentException(Loc.T("The file cannot be opened as a .{0} document.", "pdf"), ex);
         }
     }
 
-    /// <summary>Opens the PDF to read its text; <c>null</c> when the text cannot be read (the pages then have no text, only the images).</summary>
+    /// <summary>Opens the PDF to read its text; <c>null</c> when the text cannot be read (the pages then have no text, only the
+    /// images).</summary>
     public static PdfDocument? OpenText(string path)
     {
         try
