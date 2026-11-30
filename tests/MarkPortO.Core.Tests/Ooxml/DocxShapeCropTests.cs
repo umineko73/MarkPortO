@@ -13,7 +13,10 @@
 // You should have received a copy of the GNU General Public License along with MarkPortO.
 // If not, see <https://www.gnu.org/licenses/gpl-3.0.html>.
 
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Wordprocessing;
 using MarkPortO.Core.Ooxml;
+using MarkPortO.Core.Pdf;
 using MarkPortO.Core.Pipeline;
 using MarkPortO.Core.Tests.Fixtures;
 using static MarkPortO.Core.Tests.Convert.ConvertTestHelper;
@@ -29,6 +32,151 @@ public class DocxShapeCropTests
     private static string Text(DocxContent content) => string.Join("\n", content.Blocks.Select(b => b.Block.Markdown));
 
     private static int Marks(string text) => text.Count(c => c == PictureCollector.MarkStart);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PicturePlacement_RequiresAnUnambiguousImageOfTheDisplayedSize(bool repeated)
+    {
+        using var bitmap = new System.Drawing.Bitmap(40, 30);
+        using var bytes = new MemoryStream();
+        bitmap.Save(bytes, System.Drawing.Imaging.ImageFormat.Png);
+        var builder = new UglyToad.PdfPig.Writer.PdfDocumentBuilder();
+        var page = builder.AddPage(600, 800);
+        page.AddPng(bytes.ToArray(), new UglyToad.PdfPig.Core.PdfRectangle(80, 300, 380, 500));
+        if (repeated)
+        {
+            page.AddPng(bytes.ToArray(), new UglyToad.PdfPig.Core.PdfRectangle(80, 50, 380, 250));
+        }
+
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(builder.Build());
+        var found = PdfShapeSnap.FindPicture(pdf.GetPage(1), 0.5, 0.25, null, null);
+        Assert.Equal(repeated, found is null);
+        Assert.Null(PdfShapeSnap.FindPicture(pdf.GetPage(1), 0.2, 0.1, null, null));
+    }
+
+    private static void CreatePictureWithOverlay(string path, bool inline, bool overlap)
+    {
+        DocxFactory.CreateWithShapes(path, [new DocPage(["above", "END"],
+            [new DocShape("picture", 0.6, 0.4, XPoints: 80, YPoints: 100),
+                new DocShape("rect", 0.4, 0.1, XPoints: 100, YPoints: overlap ? 120 : 600)])]);
+        using var document = WordprocessingDocument.Open(path, true);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        var drawing = body.Descendants<Drawing>().First();
+        var run = (Run)drawing.Parent!;
+        var paragraph = (Paragraph)run.Parent!;
+        run.Remove();
+        var imageParagraph = new Paragraph(run);
+        paragraph.InsertAfterSelf(imageParagraph);
+        if (inline)
+        {
+            var anchor = drawing.GetFirstChild<DocumentFormat.OpenXml.Drawing.Wordprocessing.Anchor>()!;
+            var placement = new DocumentFormat.OpenXml.Drawing.Wordprocessing.Inline();
+            foreach (var child in anchor.ChildElements.Where(e => e.LocalName is
+                "extent" or "effectExtent" or "docPr" or "cNvGraphicFramePr" or "graphic"))
+            {
+                placement.AppendChild(child.CloneNode(true));
+            }
+
+            drawing.RemoveAllChildren();
+            drawing.AppendChild(placement);
+        }
+
+        document.MainDocumentPart.Document.Save();
+    }
+
+    [Fact]
+    public void AnInlinePicture_IsTrackedWithoutChangingItsMarkdown()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("overlay.docx");
+        CreatePictureWithOverlay(path, inline: true, overlap: true);
+        var content = DocxReader.ReadContent(path, pictures: new PictureCollector(cutShapes: true));
+        var picture = Assert.Single(content.Shapes.SelectMany(s => s.Pictures ?? []));
+        Assert.NotNull(picture.Block);
+        Assert.Contains(picture.OriginalMarkdown!, picture.Block.Markdown);
+        Assert.Equal(0.6, picture.Width, 3);
+        Assert.Equal(0.4, picture.Height, 3);
+    }
+
+    [LibreOfficeFact]
+    public async Task AnInlinePictureOnTheNextPage_KeepsItsOverlayAwayFromThePreviousTable()
+    {
+        using var dir = new TempDir();
+        var source = dir.Combine("in", "next-page.docx");
+        DocxFactory.CreateWithShapes(source,
+            [new DocPage(["previous page"]), new DocPage(["", "END"],
+                [DocShape.InParagraph("rect", 0.6, 0.12, 0, 40),
+                    DocShape.InParagraph("picture", 0.7, 0.4, 0, 0)])]);
+        using (var document = WordprocessingDocument.Open(source, true))
+        {
+            var body = document.MainDocumentPart!.Document!.Body!;
+            var drawing = body.Descendants<Drawing>().Last();
+            var anchor = drawing.GetFirstChild<DocumentFormat.OpenXml.Drawing.Wordprocessing.Anchor>()!;
+            var inline = new DocumentFormat.OpenXml.Drawing.Wordprocessing.Inline();
+            foreach (var child in anchor.ChildElements.Where(e => e.LocalName is
+                "extent" or "effectExtent" or "docPr" or "cNvGraphicFramePr" or "graphic"))
+            {
+                inline.AppendChild(child.CloneNode(true));
+            }
+
+            drawing.RemoveAllChildren();
+            drawing.AppendChild(inline);
+            var table = new Table(new TableProperties(new TableBorders(
+                new TopBorder { Val = BorderValues.Single }, new BottomBorder { Val = BorderValues.Single },
+                new LeftBorder { Val = BorderValues.Single }, new RightBorder { Val = BorderValues.Single },
+                new InsideHorizontalBorder { Val = BorderValues.Single })),
+                new TableGrid(new GridColumn { Width = "7200" }));
+            for (var i = 0; i < 3; i++)
+            {
+                table.AppendChild(new TableRow(new TableRowProperties(new TableRowHeight { Val = 600 }),
+                    new TableCell(new Paragraph(new Run(new Text("row " + i))))));
+            }
+
+            body.Elements<Paragraph>().First().InsertAfterSelf(table);
+            document.MainDocumentPart.Document.Save();
+        }
+
+        var options = Options();
+        options.ExtractShapes = true;
+        options.ExtractPictures = true;
+        var result = await RunAsync(dir, Request(dir.Combine("out"), options, source));
+        var output = Assert.Single(result.Documents).OutputFolder;
+        var file = Assert.Single(Directory.GetFiles(Path.Combine(output, PictureFiles.Folder), "*.png"));
+        Assert.StartsWith("page-002-", Path.GetFileName(file));
+        var markdown = File.ReadAllText(Path.Combine(output, "next-page.md"));
+        Assert.True(markdown.IndexOf("<!-- page: 2 -->", StringComparison.Ordinal)
+            < markdown.IndexOf("pictures/page-002-", StringComparison.Ordinal));
+        using var image = new System.Drawing.Bitmap(file);
+        Assert.True(image.Height * 72.0 / options.Dpi >= 0.4 * 16838 / 20.0);
+    }
+
+    [LibreOfficeTheory]
+    [InlineData(true, true, true, 1)]
+    [InlineData(false, true, true, 1)]
+    [InlineData(true, true, false, 2)]
+    [InlineData(true, false, true, 2)]
+    public async Task APictureAndItsOverlay_AreOneFullSizeImage(bool inline, bool overlap, bool group, int count)
+    {
+        using var dir = new TempDir();
+        var source = dir.Combine("in", "overlay.docx");
+        CreatePictureWithOverlay(source, inline, overlap);
+        var options = Options();
+        options.ExtractShapes = true;
+        options.ExtractPictures = true;
+        options.GroupNearShapes = group;
+        var result = await RunAsync(dir, Request(dir.Combine("out"), options, source));
+        var output = Assert.Single(result.Documents).OutputFolder;
+        var files = Directory.GetFiles(Path.Combine(output, PictureFiles.Folder), "*.png");
+        Assert.Equal(count, files.Length);
+        var markdown = File.ReadAllText(Path.Combine(output, "overlay.md"));
+        Assert.Equal(count, System.Text.RegularExpressions.Regex.Matches(markdown, @"pictures/page-\d{3}-\d+\.png").Count);
+        if (count == 1)
+        {
+            using var image = new System.Drawing.Bitmap(files[0]);
+            Assert.True(image.Height * 72.0 / options.Dpi >= 0.4 * 16838 / 20.0);
+        }
+    }
 
     [Fact]
     public void ShapesPlacedFromTheParagraph_AreOneCut_WhosePlaceDownIsFoundLater()

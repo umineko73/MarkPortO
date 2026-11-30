@@ -16,7 +16,7 @@ You can check the result side by side with the original page images, and make ch
 
 - **Markdown conversion**: headings, tables, lists, code, equations and pictures are read straight from the Office files.
 - **Preview**: the original page image and the result side by side.
-- **Diagram extraction**: diagrams drawn with shapes are saved as pictures.
+- **Diagram extraction**: diagrams drawn with shapes are saved as pictures. With nearby shape grouping enabled, shapes overlaid on a Word picture are saved together with the picture.
 - **VLM integration** (optional): a VLM (vision-language model) describes figures and charts. Scanned pages are read whole.
 - **RAG support**: chunks (JSON Lines) with their headings and pages. The bundled MCP server lets Claude Code and similar tools search them.
 - **Batch conversion**: convert a folder at once, and resume a conversion that stopped.

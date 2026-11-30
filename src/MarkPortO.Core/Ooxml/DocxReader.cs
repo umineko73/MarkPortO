@@ -100,7 +100,8 @@ public sealed record DocxShapes(
     bool HostHasText = true,
     string? AnchorText = null,
     int? Row = null,
-    bool CropsCoverAll = false);
+    bool CropsCoverAll = false,
+    IReadOnlyList<DocxCrop>? Pictures = null);
 
 /// <summary>
 /// Drawings of a paragraph that are cut out of the page image as one picture (FR-136). Their place is worked out when the pages are known:
@@ -128,7 +129,9 @@ public sealed record DocxCrop(
     double Top = 0,
     bool FollowsParagraph = true,
     double BandLeft = 0,
-    double BandRight = 1);
+    double BandRight = 1,
+    string? OriginalMarkdown = null,
+    bool IsInlinePicture = false);
 
 /// <summary>What is read from the body of a .docx file.</summary>
 public sealed record DocxContent(IReadOnlyList<DocxBlock> Blocks, IReadOnlyList<DocxShapes> Shapes);
@@ -365,6 +368,10 @@ public static partial class DocxReader
 
         public Dictionary<Drawing, List<string>> CropFallback { get; } = [];
 
+        public Dictionary<Drawing, WordDrawing> PictureDrawings { get; } = [];
+
+        public List<(WordDrawing Drawing, string Markdown)> PictureOccurrences { get; } = [];
+
         /// <summary>The size of the page (of the last section), in EMU: the drawn shapes are measured in parts of it.</summary>
         public double PageWidth { get; init; } = 11906 * EmuPerTwip;
 
@@ -402,6 +409,11 @@ public static partial class DocxReader
 
             foreach (var markdown in MarkdownOf(drawing))
             {
+                if (PictureDrawings.TryGetValue(drawing, out var picture))
+                {
+                    PictureOccurrences.Add((picture, markdown));
+                }
+
                 yield return markdown;
             }
         }
@@ -813,7 +825,7 @@ public static partial class DocxReader
         }
 
         // Shapes (for the "×" check) belong to the block of this paragraph, or to the one before it if it has no text.
-        if (boxes.Count > 0)
+        if (boxes.Count > 0 || context.PictureOccurrences.Count > 0)
         {
             var host = blocks.Count - 1;
 
@@ -830,12 +842,22 @@ public static partial class DocxReader
                 blocks.Add(block);
                 return block.Block;
             });
+            var images = context.PictureOccurrences.Select(p =>
+            {
+                var d = p.Drawing;
+                var block = blocks.LastOrDefault(b => b.Block.Markdown.Contains(p.Markdown, StringComparison.Ordinal))?.Block;
+                return new DocxCrop(string.Empty, block, null, d.Left / d.Page.Width,
+                    d.Width / d.Page.Width, d.Height / d.Page.Height, d.Top / d.Page.Height,
+                    d.FollowsParagraph, OriginalMarkdown: p.Markdown, IsInlinePicture: !d.Anchored);
+            }).ToList();
             shapes.Add(new DocxShapes(host, boxes, cut, text.Length > 0, text.Length > 0 ? text : null,
-                CropsCoverAll: drawn.Count == boxes.Count && CoversAll(crops, drawn)));
+                CropsCoverAll: drawn.Count == boxes.Count && CoversAll(crops, drawn), Pictures: images));
         }
 
         context.CroppedDrawings.Clear();
         context.CropFallback.Clear();
+        context.PictureDrawings.Clear();
+        context.PictureOccurrences.Clear();
 
         // Text boxes anchored in this paragraph follow it as paragraphs of their own.
         foreach (var box in InReadingOrder(TextBoxes(paragraph)))
@@ -878,15 +900,27 @@ public static partial class DocxReader
     {
         context.CroppedDrawings.Clear();
         context.CropFallback.Clear();
-        if (context.Pictures is not { CutShapes: true } collector || boxes.Count == 0)
+        context.PictureDrawings.Clear();
+        context.PictureOccurrences.Clear();
+        if (context.Pictures is not { CutShapes: true } collector)
         {
             return [];
         }
 
-        var crops = CropGroups(ShapeExtractor.Drawings(paragraph), collector.GroupShapes);
+        var drawings = ShapeExtractor.Drawings(paragraph);
+        var crops = boxes.Count > 0 ? CropGroups(drawings, collector.GroupShapes) : [];
         foreach (var drawing in crops.SelectMany(group => group))
         {
             context.CroppedDrawings.Add(drawing.Element);
+        }
+
+        if (collector.GroupShapes && context.CellDepth == 0)
+        {
+            foreach (var drawing in drawings.Where(d => d.HasPicture && d.Boxes.Count == 0
+                && !context.CroppedDrawings.Contains(d.Element)))
+            {
+                context.PictureDrawings[drawing.Element] = drawing;
+            }
         }
 
         return crops;

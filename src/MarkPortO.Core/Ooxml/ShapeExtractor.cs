@@ -36,7 +36,7 @@ internal static class ShapeExtractor
     /// in the
     /// line (an inline drawing canvas), is placed only as far down as the paragraph, which only the PDF shows
     /// (<see cref="WordDrawing.FollowsParagraph"/>).
-    /// Inline pictures are not taken: they stay pictures of the text.
+    /// Inline pictures are included so overlays can be joined after their PDF positions are known.
     /// </summary>
     public static IReadOnlyList<WordDrawing> Drawings(Paragraph paragraph)
     {
@@ -80,7 +80,7 @@ internal static class ShapeExtractor
 
             if (placement.Name.LocalName == "inline")
             {
-                if (hasShape)
+                if (hasShape || hasPicture)
                 {
                     drawings.Add(new WordDrawing(drawing, null, 0, width, height, FollowsParagraph: true,
                         boxes, hasPicture, Anchored: false, page));

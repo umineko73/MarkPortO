@@ -40,6 +40,28 @@ public static class PdfShapeSnap
     /// <summary>The drawing that is found must cover this part of the worked-out place, or the place is kept as it is.</summary>
     public const double MinCover = 0.3;
 
+    /// <summary>Identifies an ordinary Word picture by its displayed size and known position.
+    /// Repeated pictures of the same size are ambiguous and are left unchanged.</summary>
+    internal static ShapeArea? FindPicture(Page page, double width, double height, double? left, double? top)
+    {
+        var w = width * page.Width;
+        var h = height * page.Height;
+        var toleranceX = Math.Max(2, w * 0.03);
+        var toleranceY = Math.Max(2, h * 0.03);
+        var matches = page.GetImages().Select(i => i.BoundingBox).Where(b =>
+            Math.Abs(b.Width - w) <= toleranceX && Math.Abs(b.Height - h) <= toleranceY
+            && (left is null || Math.Abs(b.Left - left.Value * page.Width) <= toleranceX)
+            && (top is null || Math.Abs(page.Height - b.Top - top.Value * page.Height) <= toleranceY)).ToList();
+        if (matches.Count != 1)
+        {
+            return null;
+        }
+
+        var box = matches[0];
+        return ShapeAreas.Of(box.Left, page.Height - box.Top, box.Width, box.Height,
+            0, ShapeAreas.SheetRoomPoints, page.Width, page.Height);
+    }
+
     /// <summary>
     /// The place of the shape on the page, moved onto the paths of the page that lie wholly inside the place with <see cref="Reach"/>
     /// around it

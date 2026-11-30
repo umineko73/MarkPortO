@@ -620,6 +620,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
             var taken = new Dictionary<int, List<ShapeArea>>();
             // the places of the drawings found on a page: another drawing is not looked for there
             var cutOut = new List<(DocxCrop Crop, ShapeArea Area)>();
+            var imagePlaces = new Dictionary<DocxCrop, ShapeArea?>();
+            var inlineAnchors = new Dictionary<DocxShapes, (int Page, double Top)>();
             // the drawings of paragraphs (not of cells) that were found, in the order of the document
             List<ShapeArea> Taken(int number) => taken.TryGetValue(number, out var list) ? list : taken[number] = [];
 
@@ -628,6 +630,33 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 var shapes = content.Shapes[s];
                 var (host, last) = ShapePages(content, effective, pageCount, shapes);
                 var candidates = Enumerable.Range(host, last - host + 1).ToArray();
+                foreach (var picture in shapes.Pictures ?? [])
+                {
+                    var matches = new List<ShapeArea>();
+                    foreach (var number in candidates)
+                    {
+                        if (pdf is not null && PageOf(number) is not null
+                            && SafeArea(() => PdfShapeSnap.FindPicture(pdf.GetPage(number), picture.Width,
+                                picture.Height, picture.Left, picture.FollowsParagraph ? null : picture.Top)) is { } area)
+                        {
+                            matches.Add(area with { Page = number });
+                        }
+                    }
+
+                    imagePlaces[picture] = matches.Count == 1 ? matches[0] : null;
+                }
+
+                // An inline image in a textless paragraph fixes where that paragraph was laid out.
+                // Without it, the previous page's table can look like the wide overlay rectangles.
+                var inline = (shapes.Pictures ?? []).Where(p => p.IsInlinePicture)
+                    .Select(p => imagePlaces[p]).OfType<ShapeArea>().ToList();
+                if (!shapes.HostHasText && inline.Count == 1 && PageOf(inline[0].Page!.Value) is { } imagePage)
+                {
+                    var area = inline[0];
+                    inlineAnchors[shapes] = (area.Page!.Value, area.Top + ShapeAreas.SheetRoomPoints / imagePage.Height);
+                    candidates = [area.Page.Value];
+                }
+
                 var found = 0;
                 foreach (var crop in shapes.Crops ?? [])
                 {
@@ -663,6 +692,31 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
 
             if (pictures.GroupShapes)
             {
+                // Ordinary pictures retain their original Markdown unless the PDF identifies a single
+                // placement overlapping a cut-out. This also handles inline pictures and separate anchors.
+                foreach (var shapes in content.Shapes)
+                {
+                    foreach (var picture in shapes.Pictures ?? [])
+                    {
+                        if (picture.Block is null || picture.OriginalMarkdown is not { } original || pdf is null)
+                        {
+                            continue;
+                        }
+
+                        if (imagePlaces.GetValueOrDefault(picture) is not { } imageArea
+                            || !cutOut.Any(c => c.Area.Page == imageArea.Page && Overlaps(c.Area, imageArea)))
+                        {
+                            continue;
+                        }
+
+                        var mark = pictures.AddShape(imageArea);
+                        pictures.SetFallback(mark, original);
+                        picture.Block.Markdown = picture.Block.Markdown.Replace(original,
+                            PictureCollector.Markdown(null, mark), StringComparison.Ordinal);
+                        cutOut.Add((picture with { Mark = mark }, imageArea));
+                    }
+                }
+
                 JoinNear(document, pictures, cutOut, number
                     => PageOf(number) is { } read ? (read.Width, read.Height) : (210 / 25.4 * 72, 297 / 25.4 * 72));
             }
@@ -705,7 +759,9 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                     // page after that of the paragraph, it is not known (where the paragraph went on to): it is found only where it is
                     // alone.
                     double? expected = crop.FollowsParagraph
-                        ? (number == host ? AnchorTop(shapes, page.Text) : null) is { } anchor ? anchor + crop.Top : null
+                        ? (inlineAnchors.TryGetValue(shapes, out var inlineAnchor) && inlineAnchor.Page == number
+                            ? inlineAnchor.Top : number == host ? AnchorTop(shapes, page.Text) : null) is { } anchor
+                            ? anchor + crop.Top : null
                         : crop.Top;
                     var area = SafeArea(() => PdfShapeSnap.FindDown(page.Drawn, page.Width, page.Height, crop.Left,
                         crop.Width, crop.Height, crop.BandLeft, crop.BandRight, expected,
@@ -741,6 +797,10 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 return false;
             }
         }
+
+        static bool Overlaps(ShapeArea a, ShapeArea b) =>
+            Math.Min(a.Left + a.Width, b.Left + b.Width) > Math.Max(a.Left, b.Left)
+            && Math.Min(a.Top + a.Height, b.Top + b.Height) > Math.Max(a.Top, b.Top);
 
         static ShapeArea? SafeArea(Func<ShapeArea?> find)
         {
