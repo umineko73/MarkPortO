@@ -571,7 +571,10 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
     private static void PlaceDocxCrops(DocumentRecord document, Layout layout, DocxContent content,
         IReadOnlyList<int> effective, string pdfPath, int pageCount)
     {
-        if (layout.Pictures is not { CutShapes: true } pictures || !content.Shapes.Any(s => s.Crops is { Count: > 0 }))
+        // Without shapes, only pictures laid over each other are worth a look at the PDF.
+        if (layout.Pictures is not { CutShapes: true } pictures
+            || (!content.Shapes.Any(s => s.Crops is { Count: > 0 })
+                && !(pictures.GroupShapes && content.Shapes.Sum(s => s.Pictures?.Count ?? 0) > 1)))
         {
             return;
         }
@@ -630,10 +633,10 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 var shapes = content.Shapes[s];
                 var (host, last) = ShapePages(content, effective, pageCount, shapes);
                 var candidates = Enumerable.Range(host, last - host + 1).ToArray();
-                foreach (var picture in shapes.Pictures ?? [])
+                ShapeArea? FindPicture(DocxCrop picture, int[] pages)
                 {
                     var matches = new List<ShapeArea>();
-                    foreach (var number in candidates)
+                    foreach (var number in pages)
                     {
                         if (pdf is not null && PageOf(number) is not null
                             && SafeArea(() => PdfShapeSnap.FindPicture(pdf.GetPage(number), picture.Width,
@@ -643,11 +646,17 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                         }
                     }
 
-                    imagePlaces[picture] = matches.Count == 1 ? matches[0] : null;
+                    return matches.Count == 1 ? matches[0] : null;
                 }
 
-                // An inline image in a textless paragraph fixes where that paragraph was laid out.
-                // Without it, the previous page's table can look like the wide overlay rectangles.
+                // Inline pictures first: an inline image in a textless paragraph fixes where that paragraph was laid out.
+                // Without it, the previous page's table can look like the wide overlay rectangles, and a picture anchored
+                // in the paragraph that is repeated on the page before cannot be told apart.
+                foreach (var picture in (shapes.Pictures ?? []).Where(p => p.IsInlinePicture))
+                {
+                    imagePlaces[picture] = FindPicture(picture, candidates);
+                }
+
                 var inline = (shapes.Pictures ?? []).Where(p => p.IsInlinePicture)
                     .Select(p => imagePlaces[p]).OfType<ShapeArea>().ToList();
                 if (!shapes.HostHasText && inline.Count == 1 && PageOf(inline[0].Page!.Value) is { } imagePage)
@@ -655,6 +664,11 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                     var area = inline[0];
                     inlineAnchors[shapes] = (area.Page!.Value, area.Top + ShapeAreas.SheetRoomPoints / imagePage.Height);
                     candidates = [area.Page.Value];
+                }
+
+                foreach (var picture in (shapes.Pictures ?? []).Where(p => !p.IsInlinePicture))
+                {
+                    imagePlaces[picture] = FindPicture(picture, candidates);
                 }
 
                 var found = 0;
@@ -693,7 +707,10 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
             if (pictures.GroupShapes)
             {
                 // Ordinary pictures retain their original Markdown unless the PDF identifies a single
-                // placement overlapping a cut-out. This also handles inline pictures and separate anchors.
+                // placement overlapping a cut-out or another picture placed that way (a screenshot with a
+                // dialog laid over it). This also handles inline pictures and separate anchors.
+                var placed = imagePlaces.Where(p => p.Key.Block is not null && p.Value is not null)
+                    .Select(p => (Picture: p.Key, Area: p.Value!)).ToList();
                 foreach (var shapes in content.Shapes)
                 {
                     foreach (var picture in shapes.Pictures ?? [])
@@ -704,10 +721,14 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                         }
 
                         if (imagePlaces.GetValueOrDefault(picture) is not { } imageArea
-                            || !cutOut.Any(c => c.Area.Page == imageArea.Page && Overlaps(c.Area, imageArea)))
+                            || (!cutOut.Any(c => c.Area.Page == imageArea.Page && Overlaps(c.Area, imageArea))
+                                && !placed.Any(p => !ReferenceEquals(p.Picture, picture) && p.Area.Page == imageArea.Page
+                                    && Overlaps(p.Area, imageArea))))
                         {
                             continue;
                         }
+
+                        picture.Block.PageIndex = imageArea.Page; // the picture is in the Markdown of the page it is on
 
                         var mark = pictures.AddShape(imageArea);
                         pictures.SetFallback(mark, original);

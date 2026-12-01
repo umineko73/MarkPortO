@@ -178,6 +178,55 @@ public class DocxShapeCropTests
         }
     }
 
+    /// <summary>A screenshot with a dialog laid over it, and no shape: one picture, on its own page. The dialog
+    /// is also on the page before at the same size and across, so only the screenshot tells its page.</summary>
+    [LibreOfficeTheory]
+    [InlineData(true, 2)]
+    [InlineData(false, 3)]
+    public async Task PicturesLaidOverEachOther_AreOnePictureOnTheirPage(bool group, int count)
+    {
+        using var dir = new TempDir();
+        var source = dir.Combine("in", "pictures.docx");
+        DocxFactory.CreateWithShapes(source,
+            [new DocPage(["previous page"], [DocShape.InParagraph("picture", 0.4, 0.2, 60, 20)]),
+                new DocPage(["", "END"],
+                    [DocShape.InParagraph("picture", 0.7, 0.4, 0, 0), DocShape.InParagraph("picture", 0.4, 0.2, 60, 60)])]);
+        using (var document = WordprocessingDocument.Open(source, true))
+        {
+            var screenshot = document.MainDocumentPart!.Document!.Body!.Descendants<Drawing>()
+                .Single(d => d.Descendants<DocumentFormat.OpenXml.Drawing.Wordprocessing.Extent>().First().Cx!.Value
+                    > 0.6 * 11906 * 635);
+            var anchor = screenshot.GetFirstChild<DocumentFormat.OpenXml.Drawing.Wordprocessing.Anchor>()!;
+            var inline = new DocumentFormat.OpenXml.Drawing.Wordprocessing.Inline();
+            foreach (var child in anchor.ChildElements.Where(e => e.LocalName is
+                "extent" or "effectExtent" or "docPr" or "cNvGraphicFramePr" or "graphic"))
+            {
+                inline.AppendChild(child.CloneNode(true));
+            }
+
+            screenshot.RemoveAllChildren();
+            screenshot.AppendChild(inline);
+            document.MainDocumentPart.Document.Save();
+        }
+
+        var options = Options();
+        options.ExtractShapes = true;
+        options.ExtractPictures = true;
+        options.GroupNearShapes = group;
+        var result = await RunAsync(dir, Request(dir.Combine("out"), options, source));
+        var output = Assert.Single(result.Documents).OutputFolder;
+        var markdown = File.ReadAllText(Path.Combine(output, "pictures.md"));
+        Assert.Equal(count, System.Text.RegularExpressions.Regex.Matches(markdown, @"<img src=""pictures/").Count);
+        if (group)
+        {
+            Assert.True(markdown.IndexOf("<!-- page: 2 -->", StringComparison.Ordinal)
+                < markdown.IndexOf("pictures/page-002-", StringComparison.Ordinal));
+            var file = Assert.Single(Directory.GetFiles(Path.Combine(output, PictureFiles.Folder), "page-002-*.png"));
+            using var image = new System.Drawing.Bitmap(file);
+            Assert.True(image.Height * 72.0 / options.Dpi >= 0.4 * 16838 / 20.0);
+        }
+    }
+
     [Fact]
     public void ShapesPlacedFromTheParagraph_AreOneCut_WhosePlaceDownIsFoundLater()
     {
