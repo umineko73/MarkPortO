@@ -376,12 +376,28 @@ public static class PptxReader
             boxes.Add(picture.Box is { } pictureBox && !picture.Media ? pictureBox : (double.NaN, double.NaN, double.NaN, double.NaN));
         }
 
-        bool Backdrop(int i) => (boxes[i].Right - boxes[i].Left) * (boxes[i].Bottom - boxes[i].Top) >= BackdropShare
-            * context.Width * context.Height;
+        double Area(int i) => (boxes[i].Right - boxes[i].Left) * (boxes[i].Bottom - boxes[i].Top);
+        bool Backdrop(int i) => Area(i) >= BackdropShare * context.Width * context.Height;
+
+        // A large picture that is not the background of the whole slide (a screenshot) joins what is laid over it (a dialog, a red
+        // frame): they are seen as one picture. The things on its rows beside it do not join it.
+        bool LaidOver(int over, int under)
+        {
+            if (under < cutCount || context.Pictures2[under - cutCount].Media || !Backdrop(under)
+                || Area(under) >= WholeSlideShare * context.Width * context.Height)
+            {
+                return false;
+            }
+
+            var width = Math.Min(boxes[over].Right, boxes[under].Right) - Math.Max(boxes[over].Left, boxes[under].Left);
+            var height = Math.Min(boxes[over].Bottom, boxes[under].Bottom) - Math.Max(boxes[over].Top, boxes[under].Top);
+            return width > 0 && height > 0 && width * height >= Area(over) / 2;
+        }
 
         // Shapes that are near one another are one cluster (ShapeGrouping: on the same row however far apart across); a background stays
-        // alone.
-        var clusters = ShapeGrouping.Groups([.. boxes.Select(b => (b.Top, b.Bottom))], gap, i => !pictures.GroupShapes || Backdrop(i));
+        // alone, but for what is laid over a large picture.
+        var clusters = ShapeGrouping.Groups([.. boxes.Select(b => (b.Top, b.Bottom))], gap, i => !pictures.GroupShapes || Backdrop(i),
+            pictures.GroupShapes ? (i, j) => LaidOver(i, j) || LaidOver(j, i) : null);
 
         var consumed = new HashSet<int>(); // the pictures that are in the picture of a cluster
         foreach (var list in clusters)
@@ -457,6 +473,9 @@ public static class PptxReader
 
     /// <summary>A shape that covers this share of the slide is a background: it does not join the shapes on it.</summary>
     private const double BackdropShare = 0.4;
+
+    /// <summary>A picture that covers this share of the slide is its background: what is laid over it does not join it either.</summary>
+    private const double WholeSlideShare = 0.9;
 
     private const double EmuPerPoint = 12700;
 

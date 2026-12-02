@@ -330,6 +330,61 @@ public class ShapeCutTests
     }
 
     [Fact]
+    public void Pptx_ADialogAndAFrameLaidOverALargePicture_AreOnePictureWithIt()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("screenshot.pptx");
+        PptxFactory.Create(path, new SlideSpec("Plan"));
+        // A screenshot on almost half of the slide, a dialog laid over it, and a red frame on the dialog; a text box beside them.
+        AddPictures(path, (red, blue) =>
+        [
+            PictureAt(90, red, "Screen", Inch / 2, Inch / 2, 7 * Inch, 5 * Inch),
+            PictureAt(91, blue, "Dialog", 2 * Inch, 2 * Inch, 4 * Inch, 2 * Inch + Inch / 2),
+        ]);
+        AddToSlide(path,
+            SlideRectangle(20, 2 * Inch - Inch / 8, 2 * Inch + Inch / 2, 4 * Inch + Inch / 4, 2 * Inch),
+            SlideRectangle(21, 8 * Inch + Inch / 2, Inch, Inch / 2, Inch / 2, "C", textBox: true));
+
+        var collector = new PictureCollector(savePictures: true, cutShapes: true);
+        var slide = Assert.Single(PptxReader.Read(path, includeHidden: false, pictures: collector));
+
+        // One picture of the slide: the box of the screenshot, with what is laid over it.
+        var only = Assert.Single(collector.Pictures);
+        Assert.True(only.IsShape);
+        var room = 4.0 / 72;
+        Assert.Equal((0.5 - room) / 10, only.Area!.Left, 4);
+        Assert.Equal((7 + 2 * room) / 10, only.Area.Width, 4);
+        Assert.Contains("Screen", slide.Markdown, StringComparison.Ordinal);
+        Assert.DoesNotContain("Dialog", slide.Markdown, StringComparison.Ordinal);
+        Assert.Contains("C", slide.Markdown, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Pptx_ALargePicture_DoesNotJoinTheShapesBesideIt_NorDoesABackgroundPictureJoinWhatIsOnIt()
+    {
+        using var dir = new TempDir();
+        var beside = dir.Combine("beside.pptx");
+        PptxFactory.Create(beside, new SlideSpec("Plan"));
+        AddPictures(beside, (red, _) => [PictureAt(90, red, "Screen", Inch / 4, Inch, 6 * Inch, 5 * Inch + Inch / 2)]);
+        AddToSlide(beside, SlideRectangle(20, 7 * Inch, 2 * Inch, 2 * Inch, Inch, "Note")); // on its rows, beside it
+
+        var besideCollector = new PictureCollector(savePictures: true, cutShapes: true);
+        PptxReader.Read(beside, includeHidden: false, pictures: besideCollector);
+        Assert.Equal(2, besideCollector.Pictures.Count); // the picture keeps its file; the shape is cut out alone
+        Assert.Single(besideCollector.Pictures, p => p.IsShape);
+
+        var background = dir.Combine("background.pptx");
+        PptxFactory.Create(background, new SlideSpec("Plan"));
+        AddPictures(background, (red, _) => [PictureAt(90, red, "Background", 0, 0, 10 * Inch, 7 * Inch + Inch / 2)]);
+        AddToSlide(background, SlideRectangle(20, 2 * Inch, 2 * Inch, 2 * Inch, Inch, "Box"));
+
+        var backgroundCollector = new PictureCollector(savePictures: true, cutShapes: true);
+        PptxReader.Read(background, includeHidden: false, pictures: backgroundCollector);
+        Assert.Equal(2, backgroundCollector.Pictures.Count);
+        Assert.Single(backgroundCollector.Pictures, p => p.IsShape);
+    }
+
+    [Fact]
     public void Pptx_WithoutCuttingShapes_NothingChanges()
     {
         using var dir = new TempDir();

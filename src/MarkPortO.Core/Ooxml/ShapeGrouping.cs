@@ -32,9 +32,11 @@ public static class ShapeGrouping
     /// <summary>
     /// The groups of boxes that are together (<see cref="Together"/>), also through others: each group is the indexes of its boxes in
     /// order, and the
-    /// groups are in the order of their first boxes. A box that is <paramref name="alone"/> (a background) is a group of its own.
+    /// groups are in the order of their first boxes. A box that is <paramref name="alone"/> (a background) does not join the boxes on its
+    /// rows; it joins only the boxes that are <paramref name="laidOver"/> it (a dialog and a frame laid over a large screenshot).
     /// </summary>
-    public static List<List<int>> Groups(IReadOnlyList<(double Top, double Bottom)> boxes, double gap, Func<int, bool>? alone = null)
+    public static List<List<int>> Groups(IReadOnlyList<(double Top, double Bottom)> boxes, double gap, Func<int, bool>? alone = null,
+        Func<int, int, bool>? laidOver = null)
     {
         var parent = Enumerable.Range(0, boxes.Count).ToArray();
         int Root(int i)
@@ -51,8 +53,9 @@ public static class ShapeGrouping
         {
             for (var j = i + 1; j < boxes.Count; j++)
             {
-                if (alone?.Invoke(i) != true && alone?.Invoke(j) != true
-                    && Together(boxes[i].Top, boxes[i].Bottom, boxes[j].Top, boxes[j].Bottom, gap))
+                if ((alone?.Invoke(i) != true && alone?.Invoke(j) != true
+                        && Together(boxes[i].Top, boxes[i].Bottom, boxes[j].Top, boxes[j].Bottom, gap))
+                    || laidOver?.Invoke(i, j) == true)
                 {
                     parent[Root(j)] = Root(i);
                 }
