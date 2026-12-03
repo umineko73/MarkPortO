@@ -720,6 +720,7 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 }
 
                 var found = 0;
+                var inCell = new List<(DocxCrop Crop, ShapeArea Area)>();
                 foreach (var crop in shapes.Crops ?? [])
                 {
                     var area = Place(shapes, crop, host, candidates);
@@ -743,6 +744,10 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                     {
                         cutOut.Add((crop, area));
                     }
+                    else
+                    {
+                        inCell.Add((crop, area));
+                    }
 
                     if (crop.Block is not null)
                     {
@@ -752,6 +757,7 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                     DocumentLog.Write(document, $"page {area.Page}: a drawing is cut out at {Describe(area)}");
                 }
 
+                JoinInCell(shapes, inCell);
                 if (shapes.CropsCoverAll && found > 0 && found == shapes.Crops!.Count && shapes.HostBlockIndex >= 0 && shapes.Row is null)
                 {
                     content.Blocks[shapes.HostBlockIndex].Block.HasDrawing = false; // the drawing is a picture of its own now
@@ -862,6 +868,38 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 }
 
                 return null;
+            }
+
+            // The drawings of a paragraph of a cell that are over an inline picture of it are one picture with it, in its place.
+            void JoinInCell(DocxShapes shapes, List<(DocxCrop Crop, ShapeArea Area)> crops)
+            {
+                var marked = (shapes.Pictures ?? []).Where(p => p.Block is null && p.Mark.Length > 0)
+                    .Select(p => (Crop: p, Area: imagePlaces.GetValueOrDefault(p)))
+                    .Where(p => p.Area is not null).Select(p => (p.Crop, Area: p.Area!)).ToList();
+                var over = crops.Where(c => marked.Any(p => IsOver(c.Crop, c.Area, p.Area))).ToList();
+                var under = marked.Where(p => over.Any(c => IsOver(c.Crop, c.Area, p.Area))).ToList();
+                if (under.Count == 0 || under.Any(p => p.Area.Page != under[0].Area.Page))
+                {
+                    return;
+                }
+
+                var all = under.Concat(over).ToList();
+                var left = all.Min(x => x.Area.Left);
+                var top = all.Min(x => x.Area.Top);
+                var joined = new ShapeArea(left, top, all.Max(x => x.Area.Left + x.Area.Width) - left,
+                    all.Max(x => x.Area.Top + x.Area.Height) - top, under[0].Area.Page);
+                var fallback = string.Join(" ", all.Select(x
+                    => pictures.Pictures[PictureCollector.NumberOf(x.Crop.Mark)].Fallback).OfType<string>());
+                foreach (var (crop, _) in all)
+                {
+                    pictures.SetArea(crop.Mark, null);
+                    pictures.SetFallback(crop.Mark, null);
+                }
+
+                pictures.SetArea(under[0].Crop.Mark, joined);
+                pictures.SetFallback(under[0].Crop.Mark, fallback);
+                DocumentLog.Write(document,
+                    $"page {joined.Page}: {all.Count} drawings over each other in a cell are one picture at {Describe(joined)}");
             }
 
             // Two figures with inline pictures of different paragraphs, that the text keeps apart: their paragraphs have text of their own

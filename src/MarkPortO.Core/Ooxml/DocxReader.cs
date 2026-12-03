@@ -944,7 +944,7 @@ public static partial class DocxReader
             context.CroppedDrawings.Add(drawing.Element);
         }
 
-        if (collector.GroupShapes && context.CellDepth == 0)
+        if (collector.GroupShapes && (context.CellDepth == 0 || crops.Count > 0))
         {
             foreach (var drawing in drawings.Where(d => d.HasPicture && d.Boxes.Count == 0
                 && !context.CroppedDrawings.Contains(d.Element)))
@@ -1191,6 +1191,7 @@ public static partial class DocxReader
                     var cellText = ParagraphText(paragraph, context).Trim();
                     if (cellCrops.Count > 0)
                     {
+                        var cellPictures = MarkCellPictures(context, ref cellText);
                         var marks = new List<string>();
                         var cut = EndCrops(cellCrops, context, inCell: true, markdown =>
                         {
@@ -1200,7 +1201,7 @@ public static partial class DocxReader
                         cellText = string.Join(" ", new[] { cellText }.Concat(marks).Where(t => t.Length > 0));
                         var anchor = ParagraphText(paragraph).Trim();
                         context.PendingCellCrops.Add(new DocxShapes(-1, crossBoxes, cut, anchor.Length > 0,
-                            anchor.Length > 0 ? anchor : null, context.TableRow));
+                            anchor.Length > 0 ? anchor : null, context.TableRow, Pictures: cellPictures));
                     }
                     else if (crossBoxes.Count > 0)
                     {
@@ -1211,6 +1212,8 @@ public static partial class DocxReader
 
                     context.CroppedDrawings.Clear();
                     context.CropFallback.Clear();
+                    context.PictureDrawings.Clear();
+                    context.PictureOccurrences.Clear();
 
                     // An item of a bullet list in a cell begins with a bullet, so it is seen as an item in the line of the cell (FR-144).
                     var bulleted = number is null && cellText.Length > 0 && context.NumberingOf(paragraph.ParagraphProperties) is { } listed
@@ -1228,6 +1231,33 @@ public static partial class DocxReader
         }
 
         return string.Join('\n', parts.Where(t => t.Length > 0));
+    }
+
+    // The inline pictures of a paragraph of a cell that has drawings that are cut out: each is a mark of its own in the text of the cell,
+    // with the picture as it is when it is not cut out, so that it can be cut out together with a drawing laid over it.
+    private static List<DocxCrop> MarkCellPictures(Context context, ref string cellText)
+    {
+        var pictures = new List<DocxCrop>();
+        var from = 0;
+        foreach (var (drawing, markdown) in context.PictureOccurrences.Where(p => !p.Drawing.Anchored))
+        {
+            var at = markdown.Length == 0 ? -1 : cellText.IndexOf(markdown, from, StringComparison.Ordinal);
+            if (at < 0)
+            {
+                continue;
+            }
+
+            var mark = context.Pictures!.AddShape(null);
+            context.Pictures.SetFallback(mark, markdown.Replace("|", "\\|", StringComparison.Ordinal)
+                .Replace("\n", " ", StringComparison.Ordinal));
+            var marked = PictureCollector.Markdown(null, mark);
+            cellText = cellText[..at] + marked + cellText[(at + markdown.Length)..];
+            from = at + marked.Length;
+            pictures.Add(new DocxCrop(mark, null, null, null, drawing.Width / drawing.Page.Width, drawing.Height / drawing.Page.Height,
+                IsInlinePicture: true));
+        }
+
+        return pictures;
     }
 
     private static void AddTable(Table table, Context context, List<DocxBlock> blocks, List<DocxShapes>? shapes = null)

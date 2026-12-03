@@ -357,6 +357,63 @@ public class DocxShapeCropTests
         Assert.Equal(cut, whole);
     }
 
+    /// <summary>A frame over an inline picture in a table cell is one picture with it; beside it, or with "group" off, both are written.
+    /// </summary>
+    [LibreOfficeTheory]
+    [InlineData(60, true, 1)]
+    [InlineData(260, true, 2)]
+    [InlineData(60, false, 2)]
+    public async Task AFrameOnAnInlinePictureInACell_IsCutOutWithIt(double x, bool group, int count)
+    {
+        using var dir = new TempDir();
+        var source = dir.Combine("in", "cell.docx");
+        DocxFactory.CreateWithShapes(source, [new DocPage(["START", "END"],
+            [DocShape.InParagraph("picture", 0.4, 0.15, 0, 0), DocShape.InParagraph("rect", 0.15, 0.04, x, 50)])]);
+        using (var document = WordprocessingDocument.Open(source, true))
+        {
+            var body = document.MainDocumentPart!.Document!.Body!;
+            var drawings = body.Descendants<Drawing>().ToList();
+            var anchor = drawings[0].GetFirstChild<DocumentFormat.OpenXml.Drawing.Wordprocessing.Anchor>()!;
+            var inline = new DocumentFormat.OpenXml.Drawing.Wordprocessing.Inline();
+            foreach (var child in anchor.ChildElements.Where(e => e.LocalName is
+                "extent" or "effectExtent" or "docPr" or "cNvGraphicFramePr" or "graphic"))
+            {
+                inline.AppendChild(child.CloneNode(true));
+            }
+
+            drawings[0].RemoveAllChildren();
+            drawings[0].AppendChild(inline);
+            var figure = new Paragraph();
+            foreach (var run in drawings.Select(d => (Run)d.Parent!))
+            {
+                run.Remove();
+                figure.AppendChild(run);
+            }
+
+            body.Elements<Paragraph>().Single(p => p.InnerText == "END").InsertBeforeSelf(new Table(
+                new TableGrid(new GridColumn { Width = "1200" }, new GridColumn { Width = "8000" }),
+                new TableRow(new TableCell(new Paragraph(new Run(new Text("left")))), new TableCell(figure))));
+            document.MainDocumentPart.Document.Save();
+        }
+
+        var options = Options();
+        options.ExtractShapes = true;
+        options.ExtractPictures = true;
+        options.GroupNearShapes = group;
+        var result = await RunAsync(dir, Request(dir.Combine("out"), options, source));
+        var output = Assert.Single(result.Documents).OutputFolder;
+        var files = Directory.GetFiles(Path.Combine(output, PictureFiles.Folder), "*.png");
+        Assert.Equal(count, files.Length);
+        var row = File.ReadAllLines(Path.Combine(output, "cell.md")).Single(line => line.StartsWith("| left", StringComparison.Ordinal));
+        Assert.Contains("left", row);
+        Assert.Equal(count, System.Text.RegularExpressions.Regex.Matches(row, "pictures/page-001-").Count);
+        if (count == 1)
+        {
+            using var image = new System.Drawing.Bitmap(files[0]);
+            Assert.True(image.Width * 72.0 / options.Dpi >= 0.4 * PageWidthPoints);
+        }
+    }
+
     /// <summary>A screenshot with a dialog laid over it, and no shape: one picture, on its own page. The dialog
     /// is also on the page before at the same size and across, so only the screenshot tells its page.</summary>
     [LibreOfficeTheory]
