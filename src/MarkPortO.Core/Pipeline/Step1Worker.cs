@@ -682,11 +682,17 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 foreach (var crop in shapes.Crops ?? [])
                 {
                     var area = Place(shapes, crop, host, candidates);
+                    if (crop.OnInlinePicture && area is not null && !inline.Any(picture => IsOver(crop, area, picture)))
+                    {
+                        area = null; // beside the picture: only text
+                    }
+
                     pictures.SetArea(crop.Mark, area);
                     if (area is null)
                     {
-                        DocumentLog.Write(document,
-                            $"page {host}: a drawing is not found on its page in the PDF; it is not cut out, and the pictures in it are written as they are");
+                        DocumentLog.Write(document, crop.OnInlinePicture
+                            ? $"page {host}: boxes of words are not found over the picture of their paragraph; they are written as text"
+                            : $"page {host}: a drawing is not found on its page in the PDF; it is not cut out, and the pictures in it are written as they are");
                         continue;
                     }
 
@@ -806,6 +812,28 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 }
 
                 return null;
+            }
+
+            // A drawing of the crop is over the picture: their places without the room around them meet.
+            bool IsOver(DocxCrop crop, ShapeArea area, ShapeArea picture)
+            {
+                if (area.Page != picture.Page || PageOf(area.Page!.Value) is not { } page)
+                {
+                    return false;
+                }
+
+                double roomX = ShapeAreas.SheetRoomPoints / page.Width, roomY = ShapeAreas.SheetRoomPoints / page.Height;
+                // The place of a crop that follows its paragraph has room across twice: as it was read, and as it was found.
+                var left = area.Left + (crop.Area is null ? 2 : 1) * roomX;
+                var right = area.Left + area.Width - (left - area.Left);
+                var top = area.Top + roomY;
+                var bottom = area.Top + area.Height - roomY;
+                bool Meets(double l, double t, double r, double b) =>
+                    Math.Min(r, picture.Left + picture.Width - roomX) > Math.Max(l, picture.Left + roomX)
+                    && Math.Min(b, picture.Top + picture.Height - roomY) > Math.Max(t, picture.Top + roomY);
+                return crop.Members is { } members
+                    ? members.Any(m => Meets(left + m.Left, top + m.Top, left + m.Left + m.Width, top + m.Top + m.Height))
+                    : Meets(left, top, right, bottom);
             }
 
             // leftOf: the place across, from the width of the page in points.

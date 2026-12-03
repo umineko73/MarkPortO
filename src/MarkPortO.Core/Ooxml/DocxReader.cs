@@ -119,6 +119,8 @@ public sealed record DocxShapes(
 /// <param name="BandLeft">The left margin of the page, as a part of the page: a drawing whose place across is not known is between the
 /// margins.</param>
 /// <param name="BandRight">The right margin of the page, as a part of the page from its left edge.</param>
+/// <param name="OnInlinePicture">Boxes of words that are a drawing only where they are laid over an inline picture of their paragraph
+/// (<see cref="DocxReader.MarksOnInlinePicture"/>): elsewhere they are only their text, and are not cut out.</param>
 public sealed record DocxCrop(
     string Mark,
     Block? Block,
@@ -132,7 +134,8 @@ public sealed record DocxCrop(
     double BandRight = 1,
     string? OriginalMarkdown = null,
     bool IsInlinePicture = false,
-    IReadOnlyList<DocxCropMember>? Members = null);
+    IReadOnlyList<DocxCropMember>? Members = null,
+    bool OnInlinePicture = false);
 
 /// <summary>
 /// A drawing of a <see cref="DocxCrop"/>, as the document places it in the crop: parts of the page, from the top left of the crop without
@@ -381,6 +384,9 @@ public static partial class DocxReader
         public Dictionary<Drawing, WordDrawing> PictureDrawings { get; } = [];
 
         public List<(WordDrawing Drawing, string Markdown)> PictureOccurrences { get; } = [];
+
+        /// <summary>The crops of the paragraph are <see cref="MarksOnInlinePicture"/>.</summary>
+        public bool CropsOnInlinePicture { get; set; }
 
         /// <summary>The size of the page (of the last section), in EMU: the drawn shapes are measured in parts of it.</summary>
         public double PageWidth { get; init; } = 11906 * EmuPerTwip;
@@ -919,6 +925,7 @@ public static partial class DocxReader
         context.CropFallback.Clear();
         context.PictureDrawings.Clear();
         context.PictureOccurrences.Clear();
+        context.CropsOnInlinePicture = false;
         if (context.Pictures is not { CutShapes: true } collector)
         {
             return [];
@@ -926,6 +933,12 @@ public static partial class DocxReader
 
         var drawings = ShapeExtractor.Drawings(paragraph);
         var crops = boxes.Count > 0 ? CropGroups(drawings, collector.GroupShapes) : [];
+        if (crops.Count == 0 && collector.GroupShapes && context.CellDepth == 0 && MarksOnInlinePicture(drawings) is { Count: > 0 } marks)
+        {
+            crops = marks;
+            context.CropsOnInlinePicture = true;
+        }
+
         foreach (var drawing in crops.SelectMany(group => group))
         {
             context.CroppedDrawings.Add(drawing.Element);
@@ -975,7 +988,8 @@ public static partial class DocxReader
             var block = put(PictureCollector.Markdown(null, mark));
             var page = group[0].Page;
             cut.Add(new DocxCrop(mark, block, place.Area, place.Left, place.Width, place.Height, place.Top,
-                group[0].FollowsParagraph, page.Left / page.Width, 1 - page.Right / page.Width, Members: CropMembers(group)));
+                group[0].FollowsParagraph, page.Left / page.Width, 1 - page.Right / page.Width, Members: CropMembers(group),
+                OnInlinePicture: context.CropsOnInlinePicture));
         }
 
         context.CroppedDrawings.Clear();
@@ -1013,6 +1027,24 @@ public static partial class DocxReader
         var members = drawings.Where(d => d.Boxes.Count > 0 || d.Anchored && d.HasPicture).ToList();
         return [.. new[] { members.Where(d => !d.FollowsParagraph).ToList(), members.Where(d => d.FollowsParagraph).ToList() }
             .Where(list => list.Any(d => d.Boxes.Count > 0))
+            .Select(list => (IReadOnlyList<WordDrawing>)list)];
+    }
+
+    /// <summary>
+    /// The boxes with words of a paragraph that has an inline picture and nothing else that is cut out (<see cref="CropGroups"/>): numbers
+    /// in circles or a callout on a screenshot. They are cut out only where the PDF shows them over the picture
+    /// (<see cref="DocxCrop.OnInlinePicture"/>).
+    /// </summary>
+    internal static IReadOnlyList<IReadOnlyList<WordDrawing>> MarksOnInlinePicture(IReadOnlyList<WordDrawing> drawings)
+    {
+        if (!drawings.Any(d => !d.Anchored && d.HasPicture && d.Boxes.Count == 0))
+        {
+            return [];
+        }
+
+        var marks = drawings.Where(d => d.Anchored && d.Boxes.Any(b => b.HasText) && !IsBareText(d)).ToList();
+        return [.. new[] { marks.Where(d => !d.FollowsParagraph).ToList(), marks.Where(d => d.FollowsParagraph).ToList() }
+            .Where(list => list.Count > 0)
             .Select(list => (IReadOnlyList<WordDrawing>)list)];
     }
 

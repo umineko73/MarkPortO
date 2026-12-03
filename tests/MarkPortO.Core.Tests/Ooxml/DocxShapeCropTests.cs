@@ -203,6 +203,51 @@ public class DocxShapeCropTests
         }
     }
 
+    /// <summary>A box with words (a number in a circle, a callout) on an inline picture of its paragraph is one picture with it; one
+    /// beside the picture, or with "group" off, is only its text.</summary>
+    [LibreOfficeTheory]
+    [InlineData(0.05, 100, 60, true, true)]
+    [InlineData(0.2, 230, 120, true, true)]
+    [InlineData(0.2, 340, 60, true, false)]
+    [InlineData(0.05, 310, 60, true, false)]
+    [InlineData(0.05, 100, 60, false, false)]
+    public async Task ABoxOfWordsOnAnInlinePicture_IsCutOutWithIt(double width, double x, double y, bool group, bool cut)
+    {
+        using var dir = new TempDir();
+        var source = dir.Combine("in", "marks.docx");
+        DocxFactory.CreateWithShapes(source, [new DocPage(["", "END"],
+            [DocShape.InParagraph("picture", 0.5, 0.25, 0, 0), DocShape.InParagraph("rect", width, 0.05, x, y)])]);
+        using (var document = WordprocessingDocument.Open(source, true))
+        {
+            var drawings = document.MainDocumentPart!.Document!.Body!.Descendants<Drawing>().ToList();
+            var anchor = drawings[0].GetFirstChild<DocumentFormat.OpenXml.Drawing.Wordprocessing.Anchor>()!;
+            var inline = new DocumentFormat.OpenXml.Drawing.Wordprocessing.Inline();
+            foreach (var child in anchor.ChildElements.Where(e => e.LocalName is
+                "extent" or "effectExtent" or "docPr" or "cNvGraphicFramePr" or "graphic"))
+            {
+                inline.AppendChild(child.CloneNode(true));
+            }
+
+            drawings[0].RemoveAllChildren();
+            drawings[0].AppendChild(inline);
+            var body = drawings[1].Descendants().Single(e => e.LocalName == "bodyPr");
+            body.InsertBeforeSelf(new DocumentFormat.OpenXml.Office2010.Word.DrawingShape.TextBoxInfo2(
+                new TextBoxContent(new Paragraph(new Run(new Text("7"))))));
+            document.MainDocumentPart.Document.Save();
+        }
+
+        var options = Options();
+        options.ExtractShapes = true;
+        options.ExtractPictures = true;
+        options.GroupNearShapes = group;
+        var result = await RunAsync(dir, Request(dir.Combine("out"), options, source));
+        var output = Assert.Single(result.Documents).OutputFolder;
+        var file = Assert.Single(Directory.GetFiles(Path.Combine(output, PictureFiles.Folder), "*.png"));
+        using var image = new System.Drawing.Bitmap(file);
+        Assert.Equal(cut, image.Width > 40); // the picture itself is 40 pixels wide
+        Assert.Contains("7", File.ReadAllLines(Path.Combine(output, "marks.md")));
+    }
+
     /// <summary>A screenshot with a dialog laid over it, and no shape: one picture, on its own page. The dialog
     /// is also on the page before at the same size and across, so only the screenshot tells its page.</summary>
     [LibreOfficeTheory]
