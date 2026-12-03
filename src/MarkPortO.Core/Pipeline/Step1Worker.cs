@@ -645,18 +645,15 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 var candidates = Enumerable.Range(host, last - host + 1).ToArray();
                 ShapeArea? FindPicture(DocxCrop picture, int[] pages)
                 {
-                    var matches = new List<ShapeArea>();
-                    foreach (var number in pages)
+                    if (ChoosePicture(pages, picture.Width, picture.Height, _ => picture.Left,
+                            picture.FollowsParagraph ? null : picture.Top) is not { } match
+                        || PageOf(match.Page) is not { } on)
                     {
-                        if (pdf is not null && PageOf(number) is not null
-                            && SafeArea(() => PdfShapeSnap.FindPicture(pdf.GetPage(number), picture.Width,
-                                picture.Height, picture.Left, picture.FollowsParagraph ? null : picture.Top)) is { } area)
-                        {
-                            matches.Add(area with { Page = number });
-                        }
+                        return null;
                     }
 
-                    return matches.Count == 1 ? matches[0] : null;
+                    return ShapeAreas.Of(match.Box.Left, match.Box.Top, match.Box.Right - match.Box.Left, match.Box.Bottom - match.Box.Top,
+                        0, ShapeAreas.SheetRoomPoints, on.Width, on.Height, match.Page);
                 }
 
                 // Inline pictures first: an inline image in a textless paragraph fixes where that paragraph was laid out.
@@ -811,6 +808,12 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 return null;
             }
 
+            // leftOf: the place across, from the width of the page in points.
+            (int Page, DrawnBox Box)? ChoosePicture(int[] numbers, double width, double height, Func<double, double?> leftOf, double? top) =>
+                PdfShapeSnap.ChoosePicture(numbers, (number, exact) => pdf is not null && PageOf(number) is { } page
+                    ? SafeBoxes(() => PdfShapeSnap.PictureBoxes(pdf.GetPage(number), width, height, leftOf(page.Width), top, exact))
+                    : []);
+
             // A picture of the crop that the PDF shows in one place only tells where the whole crop is: the document says where its
             // drawings are from one another. Nothing around them is taken in (a table just below). Null when there is no such picture,
             // when two of them do not agree, or when a drawing is not where it should be (Word moves one that would leave the page).
@@ -830,28 +833,15 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                         continue;
                     }
 
-                    var matches = new List<(int Page, double Left, double Top)>();
-                    foreach (var number in candidates)
-                    {
-                        if (PageOf(number) is not { } page)
-                        {
-                            continue;
-                        }
-
-                        var pictureLeft = cropLeft + ShapeAreas.SheetRoomPoints / page.Width + picture.Left;
-                        if (SafeBox(() => PdfShapeSnap.FindPictureBox(pdf.GetPage(number), picture.Width, picture.Height,
-                            pictureLeft, null)) is { } box)
-                        {
-                            matches.Add((number, box.Left - picture.Left * page.Width, box.Top - picture.Top * page.Height));
-                        }
-                    }
-
-                    if (matches.Count != 1)
+                    if (ChoosePicture(candidates, picture.Width, picture.Height,
+                            width => cropLeft + ShapeAreas.SheetRoomPoints / width + picture.Left, null) is not { } chosen
+                        || PageOf(chosen.Page) is not { } page)
                     {
                         continue;
                     }
 
-                    var match = matches[0];
+                    var match = (chosen.Page, Left: chosen.Box.Left - picture.Left * page.Width,
+                        Top: chosen.Box.Top - picture.Top * page.Height);
                     if (origin is { } known && (known.Page != match.Page || Math.Abs(known.Left - match.Left) > Agree
                         || Math.Abs(known.Top - match.Top) > Agree))
                     {
@@ -906,7 +896,7 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
             Math.Min(a.Left + a.Width, b.Left + b.Width) > Math.Max(a.Left, b.Left)
             && Math.Min(a.Top + a.Height, b.Top + b.Height) > Math.Max(a.Top, b.Top);
 
-        static DrawnBox? SafeBox(Func<DrawnBox?> find)
+        static IReadOnlyList<DrawnBox> SafeBoxes(Func<IReadOnlyList<DrawnBox>> find)
         {
             try
             {
@@ -914,7 +904,7 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
             }
             catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
             {
-                return null;
+                return [];
             }
         }
 

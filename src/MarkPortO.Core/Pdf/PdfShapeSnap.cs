@@ -40,32 +40,40 @@ public static class PdfShapeSnap
     /// <summary>The drawing that is found must cover this part of the worked-out place, or the place is kept as it is.</summary>
     public const double MinCover = 0.3;
 
-    /// <summary>Identifies an ordinary Word picture by its displayed size and known position.
-    /// Repeated pictures of the same size are ambiguous and are left unchanged.</summary>
-    internal static ShapeArea? FindPicture(Page page, double width, double height, double? left, double? top) =>
-        FindPictureBox(page, width, height, left, top) is { } box
-            ? ShapeAreas.Of(box.Left, box.Top, box.Right - box.Left, box.Bottom - box.Top,
-                0, ShapeAreas.SheetRoomPoints, page.Width, page.Height)
-            : null;
+    /// <summary>A picture of the PDF of this size, in points, is exactly as large as the document says (<see cref="ChoosePicture"/>).</summary>
+    internal const double ExactSizePoints = 1;
 
-    /// <summary>As <see cref="FindPicture"/>, the picture itself, in points from the top left of the page, without room.</summary>
-    internal static DrawnBox? FindPictureBox(Page page, double width, double height, double? left, double? top)
+    /// <summary>
+    /// Identifies a Word picture on <paramref name="pages"/> by its displayed size and known position. The only one of exactly the size is
+    /// it, also when another is nearly as large. Otherwise the pages are read with the size and position nearly right, and the only page
+    /// with one picture is taken. Repeated pictures are ambiguous: null.
+    /// </summary>
+    /// <param name="pictures">The pictures of a page; true: of exactly the size (<see cref="PictureBoxes"/>).</param>
+    internal static (int Page, DrawnBox Box)? ChoosePicture(IReadOnlyList<int> pages, Func<int, bool, IReadOnlyList<DrawnBox>> pictures)
+    {
+        var exact = pages.SelectMany(n => pictures(n, true).Select(box => (n, box))).ToList();
+        if (exact.Count == 1)
+        {
+            return exact[0];
+        }
+
+        var near = pages.Select(n => (n, Boxes: pictures(n, false))).Where(p => p.Boxes.Count == 1).ToList();
+        return near.Count == 1 ? (near[0].n, near[0].Boxes[0]) : null;
+    }
+
+    /// <summary>The pictures of the page of this size and at this place (parts of the page; a null place is not looked at), in points from
+    /// the top left of the page.</summary>
+    internal static IReadOnlyList<DrawnBox> PictureBoxes(Page page, double width, double height, double? left, double? top, bool exact)
     {
         var w = width * page.Width;
         var h = height * page.Height;
         var toleranceX = Math.Max(2, w * 0.03);
         var toleranceY = Math.Max(2, h * 0.03);
-        var matches = page.GetImages().Select(i => i.BoundingBox).Where(b =>
-            Math.Abs(b.Width - w) <= toleranceX && Math.Abs(b.Height - h) <= toleranceY
+        return [.. page.GetImages().Select(i => i.BoundingBox).Where(b =>
+            Math.Abs(b.Width - w) <= (exact ? ExactSizePoints : toleranceX) && Math.Abs(b.Height - h) <= (exact ? ExactSizePoints : toleranceY)
             && (left is null || Math.Abs(b.Left - left.Value * page.Width) <= toleranceX)
-            && (top is null || Math.Abs(page.Height - b.Top - top.Value * page.Height) <= toleranceY)).ToList();
-        if (matches.Count != 1)
-        {
-            return null;
-        }
-
-        var box = matches[0];
-        return new DrawnBox(box.Left, page.Height - box.Top, box.Right, page.Height - box.Bottom);
+            && (top is null || Math.Abs(page.Height - b.Top - top.Value * page.Height) <= toleranceY))
+            .Select(b => new DrawnBox(b.Left, page.Height - b.Top, b.Right, page.Height - b.Bottom))];
     }
 
     /// <summary>

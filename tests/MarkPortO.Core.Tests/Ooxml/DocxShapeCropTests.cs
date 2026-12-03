@@ -50,9 +50,34 @@ public class DocxShapeCropTests
         }
 
         using var pdf = UglyToad.PdfPig.PdfDocument.Open(builder.Build());
-        var found = PdfShapeSnap.FindPicture(pdf.GetPage(1), 0.5, 0.25, null, null);
-        Assert.Equal(repeated, found is null);
-        Assert.Null(PdfShapeSnap.FindPicture(pdf.GetPage(1), 0.2, 0.1, null, null));
+        Assert.Equal(repeated, Choose(pdf, [1], 0.5, 0.25) is null);
+        Assert.Null(Choose(pdf, [1], 0.2, 0.1));
+    }
+
+    private static (int Page, DrawnBox Box)? Choose(UglyToad.PdfPig.PdfDocument pdf, int[] pages, double width, double height) =>
+        PdfShapeSnap.ChoosePicture(pages, (n, exact) => PdfShapeSnap.PictureBoxes(pdf.GetPage(n), width, height, null, null, exact));
+
+    // The widths of the pictures of two pages of 600 x 800 points, each 270 high, where a picture of 367 x 270 is looked for.
+    [Theory]
+    [InlineData(367, 360, 1)] // one is exactly as large, the other nearly
+    [InlineData(360, 367, 2)]
+    [InlineData(367, 367, 0)] // both are exactly as large
+    [InlineData(362, 360, 0)] // both are nearly as large
+    [InlineData(362, 200, 1)] // only one is nearly as large
+    [InlineData(200, 200, 0)]
+    public void APictureOfExactlyTheSize_IsTakenBeforeOneNearlyAsLarge(double first, double second, int expected)
+    {
+        using var bitmap = new System.Drawing.Bitmap(40, 30);
+        using var bytes = new MemoryStream();
+        bitmap.Save(bytes, System.Drawing.Imaging.ImageFormat.Png);
+        var builder = new UglyToad.PdfPig.Writer.PdfDocumentBuilder();
+        foreach (var width in new[] { first, second })
+        {
+            builder.AddPage(600, 800).AddPng(bytes.ToArray(), new UglyToad.PdfPig.Core.PdfRectangle(36, 300, 36 + width, 570));
+        }
+
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(builder.Build());
+        Assert.Equal(expected, Choose(pdf, [1, 2], 367 / 600.0, 270 / 800.0)?.Page ?? 0);
     }
 
     private static void CreatePictureWithOverlay(string path, bool inline, bool overlap)
