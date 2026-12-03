@@ -81,6 +81,11 @@ public sealed class Block
     /// False in a state written before this was recorded.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsToc { get; set; }
+
+    /// <summary>The picture of a chart whose values are written in the text: Step3 does not read it. False in a state written before this
+    /// was recorded.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsChartPicture { get; set; }
 }
 
 public sealed class PageRecord

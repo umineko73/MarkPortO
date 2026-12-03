@@ -24,6 +24,9 @@ namespace MarkPortO.Core.Ooxml;
 /// FR-072).</summary>
 public sealed record ChartInfo(string Title, string Kind, IReadOnlyList<string> Categories, IReadOnlyList<ChartSeries> Series)
 {
+    /// <summary>The title as it is typed in: the text that a PDF is searched for.</summary>
+    public string TypedTitle { get; init; } = Title;
+
     /// <summary>The chart as a small Markdown table under a heading: the values are the ones saved in the file, so they are
     /// exact.</summary>
     public string ToMarkdown()
@@ -89,7 +92,28 @@ internal static class ChartReader
             series.Add(new ChartSeries(name, Points(val, applyFormat: true)));
         }
 
-        return new ChartInfo(title.Trim(), string.Join("+", kinds), categories, series);
+        title = title.Trim();
+        var typed = title;
+        if (title.Length == 0 && series.Count == 1 && HasAutomaticTitle(all))
+        {
+            title = series[0].Name.Trim();
+        }
+
+        return new ChartInfo(title, string.Join("+", kinds), categories, series) { TypedTitle = typed };
+    }
+
+    // A chart of one series without a typed title shows the name of the series as its title, unless the title was deleted.
+    private static bool HasAutomaticTitle(IReadOnlyList<OpenXmlElement> all)
+    {
+        var chart = all.FirstOrDefault(e => e.LocalName == "chart");
+        var title = chart is null ? null : Child(chart, "title");
+        if (title is null || Child(title, "tx") is not null)
+        {
+            return false;
+        }
+
+        return Child(chart!, "autoTitleDeleted") is not { } deleted
+            || deleted.GetAttributes().FirstOrDefault(a => a.LocalName == "val").Value is "0" or "false";
     }
 
     private static OpenXmlElement? Child(OpenXmlElement parent, string localName) =>

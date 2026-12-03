@@ -162,6 +162,17 @@ public static class DocxPageAssigner
             }
         }
 
+        // A chart of a table cell that has no title to look for is on the page of its row.
+        DocxBlock? lastTable = null;
+        foreach (var item in blocks)
+        {
+            lastTable = item.Table is null ? lastTable : item;
+            if (item is { TableRow: { } tableRow, Block.PageIndex: null } && lastTable?.RowPages is { } rowPages && tableRow < rowPages.Count)
+            {
+                item.Block.PageIndex = rowPages[tableRow];
+            }
+        }
+
         return warnings;
     }
 
