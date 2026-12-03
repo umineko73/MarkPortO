@@ -131,7 +131,17 @@ public sealed record DocxCrop(
     double BandLeft = 0,
     double BandRight = 1,
     string? OriginalMarkdown = null,
-    bool IsInlinePicture = false);
+    bool IsInlinePicture = false,
+    IReadOnlyList<DocxCropMember>? Members = null);
+
+/// <summary>
+/// A drawing of a <see cref="DocxCrop"/>, as the document places it in the crop: parts of the page, from the top left of the crop without
+/// its room.
+/// </summary>
+/// <param name="Picture">The place of the picture in it without its effects, when it is one picture: the PDF shows where that is.</param>
+/// <param name="IsDrawn">It draws something of its own (a text box without a line and a fill does not).</param>
+public sealed record DocxCropMember(double Left, double Top, double Width, double Height,
+    (double Left, double Top, double Width, double Height)? Picture, bool IsDrawn);
 
 /// <summary>What is read from the body of a .docx file.</summary>
 public sealed record DocxContent(IReadOnlyList<DocxBlock> Blocks, IReadOnlyList<DocxShapes> Shapes);
@@ -958,7 +968,7 @@ public static partial class DocxReader
             var block = put(PictureCollector.Markdown(null, mark));
             var page = group[0].Page;
             cut.Add(new DocxCrop(mark, block, place.Area, place.Left, place.Width, place.Height, place.Top,
-                group[0].FollowsParagraph, page.Left / page.Width, 1 - page.Right / page.Width));
+                group[0].FollowsParagraph, page.Left / page.Width, 1 - page.Right / page.Width, Members: CropMembers(group)));
         }
 
         context.CroppedDrawings.Clear();
@@ -1025,6 +1035,53 @@ public static partial class DocxReader
         }
 
         return (null, null, group.Max(d => d.Width) / page.Width, (bottom - top) / page.Height, top / page.Height);
+    }
+
+    /// <summary>
+    /// The drawings of a group that follows its paragraph, each where the document places it from the others; null when the document does
+    /// not say it
+    /// for all of them (a drawing in the line, one placed from a line of the text or from a character, a turned one).
+    /// </summary>
+    internal static IReadOnlyList<DocxCropMember>? CropMembers(IReadOnlyList<WordDrawing> group)
+    {
+        static bool IsTurned(DocumentFormat.OpenXml.OpenXmlElement e) => e.LocalName == "xfrm"
+            && e.GetAttributes().Any(a => a.LocalName == "rot" && a.Value is not (null or "" or "0"));
+        if (group.Any(d => !d.Anchored || !d.FollowsParagraph || d.Left is null
+            || d.Element.Descendants().FirstOrDefault(e => e.LocalName == "positionV")?.GetAttributes()
+                .FirstOrDefault(a => a.LocalName == "relativeFrom").Value != "paragraph"
+            || d.Element.Descendants().Any(IsTurned)))
+        {
+            return null;
+        }
+
+        var page = group[0].Page;
+        var left = group.Min(d => d.Left!.Value);
+        var top = group.Min(d => d.Top);
+        return [.. group.Select(d =>
+        {
+            (double, double, double, double)? picture = null;
+            if (d.HasPicture && d.Boxes.Count == 0 && d.Element.Descendants().Count(e => e.LocalName == "pic") == 1)
+            {
+                // A WordDrawing is with its effects; the picture in the PDF is not.
+                var effect = d.Element.Descendants<DocumentFormat.OpenXml.Drawing.Wordprocessing.EffectExtent>().FirstOrDefault();
+                double l = Math.Max(0, effect?.LeftEdge?.Value ?? 0), t = Math.Max(0, effect?.TopEdge?.Value ?? 0);
+                double r = Math.Max(0, effect?.RightEdge?.Value ?? 0), b = Math.Max(0, effect?.BottomEdge?.Value ?? 0);
+                picture = ((d.Left!.Value - left + l) / page.Width, (d.Top - top + t) / page.Height,
+                    (d.Width - l - r) / page.Width, (d.Height - t - b) / page.Height);
+            }
+
+            return new DocxCropMember((d.Left!.Value - left) / page.Width, (d.Top - top) / page.Height,
+                d.Width / page.Width, d.Height / page.Height, picture, !IsBareText(d));
+        })];
+    }
+
+    // A text box without a line and a fill: only its words are drawn.
+    private static bool IsBareText(WordDrawing drawing)
+    {
+        static bool NoFill(DocumentFormat.OpenXml.OpenXmlElement e) => e.ChildElements.Any(c => c.LocalName == "noFill");
+        return drawing.Boxes.Count > 0 && drawing.Boxes.All(b => b.HasText)
+            && drawing.Element.Descendants().Where(e => e.LocalName == "spPr").ToList() is { Count: > 0 } properties
+            && properties.All(p => NoFill(p) && p.ChildElements.Where(c => c.LocalName == "ln").All(NoFill));
     }
 
     // The notes that the last paragraph or table referred to, as blocks of their own: [^1]: text. Their page is the page before them.

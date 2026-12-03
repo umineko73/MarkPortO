@@ -227,6 +227,75 @@ public class DocxShapeCropTests
         }
     }
 
+    /// <summary>A picture with a frame on it, and a wide table that begins 6 points below: the place of the picture tells the place of
+    /// the cut, so the table is not in it. (It begins too near for the drawn lines alone to tell it apart.)</summary>
+    [LibreOfficeFact]
+    public async Task ATableJustBelowAPictureWithAFrame_IsNotInTheCut()
+    {
+        const double offset = 20, height = 0.4, pageHeight = 16838 / 20.0;
+        using var dir = new TempDir();
+        var source = dir.Combine("in", "table.docx");
+        DocxFactory.CreateWithShapes(source, [new DocPage(["", "END"],
+            [DocShape.InParagraph("picture", 0.6, height, 0, offset), DocShape.InParagraph("rect", 0.2, 0.1, 100, 100)])]);
+        using (var document = WordprocessingDocument.Open(source, true))
+        {
+            var paragraph = document.MainDocumentPart!.Document!.Body!.Descendants<Drawing>().First().Ancestors<Paragraph>().First();
+            paragraph.ParagraphProperties ??= new ParagraphProperties();
+            var after = offset + height * pageHeight + 6 - 12; // the line of the paragraph itself is 12 points
+            paragraph.ParagraphProperties.SpacingBetweenLines = new SpacingBetweenLines
+            {
+                Before = "0", Line = "240", LineRule = LineSpacingRuleValues.Exact,
+                After = ((int)(after * 20)).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            };
+            BorderType Line(BorderType b)
+            {
+                b.Val = BorderValues.Single;
+                b.Size = 8;
+                return b;
+            }
+
+            var table = new Table(
+                new TableProperties(new TableWidth { Width = "9600", Type = TableWidthUnitValues.Dxa },
+                    new TableBorders(Line(new TopBorder()), Line(new LeftBorder()), Line(new BottomBorder()), Line(new RightBorder()))),
+                new TableGrid(new GridColumn { Width = "9600" }),
+                new TableRow(new TableRowProperties(new TableRowHeight { Val = 400, HeightType = HeightRuleValues.Exact }),
+                    new TableCell(new Paragraph(new Run(new Text("cell"))))));
+            paragraph.InsertAfterSelf(table);
+            document.MainDocumentPart.Document.Save();
+        }
+
+        var options = Options();
+        options.ExtractShapes = true;
+        options.ExtractPictures = true;
+        var result = await RunAsync(dir, Request(dir.Combine("out"), options, source));
+        var output = Assert.Single(result.Documents).OutputFolder;
+        var file = Assert.Single(Directory.GetFiles(Path.Combine(output, PictureFiles.Folder), "*.png"));
+        using var image = new System.Drawing.Bitmap(file);
+        Assert.InRange(image.Height * 72.0 / options.Dpi, height * pageHeight + 10, height * pageHeight + 15);
+        Assert.InRange(image.Width * 72.0 / options.Dpi, 0.6 * PageWidthPoints + 10, 0.6 * PageWidthPoints + 15);
+    }
+
+    /// <summary>The place of a drawing from another is known only when all are placed from the paragraph.</summary>
+    [Theory]
+    [InlineData("paragraph", true)]
+    [InlineData("line", false)]
+    public void TheDrawingsOfACut_ArePlacedFromOneAnother_OnlyFromTheParagraph(string from, bool known)
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("diagram.docx");
+        DocxFactory.CreateWithShapes(path, [new DocPage(["diagram"],
+            [DocShape.InParagraph("picture", 0.6, 0.4, 0, 20), DocShape.InParagraph("rect", 0.2, 0.1, 100, 100) with { VerticalFrom = from }])]);
+
+        var content = DocxReader.ReadContent(path, pictures: new PictureCollector(cutShapes: true));
+
+        var members = Assert.Single(Assert.Single(content.Shapes).Crops!).Members;
+        Assert.Equal(known, members is not null);
+        if (members is not null)
+        {
+            Assert.Equal(0.6, Assert.Single(members, m => m.Picture is not null).Picture!.Value.Width, 3);
+        }
+    }
+
     [Fact]
     public void ShapesPlacedFromTheParagraph_AreOneCut_WhosePlaceDownIsFoundLater()
     {

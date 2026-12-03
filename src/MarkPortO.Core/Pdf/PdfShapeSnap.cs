@@ -42,7 +42,14 @@ public static class PdfShapeSnap
 
     /// <summary>Identifies an ordinary Word picture by its displayed size and known position.
     /// Repeated pictures of the same size are ambiguous and are left unchanged.</summary>
-    internal static ShapeArea? FindPicture(Page page, double width, double height, double? left, double? top)
+    internal static ShapeArea? FindPicture(Page page, double width, double height, double? left, double? top) =>
+        FindPictureBox(page, width, height, left, top) is { } box
+            ? ShapeAreas.Of(box.Left, box.Top, box.Right - box.Left, box.Bottom - box.Top,
+                0, ShapeAreas.SheetRoomPoints, page.Width, page.Height)
+            : null;
+
+    /// <summary>As <see cref="FindPicture"/>, the picture itself, in points from the top left of the page, without room.</summary>
+    internal static DrawnBox? FindPictureBox(Page page, double width, double height, double? left, double? top)
     {
         var w = width * page.Width;
         var h = height * page.Height;
@@ -58,8 +65,7 @@ public static class PdfShapeSnap
         }
 
         var box = matches[0];
-        return ShapeAreas.Of(box.Left, page.Height - box.Top, box.Width, box.Height,
-            0, ShapeAreas.SheetRoomPoints, page.Width, page.Height);
+        return new DrawnBox(box.Left, page.Height - box.Top, box.Right, page.Height - box.Bottom);
     }
 
     /// <summary>
@@ -487,10 +493,12 @@ public static class PdfShapeSnap
 
         var top = boxes[start].Top;
         var bottomLimit = top + h + reachY;
+        var startLimit = top + h + MinReachPoints;
         double foundLeft = double.MaxValue, foundRight = double.MinValue, foundBottom = top + h;
         for (var j = start; j < boxes.Count && boxes[j].Top <= bottomLimit; j++)
         {
-            if (boxes[j].Bottom <= bottomLimit)
+            // What starts below the end of the drawing is not a part of it, however near it ends (the first row of a table below it).
+            if (boxes[j].Bottom <= bottomLimit && boxes[j].Top <= startLimit)
             {
                 foundLeft = Math.Min(foundLeft, boxes[j].Left);
                 foundRight = Math.Max(foundRight, boxes[j].Right);

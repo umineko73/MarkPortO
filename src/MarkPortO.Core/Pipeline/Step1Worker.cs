@@ -768,6 +768,11 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                     return null; // not on the page at all
                 }
 
+                if (PlaceByPicture(crop, candidates) is { } byPicture)
+                {
+                    return byPicture;
+                }
+
                 foreach (var number in candidates)
                 {
                     if (PageOf(number) is not { } page)
@@ -796,6 +801,74 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 return null;
             }
 
+            // A picture of the crop that the PDF shows in one place only tells where the whole crop is: the document says where its
+            // drawings are from one another. Nothing around them is taken in (a table just below). Null when there is no such picture,
+            // when two of them do not agree, or when a drawing is not where it should be (Word moves one that would leave the page).
+            ShapeArea? PlaceByPicture(DocxCrop crop, int[] candidates)
+            {
+                if (pdf is null || crop.Members is not { } members || crop.Left is not { } cropLeft)
+                {
+                    return null;
+                }
+
+                const double Agree = 3; // points
+                (int Page, double Left, double Top)? origin = null;
+                foreach (var member in members)
+                {
+                    if (member.Picture is not { } picture)
+                    {
+                        continue;
+                    }
+
+                    var matches = new List<(int Page, double Left, double Top)>();
+                    foreach (var number in candidates)
+                    {
+                        if (PageOf(number) is not { } page)
+                        {
+                            continue;
+                        }
+
+                        var pictureLeft = cropLeft + ShapeAreas.SheetRoomPoints / page.Width + picture.Left;
+                        if (SafeBox(() => PdfShapeSnap.FindPictureBox(pdf.GetPage(number), picture.Width, picture.Height,
+                            pictureLeft, null)) is { } box)
+                        {
+                            matches.Add((number, box.Left - picture.Left * page.Width, box.Top - picture.Top * page.Height));
+                        }
+                    }
+
+                    if (matches.Count != 1)
+                    {
+                        continue;
+                    }
+
+                    var match = matches[0];
+                    if (origin is { } known && (known.Page != match.Page || Math.Abs(known.Left - match.Left) > Agree
+                        || Math.Abs(known.Top - match.Top) > Agree))
+                    {
+                        return null;
+                    }
+
+                    origin ??= match;
+                }
+
+                if (origin is not { } found || PageOf(found.Page) is not { } on)
+                {
+                    return null;
+                }
+
+                ShapeArea? AreaOf(double left, double top, double width, double height) => ShapeAreas.Of(
+                    found.Left + left * on.Width, found.Top + top * on.Height, width * on.Width, height * on.Height,
+                    0, ShapeAreas.SheetRoomPoints, on.Width, on.Height, found.Page);
+                if (members.Any(m => m.IsDrawn && (AreaOf(m.Left, m.Top, m.Width, m.Height) is not { } place
+                    || !Safe(() => PdfShapeSnap.Fills(on.Drawn, on.Width, on.Height, place, ShapeAreas.SheetRoomPoints,
+                        Taken(found.Page))))))
+                {
+                    return null;
+                }
+
+                return AreaOf(0, 0, members.Max(m => m.Left + m.Width), members.Max(m => m.Top + m.Height));
+            }
+
             double? AnchorTop(DocxShapes shapes, PdfTextPlace text) =>
                 shapes.AnchorText is { } own ? text.TopOf(own)
                 : shapes.HostBlockIndex >= 0 && content.Blocks[shapes.HostBlockIndex].SearchText is { Length: > 0 } before
@@ -822,6 +895,18 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         static bool Overlaps(ShapeArea a, ShapeArea b) =>
             Math.Min(a.Left + a.Width, b.Left + b.Width) > Math.Max(a.Left, b.Left)
             && Math.Min(a.Top + a.Height, b.Top + b.Height) > Math.Max(a.Top, b.Top);
+
+        static DrawnBox? SafeBox(Func<DrawnBox?> find)
+        {
+            try
+            {
+                return find();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+            {
+                return null;
+            }
+        }
 
         static ShapeArea? SafeArea(Func<ShapeArea?> find)
         {

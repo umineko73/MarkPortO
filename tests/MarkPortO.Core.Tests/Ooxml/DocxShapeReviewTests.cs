@@ -159,6 +159,20 @@ public class DocxShapeReviewTests
     }
 
     [Fact]
+    public void FindDown_LeavesOutTheTableBelowTheDrawing()
+    {
+        // A photo 480 x 320 points, and 40 points below it the first row of a wider table (its cells, 30 points high).
+        DrawnBox[] drawn = [new(36, 56, 516, 376), new(120, 219, 220, 259), new(36, 416, 80, 446), new(80, 416, 560, 446)];
+
+        var area = PdfShapeSnap.FindDown(drawn, PageWidthPoints, PageHeightPoints, 30 / PageWidthPoints, 492 / PageWidthPoints,
+            320 / PageHeightPoints, 0, 1, 56 / PageHeightPoints, 6);
+
+        Assert.NotNull(area);
+        Assert.Equal(382, (area.Top + area.Height) * PageHeightPoints, 0);
+        Assert.Equal(528, (area.Left + area.Width) * PageWidthPoints, 0);
+    }
+
+    [Fact]
     public void FindDown_LeavesOutTheDrawingsFoundBefore_NotWhatIsBesideThem()
     {
         // Two drawings side by side at the same height: the first is found, the second is still found beside it.
