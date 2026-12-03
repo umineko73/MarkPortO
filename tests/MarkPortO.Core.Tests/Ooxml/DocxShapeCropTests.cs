@@ -451,12 +451,8 @@ public class DocxShapeCropTests
         using var dir = new TempDir();
         var path = dir.Combine("a.pdf");
         File.WriteAllBytes(path, builder.Build());
-        var type = typeof(Step1Worker).GetNestedType("Layout", System.Reflection.BindingFlags.NonPublic)!;
-        var layout = Activator.CreateInstance(type, nonPublic: true)!;
-        type.GetProperty("Pictures")!.SetValue(layout, pictures);
-        typeof(Step1Worker).GetMethod("PlaceDocxCrops", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
-            .Invoke(null, [new MarkPortO.Core.Jobs.Models.DocumentRecord { OutputFolder = dir.Combine("out"), SourcePath = path }, layout,
-                new DocxContent(blocks, shapes), pages, path, pages.Max()]);
+        DocxCropPlacer.Run(new DocumentRecord { OutputFolder = dir.Combine("out"), SourcePath = path }, pictures,
+            new DocxContent(blocks, shapes), pages, path, pages.Max());
     }
 
     [Fact]
