@@ -281,6 +281,7 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         // The drawings that are cut out are put on their pages before the tables are cut (a drawing found is no longer read from the page
         // image).
         DocxCropPlacer.Run(document, layout.Pictures, content, effective, pdf, pageTexts.Count);
+        DocxChartPlacer.Run(document, layout.Pictures, content, effective, pdf, pageTexts.Count);
         MarkDocxCrosses(document, layout, content, effective, pdf, pageTexts.Count);
 
         // A table that runs over several pages is cut at the page breaks: each page has the rows that are on it.

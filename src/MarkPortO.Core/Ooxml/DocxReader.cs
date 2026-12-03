@@ -53,6 +53,9 @@ public sealed record DocxBlock(Block Block, string SearchText, DocxTable? Table 
     /// when its page is not found.</summary>
     public bool IsToc { get; init; }
 
+    /// <summary>For a chart or a SmartArt diagram of a table cell, written after the table: the row of the table it is in.</summary>
+    public int? TableRow { get; init; }
+
     /// <summary>The parts of a paragraph that runs over a page break, set by <see cref="DocxPageAssigner"/>; null when it is on one
     /// page.</summary>
     public IReadOnlyList<ParagraphSegment>? Segments { get; set; }
@@ -156,7 +159,24 @@ public sealed record DocxCropMember(double Left, double Top, double Width, doubl
     (double Left, double Top, double Width, double Height)? Picture, bool IsDrawn);
 
 /// <summary>What is read from the body of a .docx file.</summary>
-public sealed record DocxContent(IReadOnlyList<DocxBlock> Blocks, IReadOnlyList<DocxShapes> Shapes);
+public sealed record DocxContent(IReadOnlyList<DocxBlock> Blocks, IReadOnlyList<DocxShapes> Shapes)
+{
+    /// <summary>The charts that are cut out of the page image, in the order of the document.</summary>
+    public IReadOnlyList<DocxChart> Charts { get; init; } = [];
+}
+
+/// <summary>A chart of a paragraph or a table cell that is cut out of the page image. The PDF shows where it is
+/// (<see cref="Pipeline.DocxChartPlacer"/>).</summary>
+/// <param name="Mark">The mark of the cut-out picture (<see cref="PictureCollector.AddShape"/>).</param>
+/// <param name="Picture">The block of its own that has the mark.</param>
+/// <param name="Values">The block after it, with the values of the chart.</param>
+/// <param name="Host">Where it is, to find the pages that it can be on.</param>
+/// <param name="WidthPoints">Its width in points, as the document says.</param>
+/// <param name="HeightPoints">Its height in points, as the document says.</param>
+/// <param name="Inline">It is in the line of its paragraph: charts in the line are drawn in their order (not from the right to the
+/// left).</param>
+public sealed record DocxChart(string Mark, Block Picture, Block Values, DocxShapes Host, double WidthPoints, double HeightPoints,
+    bool Inline);
 
 /// <summary>Reads the body of a .docx file as Markdown blocks (research R2). The header and footer are not read.</summary>
 public static partial class DocxReader
@@ -214,13 +234,16 @@ public static partial class DocxReader
 
             FlushCode(code, blocks);
 
-            return new DocxContent(blocks, shapes);
+            return new DocxContent(blocks, shapes) { Charts = context.Charts };
         }
         catch (Exception ex) when (ex is OpenXmlPackageException or InvalidDataException or System.Xml.XmlException)
         {
             throw new InvalidDocumentException(Loc.T("The document could not be read."), ex);
         }
     }
+
+    /// <summary>A chart (<paramref name="Chart"/>) or a SmartArt diagram of a paragraph, as text.</summary>
+    private sealed record DocxFigure(string Markdown, string SearchText, Drawing Drawing, ChartInfo? Chart = null);
 
     private sealed class Context(MainDocumentPart main, bool emphasis)
     {
@@ -431,6 +454,13 @@ public static partial class DocxReader
 
         public List<DocxShapes> PendingCellCrops { get; } = [];
 
+        /// <summary>The charts and the SmartArt of the cells of the table being read, with the row they are in: written after the
+        /// table.</summary>
+        public List<(int Row, DocxFigure Figure)> PendingCellFigures { get; } = [];
+
+        /// <summary>The charts that are cut out of the page image.</summary>
+        public List<DocxChart> Charts { get; } = [];
+
         /// <summary>How deep the text being read is in table cells: a floating picture of a cell stays in the cell.</summary>
         public int CellDepth { get; set; }
 
@@ -587,11 +617,13 @@ public static partial class DocxReader
         /// the text of its nodes. The text of a picture of them is not in the file as text, so this is the only way to have it. The search
         /// text finds the page.
         /// </summary>
-        public IEnumerable<(string Markdown, string SearchText)> Figures(Paragraph paragraph)
+        public IEnumerable<DocxFigure> Figures(Paragraph paragraph)
         {
             foreach (var drawing in paragraph.Descendants<Drawing>())
             {
-                if (drawing.Ancestors<AlternateContentFallback>().Any() || drawing.ChildElements.Any(HiddenObjects.IsHidden))
+                // A deleted drawing is not shown.
+                if (drawing.Ancestors<DeletedRun>().Any() || drawing.Ancestors<AlternateContentFallback>().Any()
+                    || drawing.ChildElements.Any(HiddenObjects.IsHidden))
                 {
                     continue;
                 }
@@ -602,14 +634,14 @@ public static partial class DocxReader
                         && RelationshipOf(element, "id") is { } chartId && main.GetPartById(chartId) is ChartPart chartPart
                         && ChartReader.Read(chartPart) is { } chart)
                     {
-                        yield return (chart.ToMarkdown(), chart.Title);
+                        yield return new DocxFigure(chart.ToMarkdown(), chart.TypedTitle, drawing, chart);
                     }
                     else if (element.LocalName == "relIds" && element.NamespaceUri.EndsWith("drawingml/2006/diagram",
                         StringComparison.Ordinal)
                         && RelationshipOf(element, "dm") is { } diagramId && main.GetPartById(diagramId) is DiagramDataPart diagramPart
                         && PptxReader.DiagramText(diagramPart) is { Length: > 0 } text)
                     {
-                        yield return (text, text.Split('\n')[0].TrimStart('-', ' '));
+                        yield return new DocxFigure(text, text.Split('\n')[0].TrimStart('-', ' '), drawing);
                     }
                 }
             }
@@ -871,9 +903,10 @@ public static partial class DocxReader
         context.PendingPictures.Clear();
 
         // The charts and the SmartArt of the paragraph follow it.
-        foreach (var (figureMarkdown, figureSearch) in context.Figures(paragraph))
+        var figureHost = new DocxShapes(blocks.Count - 1, [], null, text.Length > 0);
+        foreach (var figure in context.Figures(paragraph))
         {
-            blocks.Add(New(BlockKind.Paragraph, figureMarkdown, figureSearch) with { Floating = true });
+            AddFigure(figure, figureHost, context, blocks);
         }
 
         // Shapes (for the "×" check) belong to the block of this paragraph, or to the one before it if it has no text.
@@ -925,6 +958,40 @@ public static partial class DocxReader
                 }
             }
         }
+    }
+
+    // A chart (its picture, then its values) or a SmartArt diagram, as blocks of their own.
+    private static void AddFigure(DocxFigure figure, DocxShapes host, Context context, List<DocxBlock> blocks)
+    {
+        var values = New(BlockKind.Paragraph, figure.Markdown, figure.SearchText) with { Floating = true, TableRow = host.Row };
+        if (figure.Chart is { } chart && context.Pictures is { CutShapes: true } collector
+            && figure.Drawing.ChildElements.FirstOrDefault(e => e.LocalName is "inline" or "anchor") is { } placement
+            && ExtentPoints(placement) is { } size
+            && Math.Min(size.Width, size.Height) >= PictureCollector.MinShapeSidePoints)
+        {
+            var mark = collector.AddShape(null);
+            var picture = New(BlockKind.Paragraph, PictureCollector.Markdown(null, mark), string.Empty) with
+            {
+                Floating = true,
+                TableRow = host.Row,
+            };
+            picture.Block.IsChartPicture = chart.Series.Any(s => s.Values.Any(v => v.Length > 0));
+            blocks.Add(picture);
+            context.Charts.Add(new DocxChart(mark, picture.Block, values.Block, host, size.Width, size.Height,
+                placement.LocalName == "inline"
+                    && !(figure.Drawing.Ancestors<Paragraph>().FirstOrDefault() is { } own && context.IsRightToLeft(own))));
+        }
+
+        blocks.Add(values);
+    }
+
+    private static (double Width, double Height)? ExtentPoints(OpenXmlElement placement)
+    {
+        var extent = placement.ChildElements.FirstOrDefault(e => e.LocalName == "extent");
+        double? Points(string name) => double.TryParse(
+            extent?.GetAttributes().FirstOrDefault(a => a.LocalName == name).Value, System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out var emu) ? emu / 12700 : null;
+        return Points("cx") is { } width && Points("cy") is { } height ? (width, height) : null;
     }
 
     /// <summary>The smallest side, as a part of the page, of a drawn shape that is a drawing: a short line or a small mark is
@@ -1235,6 +1302,7 @@ public static partial class DocxReader
                         context.PageWidth, context.PageHeight))
                         .Where(b => b.WidthFraction >= CrossShapeDetector.WordCoverageThreshold
                             && b.HeightFraction >= CrossShapeDetector.WordCoverageThreshold)];
+                    context.PendingCellFigures.AddRange(context.Figures(paragraph).Select(figure => (context.TableRow, figure)));
                     var cellText = ParagraphText(paragraph, context).Trim();
                     if (cellCrops.Count > 0)
                     {
@@ -1313,6 +1381,7 @@ public static partial class DocxReader
         var plainRows = new List<IReadOnlyList<string>>();
         string? firstCell = null;
         context.PendingCellCrops.Clear();
+        context.PendingCellFigures.Clear();
         foreach (var row in table.Elements<TableRow>())
         {
             context.TableRow = rows.Count;
@@ -1373,6 +1442,16 @@ public static partial class DocxReader
             shapes?.AddRange(context.PendingCellCrops.Select(cell => cell with { HostBlockIndex = blocks.Count - 1 }));
         }
 
+        // A cell cannot have a table in it: the charts and the SmartArt of the cells follow the table.
+        var tableIndex = blocks.Count - 1;
+        foreach (var (row, figure) in context.PendingCellFigures)
+        {
+            var host = markdown.Length > 0 ? new DocxShapes(tableIndex, [], Row: row)
+                : new DocxShapes(tableIndex, [], HostHasText: false);
+            AddFigure(figure, host, context, blocks);
+        }
+
+        context.PendingCellFigures.Clear();
         context.PendingCellCrops.Clear();
     }
 

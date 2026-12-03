@@ -144,7 +144,7 @@ Figure 1. Response time by month
 #### Step1 settings for "Add to the text"
 
 - **Turn on "Save the pictures of the document".** When it is off, the pictures are not saved as files and cannot be read as figures.
-- **Cut out the shapes** cuts the shapes out of the page image, so they are read as figures.
+- **Cut out the shapes** cuts the shapes out of the page image, so they are read as figures. The charts of Word are cut out too (their values are written as a table, so the VLM does not read them).
   - PowerPoint and Excel: groups, and shapes of half an inch or more.
   - Word: shapes, groups, drawing canvases and shapes in table cells. A shape that cannot be found for sure in the PDF is not cut out; the pictures in it are written as they are. Shapes of the old kind (VML) are not cut out.
 - **Group nearby shapes** cuts out nearby shapes and pictures as one picture.

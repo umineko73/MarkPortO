@@ -66,7 +66,7 @@ internal static class ReadingPlanner
 
             foreach (var (_, file) in PictureFiles.References(block.Markdown))
             {
-                if (seen.Add(file) && File.Exists(Path.Combine(document.OutputFolder, file.Replace('/', Path.DirectorySeparatorChar))))
+                if (!block.IsChartPicture && seen.Add(file) && File.Exists(Path.Combine(document.OutputFolder, file.Replace('/', Path.DirectorySeparatorChar))))
                 {
                     pictures.Add(new Picture(file, i));
                 }
