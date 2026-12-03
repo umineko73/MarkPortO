@@ -581,10 +581,10 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
     private static void PlaceDocxCrops(DocumentRecord document, Layout layout, DocxContent content,
         IReadOnlyList<int> effective, string pdfPath, int pageCount)
     {
-        // Without shapes, only pictures laid over each other are worth a look at the PDF.
+        // Without shapes, the PDF tells the pages of the pictures, and which of them are laid over each other.
         if (layout.Pictures is not { CutShapes: true } pictures
             || (!content.Shapes.Any(s => s.Crops is { Count: > 0 })
-                && !(pictures.GroupShapes && content.Shapes.Sum(s => s.Pictures?.Count ?? 0) > 1)))
+                && !(pictures.GroupShapes && content.Shapes.Any(s => s.Pictures is { Count: > 0 }))))
         {
             return;
         }
@@ -726,6 +726,14 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                     .Select(p => (Picture: p.Key, Area: p.Value!)).ToList();
                 foreach (var shapes in content.Shapes)
                 {
+                    // A paragraph of pictures only has no text that tells its page: it is where the PDF shows its first picture.
+                    if (!shapes.HostHasText && shapes.Row is null
+                        && (shapes.Pictures ?? []).FirstOrDefault(p => p.IsInlinePicture) is { Block: { } own } first
+                        && imagePlaces.GetValueOrDefault(first) is { } ownArea)
+                    {
+                        own.PageIndex = ownArea.Page;
+                    }
+
                     foreach (var picture in shapes.Pictures ?? [])
                     {
                         if (picture.Block is null || picture.OriginalMarkdown is not { } original || pdf is null)

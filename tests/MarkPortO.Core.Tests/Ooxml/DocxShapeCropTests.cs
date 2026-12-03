@@ -248,6 +248,46 @@ public class DocxShapeCropTests
         Assert.Contains("7", File.ReadAllLines(Path.Combine(output, "marks.md")));
     }
 
+    /// <summary>An inline picture that does not fit under the text is on the next page, also in the Markdown.</summary>
+    [LibreOfficeFact]
+    public async Task AnInlinePictureMovedToTheNextPage_IsWrittenOnThatPage()
+    {
+        using var dir = new TempDir();
+        var source = dir.Combine("in", "moved.docx");
+        var lines = Enumerable.Range(0, 30).Select(i => "line " + i).ToList();
+        DocxFactory.CreateWithShapes(source, [new DocPage([.. lines, "", "END"], [new DocShape("picture", 0.6, 0.5)])]);
+        using (var document = WordprocessingDocument.Open(source, true))
+        {
+            var body = document.MainDocumentPart!.Document!.Body!;
+            var drawing = body.Descendants<Drawing>().Single();
+            var anchor = drawing.GetFirstChild<DocumentFormat.OpenXml.Drawing.Wordprocessing.Anchor>()!;
+            var inline = new DocumentFormat.OpenXml.Drawing.Wordprocessing.Inline();
+            foreach (var child in anchor.ChildElements.Where(e => e.LocalName is
+                "extent" or "effectExtent" or "docPr" or "cNvGraphicFramePr" or "graphic"))
+            {
+                inline.AppendChild(child.CloneNode(true));
+            }
+
+            drawing.RemoveAllChildren();
+            drawing.AppendChild(inline);
+            var run = (Run)drawing.Parent!;
+            run.Remove();
+            body.Elements<Paragraph>().Single(p => p.InnerText == "END").InsertBeforeSelf(new Paragraph(run));
+            document.MainDocumentPart.Document.Save();
+        }
+
+        var options = Options();
+        options.ExtractShapes = true;
+        options.ExtractPictures = true;
+        var result = await RunAsync(dir, Request(dir.Combine("out"), options, source));
+        var markdown = File.ReadAllText(Path.Combine(Assert.Single(result.Documents).OutputFolder, "moved.md"));
+        var second = markdown.IndexOf("<!-- page: 2 -->", StringComparison.Ordinal);
+        Assert.True(second >= 0);
+        Assert.True(markdown.IndexOf("pictures/page-002-", StringComparison.Ordinal) > second);
+        Assert.DoesNotContain("pictures/page-001-", markdown);
+        Assert.True(markdown.IndexOf("line 29", StringComparison.Ordinal) < second);
+    }
+
     /// <summary>A screenshot with a dialog laid over it, and no shape: one picture, on its own page. The dialog
     /// is also on the page before at the same size and across, so only the screenshot tells its page.</summary>
     [LibreOfficeTheory]
