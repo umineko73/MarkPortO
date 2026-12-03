@@ -93,13 +93,20 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         DocumentLog.Write(document, $"Step1 start: {document.SourcePath} ({document.Kind}), {context.Options.Dpi} dpi");
         try
         {
+            var source = await SourceSnapshot.PrepareAsync(document.SourcePath, document.Kind, workDirectory, cancellationToken)
+                .ConfigureAwait(false);
+            if (source != document.SourcePath)
+            {
+                DocumentLog.Write(document, "a copy of the file is read (it can be open in a program)");
+            }
+
             if (document.Kind == DocumentKind.Pdf)
             {
-                PdfPackage.EnsureOpens(document.SourcePath);
+                PdfPackage.EnsureOpens(source);
             }
             else
             {
-                OoxmlPackage.EnsureOpens(document.SourcePath, document.Kind);
+                OoxmlPackage.EnsureOpens(source, document.Kind);
             }
 
             if (!Directory.Exists(document.OutputFolder))
@@ -115,10 +122,10 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
 
             var layout = document.Kind switch
             {
-                DocumentKind.Docx => await LayoutDocxAsync(work, workDirectory, cancellationToken).ConfigureAwait(false),
-                DocumentKind.Pptx => await LayoutPptxAsync(work, workDirectory, cancellationToken).ConfigureAwait(false),
-                DocumentKind.Xlsx => await LayoutXlsxAsync(work, workDirectory, cancellationToken).ConfigureAwait(false),
-                DocumentKind.Pdf => await LayoutPdfAsync(work, cancellationToken).ConfigureAwait(false),
+                DocumentKind.Docx => await LayoutDocxAsync(work, source, workDirectory, cancellationToken).ConfigureAwait(false),
+                DocumentKind.Pptx => await LayoutPptxAsync(work, source, workDirectory, cancellationToken).ConfigureAwait(false),
+                DocumentKind.Xlsx => await LayoutXlsxAsync(work, source, workDirectory, cancellationToken).ConfigureAwait(false),
+                DocumentKind.Pdf => await LayoutPdfAsync(work, source, cancellationToken).ConfigureAwait(false),
                 _ => throw new ArgumentOutOfRangeException(nameof(work)),
             };
 
@@ -140,7 +147,7 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
             // (FR-112).
             if (context.ExtractorFor(document.Kind) is { } extractor)
             {
-                await ExtractAsync(document, extractor, workDirectory, context.Options.Step3, cancellationToken).ConfigureAwait(false);
+                await ExtractAsync(document, source, extractor, workDirectory, context.Options.Step3, cancellationToken).ConfigureAwait(false);
             }
 
             document.Converter = ConverterText(document, work.Context);
@@ -195,8 +202,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
 
     /// <param name="step3">Step3 reads the pages: a command that gives no text (a scanned PDF) does not stop the document, the VLM reads
     /// it.</param>
-    private static async Task ExtractAsync(DocumentRecord document, ExtractorProfile extractor, string workDirectory,
-        bool step3, CancellationToken cancellationToken)
+    private static async Task ExtractAsync(DocumentRecord document, string sourcePath, ExtractorProfile extractor,
+        string workDirectory, bool step3, CancellationToken cancellationToken)
     {
         var note = "> "
             + Loc.M("This Markdown was written by the extractor `{0}`. It has no page marks and no references to the page images.",
@@ -205,7 +212,7 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         ExtractorResult result;
         try
         {
-            result = await ExtractorRunner.RunAsync(extractor, document.SourcePath, Path.Combine(workDirectory, "extractor"),
+            result = await ExtractorRunner.RunAsync(extractor, sourcePath, Path.Combine(workDirectory, "extractor"),
                 cancellationToken).ConfigureAwait(false);
         }
         catch (ExtractorException ex) when (ex.GaveNoText && step3)
@@ -249,19 +256,20 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
 
     // ---- docx: one PDF, one page per PDF page, text placed by the PDF text ----
 
-    private static async Task<Layout> LayoutDocxAsync(DocumentWork work, string workDirectory, CancellationToken cancellationToken)
+    private static async Task<Layout> LayoutDocxAsync(DocumentWork work, string sourcePath, string workDirectory,
+        CancellationToken cancellationToken)
     {
         var document = work.Document;
         var layout = new Layout { Pictures = NewPictureCollector(work) };
         // Word has the numbers of figures and tables counted again when it prints, so the text is read from a copy in which Word did it.
         var content = DocxReader.ReadContent(
-            await UpdatedFieldsCopyAsync(work, workDirectory, cancellationToken).ConfigureAwait(false)
-                ?? document.SourcePath,
+            await UpdatedFieldsCopyAsync(work, sourcePath, workDirectory, cancellationToken).ConfigureAwait(false)
+                ?? sourcePath,
             work.Context.Options.Emphasis, layout.Pictures);
         var blocks = content.Blocks;
 
         var pdf = Path.Combine(workDirectory, "document.pdf");
-        await ExportAsync(work, document.SourcePath, pdf, cancellationToken).ConfigureAwait(false);
+        await ExportAsync(work, sourcePath, pdf, cancellationToken).ConfigureAwait(false);
 
         var pageTexts = PdfTextExtractor.GetPageTexts(pdf);
         layout.Warnings.AddRange(DocxPageAssigner.Assign(blocks, pageTexts));
@@ -291,11 +299,11 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
 
     // ---- pdf: the page images are the content; the text layer, when there is one, only helps (FR-076) ----
 
-    private static async Task<Layout> LayoutPdfAsync(DocumentWork work, CancellationToken cancellationToken)
+    private static async Task<Layout> LayoutPdfAsync(DocumentWork work, string sourcePath, CancellationToken cancellationToken)
     {
         var document = work.Document;
         var layout = new Layout();
-        var pdf = document.SourcePath;
+        var pdf = sourcePath;
         var pageCount = await PdfRenderer.GetPageCountAsync(pdf).ConfigureAwait(false);
         var usePdfText = work.Context.Options.UsePdfText;
 
@@ -338,12 +346,13 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
 
     // ---- pptx: one PDF page per slide ----
 
-    private static async Task<Layout> LayoutPptxAsync(DocumentWork work, string workDirectory, CancellationToken cancellationToken)
+    private static async Task<Layout> LayoutPptxAsync(DocumentWork work, string sourcePath, string workDirectory,
+        CancellationToken cancellationToken)
     {
         var document = work.Document;
         var includeHidden = work.Context.Options.IncludeHiddenSlides;
         var layout = new Layout { Pictures = NewPictureCollector(work) };
-        var slides = PptxReader.Read(document.SourcePath, includeHidden, work.Context.Options.IncludeOffSlideText,
+        var slides = PptxReader.Read(sourcePath, includeHidden, work.Context.Options.IncludeOffSlideText,
             work.Context.Options.Emphasis, layout.Pictures);
         if (slides.Count == 0)
         {
@@ -351,17 +360,17 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
             return layout;
         }
 
-        var source = document.SourcePath;
+        var source = sourcePath;
         if (includeHidden && slides.Any(s => s.Hidden))
         {
             source = Path.Combine(workDirectory, "slides.pptx");
-            PptxTempCopy.CreateWithHiddenSlidesShown(document.SourcePath, source);
+            PptxTempCopy.CreateWithHiddenSlidesShown(sourcePath, source);
         }
 
         var pdf = Path.Combine(workDirectory, "document.pdf");
         await ExportAsync(work, source, pdf, cancellationToken).ConfigureAwait(false);
 
-        var verdicts = PptxCrossExtractor.Evaluate(document.SourcePath);
+        var verdicts = PptxCrossExtractor.Evaluate(sourcePath);
         var pdfPages = (await PdfRenderer.GetPageCountAsync(pdf).ConfigureAwait(false));
         if (pdfPages != slides.Count)
         {
@@ -387,13 +396,14 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
 
     // ---- xlsx: one temporary copy and one PDF per part of a sheet ----
 
-    private static async Task<Layout> LayoutXlsxAsync(DocumentWork work, string workDirectory, CancellationToken cancellationToken)
+    private static async Task<Layout> LayoutXlsxAsync(DocumentWork work, string sourcePath, string workDirectory,
+        CancellationToken cancellationToken)
     {
         var document = work.Document;
         var layout = new Layout { Pictures = NewPictureCollector(work) };
-        var sheets = XlsxReader.Read(document.SourcePath, work.Context.Options.IncludeHiddenSheets,
+        var sheets = XlsxReader.Read(sourcePath, work.Context.Options.IncludeHiddenSheets,
             work.Context.Options.Emphasis, layout.Pictures);
-        var verdicts = XlsxCrossExtractor.Evaluate(document.SourcePath, sheets);
+        var verdicts = XlsxCrossExtractor.Evaluate(sourcePath, sheets);
 
         var unitNumber = 0;
         foreach (var sheet in sheets)
@@ -403,7 +413,7 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 cancellationToken.ThrowIfCancellationRequested();
                 unitNumber++;
                 var copy = Path.Combine(workDirectory, $"unit{unitNumber}.xlsx");
-                ExcelTempCopy.Create(document.SourcePath, copy, sheet, unit, work.Context.Options.ExcelRange);
+                ExcelTempCopy.Create(sourcePath, copy, sheet, unit, work.Context.Options.ExcelRange);
                 var pdf = Path.Combine(workDirectory, $"unit{unitNumber}.pdf");
                 await ExportAsync(work, copy, pdf, cancellationToken).ConfigureAwait(false);
 
@@ -1344,9 +1354,10 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
     /// A copy of the docx saved by Word with its fields updated, when the document has numbered figures or tables and the engine is Office;
     /// otherwise null (the original is read). The numbers in the file can be old, and the page images show the new ones.
     /// </summary>
-    private static async Task<string?> UpdatedFieldsCopyAsync(DocumentWork work, string workDirectory, CancellationToken cancellationToken)
+    private static async Task<string?> UpdatedFieldsCopyAsync(DocumentWork work, string sourcePath, string workDirectory,
+        CancellationToken cancellationToken)
     {
-        if (work.Context.Engine is not IFieldUpdatingEngine updating || !DocxFieldProbe.HasCountingFields(work.Document.SourcePath))
+        if (work.Context.Engine is not IFieldUpdatingEngine updating || !DocxFieldProbe.HasCountingFields(sourcePath))
         {
             return null;
         }
@@ -1354,7 +1365,7 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         var copy = Path.Combine(workDirectory, "fields-updated.docx");
         try
         {
-            if (await updating.TryUpdateFieldsAsync(work.Document.SourcePath, copy, work.Context.EngineTimeout,
+            if (await updating.TryUpdateFieldsAsync(sourcePath, copy, work.Context.EngineTimeout,
                 cancellationToken).ConfigureAwait(false) && File.Exists(copy))
             {
                 return copy;

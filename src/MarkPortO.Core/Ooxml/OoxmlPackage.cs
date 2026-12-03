@@ -93,7 +93,7 @@ public static class OoxmlPackage
     }
 
     /// <summary>ERROR_SHARING_VIOLATION (32) and ERROR_LOCK_VIOLATION (33): the file is held open by another program.</summary>
-    private static bool IsSharingViolation(IOException ex) => (ex.HResult & 0xFFFF) is 32 or 33;
+    internal static bool IsSharingViolation(IOException ex) => (ex.HResult & 0xFFFF) is 32 or 33;
 
     private static bool LooksEncrypted(string path)
     {

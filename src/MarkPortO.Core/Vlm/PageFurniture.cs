@@ -43,7 +43,9 @@ public static partial class PageFurniture
         var texts = new HashSet<string>(StringComparer.Ordinal);
         try
         {
-            using var document = WordprocessingDocument.Open(docxPath, isEditable: false);
+            // Word can have the file open for writing.
+            using var stream = new FileStream(docxPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var document = WordprocessingDocument.Open(stream, isEditable: false);
             var main = document.MainDocumentPart;
             if (main is null)
             {
