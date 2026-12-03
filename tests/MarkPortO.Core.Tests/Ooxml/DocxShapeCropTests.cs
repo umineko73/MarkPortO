@@ -289,11 +289,10 @@ public class DocxShapeCropTests
     }
 
     /// <summary>Pictures of the same size one below the other, each with a frame on it: the texts around them, or the text of their own
-    /// paragraph (a list), tell which is which, and keep them apart. Without any text they are left as they are.</summary>
+    /// paragraph (a list), tell which is which, and keep them apart.</summary>
     [LibreOfficeTheory]
     [InlineData("between", 2)]
     [InlineData("own", 2)]
-    [InlineData("none", 0)]
     public async Task FiguresOneBelowTheOther_AreCutOutApart(string text, int cut)
     {
         using var dir = new TempDir();
@@ -411,6 +410,62 @@ public class DocxShapeCropTests
         {
             using var image = new System.Drawing.Bitmap(files[0]);
             Assert.True(image.Width * 72.0 / options.Dpi >= 0.4 * PageWidthPoints);
+        }
+    }
+
+    /// <summary>The same picture twice in a paragraph, with a frame on one of them or on none: their order tells which is which, and the
+    /// other one stays as it is, also where they touch.</summary>
+    [LibreOfficeTheory]
+    [InlineData(40, 2)]
+    [InlineData(260, 2)]
+    [InlineData(null, 1)]
+    public async Task TheSamePictureTwice_IsCutOutOnlyWhereTheFrameIs(int? frame, int files)
+    {
+        using var dir = new TempDir();
+        var source = dir.Combine("in", "twice.docx");
+        DocShape[] shapes = [DocShape.InParagraph("picture", 0.35, 0.15, 0, 0), DocShape.InParagraph("rect", 0.15, 0.04, frame ?? 0, 40)];
+        DocxFactory.CreateWithShapes(source, [new DocPage(["START", "END"], frame is null ? shapes[..1] : shapes)]);
+        using (var document = WordprocessingDocument.Open(source, true))
+        {
+            var body = document.MainDocumentPart!.Document!.Body!;
+            var drawings = body.Descendants<Drawing>().ToList();
+            var anchor = drawings[0].GetFirstChild<DocumentFormat.OpenXml.Drawing.Wordprocessing.Anchor>()!;
+            var inline = new DocumentFormat.OpenXml.Drawing.Wordprocessing.Inline();
+            foreach (var child in anchor.ChildElements.Where(e => e.LocalName is
+                "extent" or "effectExtent" or "docPr" or "cNvGraphicFramePr" or "graphic"))
+            {
+                inline.AppendChild(child.CloneNode(true));
+            }
+
+            drawings[0].RemoveAllChildren();
+            drawings[0].AppendChild(inline);
+            var figure = new Paragraph();
+            foreach (var run in drawings.Select(d => (Run)d.Parent!))
+            {
+                run.Remove();
+                figure.AppendChild(run);
+            }
+
+            figure.PrependChild(figure.Elements<Run>().First().CloneNode(true));
+            body.Elements<Paragraph>().Single(p => p.InnerText == "END").InsertBeforeSelf(figure);
+            document.MainDocumentPart.Document.Save();
+        }
+
+        var options = Options();
+        options.ExtractShapes = true;
+        options.ExtractPictures = true;
+        var result = await RunAsync(dir, Request(dir.Combine("out"), options, source));
+        var output = Assert.Single(result.Documents).OutputFolder;
+        var pictures = Directory.GetFiles(Path.Combine(output, PictureFiles.Folder), "*.png");
+        Assert.Equal(files, pictures.Length);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(output, "twice.md")),
+            @"pictures/page-001-\d+\.png").Count);
+        foreach (var file in pictures)
+        {
+            using var image = new System.Drawing.Bitmap(file);
+            // the picture itself (40 pixels wide), or one of the two with the frame on it: not both
+            Assert.True(image.Width == 40 || (image.Width * 72.0 / options.Dpi >= 0.35 * PageWidthPoints
+                && image.Width * 72.0 / options.Dpi < 0.5 * PageWidthPoints));
         }
     }
 

@@ -634,7 +634,9 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
             // the places of the drawings found on a page: another drawing is not looked for there
             var cutOut = new List<(DocxCrop Crop, ShapeArea Area)>();
             var inlineHosts = new Dictionary<string, DocxShapes?>(); // the paragraph of each cut-out inline picture, by its mark
-            var imagePlaces = new Dictionary<DocxCrop, ShapeArea?>();
+            var placedInOrder = new HashSet<DocxCrop>(ReferenceEqualityComparer.Instance); // only their order tells their places
+            // by reference: the same picture twice in a paragraph is two equal records
+            var imagePlaces = new Dictionary<DocxCrop, ShapeArea?>(ReferenceEqualityComparer.Instance);
             var inlineAnchors = new Dictionary<DocxShapes, (int Page, double Top)>();
             // the drawings of paragraphs (not of cells) that were found, in the order of the document
             List<ShapeArea> Taken(int number) => taken.TryGetValue(number, out var list) ? list : taken[number] = [];
@@ -663,6 +665,15 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 foreach (var picture in (shapes.Pictures ?? []).Where(p => p.IsInlinePicture))
                 {
                     imagePlaces[picture] = FindPicture(picture, candidates) ?? FindBetweenTexts(picture, candidates);
+                }
+
+                foreach (var picture in (shapes.Pictures ?? []).Where(p => p.IsInlinePicture && imagePlaces[p] is null))
+                {
+                    if (shapes.Row is null && FindInOrder(picture) is { } inOrder)
+                    {
+                        imagePlaces[picture] = inOrder;
+                        placedInOrder.Add(picture);
+                    }
                 }
 
                 // Pictures of the same size, one below the other: the one between the texts around its paragraph.
@@ -781,6 +792,7 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                         own.PageIndex = ownArea.Page;
                     }
 
+                    var originals = new List<string>(); // the pictures of the paragraph that stay as they are: one can be in it twice
                     foreach (var picture in shapes.Pictures ?? [])
                     {
                         if (picture.Block is null || picture.OriginalMarkdown is not { } original || pdf is null)
@@ -788,11 +800,16 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                             continue;
                         }
 
+                        // What is only beside a picture that its order tells is not laid over it.
+                        bool AreOver(ShapeArea a, ShapeArea b, bool inOrder) => a.Page == b.Page
+                            && (inOrder ? PageOf(a.Page ?? 1) is { } on && OverlapsWithoutRoom(a, b, on.Width, on.Height) : Overlaps(a, b));
+                        var isInOrder = placedInOrder.Contains(picture);
                         if (imagePlaces.GetValueOrDefault(picture) is not { } imageArea
-                            || (!cutOut.Any(c => c.Area.Page == imageArea.Page && Overlaps(c.Area, imageArea))
-                                && !placed.Any(p => !ReferenceEquals(p.Picture, picture) && p.Area.Page == imageArea.Page
-                                    && Overlaps(p.Area, imageArea))))
+                            || (!cutOut.Any(c => AreOver(c.Area, imageArea, isInOrder || placedInOrder.Contains(c.Crop)))
+                                && !placed.Any(p => !ReferenceEquals(p.Picture, picture)
+                                    && AreOver(p.Area, imageArea, isInOrder || placedInOrder.Contains(p.Picture)))))
                         {
+                            originals.Add(original);
                             continue;
                         }
 
@@ -800,9 +817,37 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
 
                         var mark = pictures.AddShape(imageArea);
                         pictures.SetFallback(mark, original);
-                        picture.Block.Markdown = picture.Block.Markdown.Replace(original,
-                            PictureCollector.Markdown(null, mark), StringComparison.Ordinal);
-                        cutOut.Add((picture with { Mark = mark }, imageArea));
+                        var at = -1;
+                        for (var skip = originals.Count(o => o == original); skip >= 0; skip--)
+                        {
+                            at = picture.Block.Markdown.IndexOf(original, at + 1, StringComparison.Ordinal);
+                            if (at < 0)
+                            {
+                                break;
+                            }
+                        }
+
+                        if (at < 0)
+                        {
+                            at = picture.Block.Markdown.IndexOf(original, StringComparison.Ordinal); // in a block of its own
+                        }
+
+                        if (at < 0)
+                        {
+                            pictures.SetArea(mark, null);
+                            pictures.SetFallback(mark, null);
+                            continue;
+                        }
+
+                        picture.Block.Markdown = picture.Block.Markdown[..at] + PictureCollector.Markdown(null, mark)
+                            + picture.Block.Markdown[(at + original.Length)..];
+                        var cutPicture = picture with { Mark = mark };
+                        if (isInOrder)
+                        {
+                            placedInOrder.Add(cutPicture);
+                        }
+
+                        cutOut.Add((cutPicture, imageArea));
                         inlineHosts[mark] = picture.IsInlinePicture ? shapes : null;
                     }
                 }
@@ -868,6 +913,108 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 }
 
                 return null;
+            }
+
+            // Pictures of one size that nothing else tells apart: as many inline pictures in the document as pictures in the PDF, in the
+            // same order, one below the other or in a row. Null when they are not so many, or stand in another way (columns).
+            ShapeArea? FindInOrder(DocxCrop picture)
+            {
+                if (pdf is null)
+                {
+                    return null;
+                }
+
+                const double SameSize = 2 * PdfShapeSnap.ExactSizePoints;
+                var all = content.Shapes.Where(x => x.Row is null).SelectMany(x => (x.Pictures ?? []).Where(p => p.IsInlinePicture)
+                    .Select(p => (Crop: p, Pages: ShapePages(content, effective, pageCount, x)))).ToList();
+                var me = all.FirstOrDefault(x => ReferenceEquals(x.Crop, picture));
+                if (me.Crop is null || PageOf(me.Pages.First) is not { } size)
+                {
+                    return null;
+                }
+
+                bool IsSameSize(DocxCrop other) => Math.Abs(other.Width - picture.Width) * size.Width <= SameSize
+                    && Math.Abs(other.Height - picture.Height) * size.Height <= SameSize;
+                var same = all.Where(x => IsSameSize(x.Crop)).ToList();
+                var (first, last) = me.Pages;
+                for (var grown = true; grown;)
+                {
+                    var near = same.Where(x => x.Pages.First <= last && x.Pages.Last >= first).ToList();
+                    var (from, to) = (near.Min(x => x.Pages.First), near.Max(x => x.Pages.Last));
+                    grown = from < first || to > last;
+                    (first, last) = (from, to);
+                }
+
+                same = [.. same.Where(x => x.Pages.First <= last && x.Pages.Last >= first)];
+                var boxes = new List<(int Page, DrawnBox Box)>();
+                for (var number = first; number <= last; number++)
+                {
+                    if (PageOf(number) is null)
+                    {
+                        return null;
+                    }
+
+                    var page = number;
+                    boxes.AddRange(SafeBoxes(() => PdfShapeSnap.PictureBoxes(pdf.GetPage(page), picture.Width, picture.Height, null, null,
+                        exact: true)).Select(box => (page, box)));
+                }
+
+                // An anchored picture of the size is not one of them, where its place across tells which it is.
+                foreach (var shapes in content.Shapes)
+                {
+                    var (hostPage, lastPage) = ShapePages(content, effective, pageCount, shapes);
+                    if (hostPage > last || lastPage < first)
+                    {
+                        continue;
+                    }
+
+                    var lefts = (shapes.Pictures ?? []).Where(p => !p.IsInlinePicture && p.Left is not null && IsSameSize(p))
+                        .Select(p => p.Left!.Value * size.Width)
+                        .Concat((shapes.Crops ?? []).Where(c => c.Left is not null).SelectMany(c => (c.Members ?? [])
+                            .Where(m => m.Picture is { } own && IsSameSize(c with { Width = own.Width, Height = own.Height }))
+                            .Select(m => (c.Left!.Value + m.Picture!.Value.Left) * size.Width + ShapeAreas.SheetRoomPoints)));
+                    foreach (var left in lefts)
+                    {
+                        var own = boxes.Where(b => b.Page >= hostPage && b.Page <= lastPage && Math.Abs(b.Box.Left - left) <= SameSize).ToList();
+                        if (own.Count != 1)
+                        {
+                            return null;
+                        }
+
+                        boxes.Remove(own[0]);
+                    }
+                }
+
+                if (boxes.Count != same.Count)
+                {
+                    return null;
+                }
+
+                bool InARow(DrawnBox a, DrawnBox b) => Math.Abs(a.Top - b.Top) < (a.Bottom - a.Top) / 2;
+                bool IsBelow(DrawnBox a, DrawnBox b) => Math.Min(a.Right, b.Right) > Math.Max(a.Left, b.Left);
+                foreach (var (a, i) in boxes.Select((b, i) => (b, i)))
+                {
+                    if (boxes.Skip(i + 1).Any(b => b.Page == a.Page && !InARow(a.Box, b.Box) && !IsBelow(a.Box, b.Box)))
+                    {
+                        return null;
+                    }
+                }
+
+                boxes.Sort((a, b) => a.Page != b.Page ? a.Page.CompareTo(b.Page)
+                    : InARow(a.Box, b.Box) ? a.Box.Left.CompareTo(b.Box.Left) : a.Box.Top.CompareTo(b.Box.Top));
+                ShapeArea? AreaOf((int Page, DrawnBox Box) b) => ShapeAreas.Of(b.Box.Left, b.Box.Top, b.Box.Right - b.Box.Left,
+                    b.Box.Bottom - b.Box.Top, 0, ShapeAreas.SheetRoomPoints, size.Width, size.Height, b.Page);
+                for (var i = 0; i < same.Count; i++)
+                {
+                    // Each is on a page of its paragraph, and where it was found in another way.
+                    if (boxes[i].Page < same[i].Pages.First || boxes[i].Page > same[i].Pages.Last
+                        || imagePlaces.GetValueOrDefault(same[i].Crop) is { } known && known != AreaOf(boxes[i]))
+                    {
+                        return null;
+                    }
+                }
+
+                return AreaOf(boxes[same.FindIndex(x => ReferenceEquals(x.Crop, picture))]);
             }
 
             // The drawings of a paragraph of a cell that are over an inline picture of it are one picture with it, in its place.
@@ -1037,6 +1184,11 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 return false;
             }
         }
+
+        // More than a point: pictures that only touch do not overlap.
+        static bool OverlapsWithoutRoom(ShapeArea a, ShapeArea b, double width, double height) =>
+            Math.Min(a.Left + a.Width, b.Left + b.Width) - Math.Max(a.Left, b.Left) > (2 * ShapeAreas.SheetRoomPoints + 1) / width
+            && Math.Min(a.Top + a.Height, b.Top + b.Height) - Math.Max(a.Top, b.Top) > (2 * ShapeAreas.SheetRoomPoints + 1) / height;
 
         static bool Overlaps(ShapeArea a, ShapeArea b) =>
             Math.Min(a.Left + a.Width, b.Left + b.Width) > Math.Max(a.Left, b.Left)
