@@ -427,6 +427,9 @@ public class Step3SupplementTests
     [InlineData(0.3, 0.2, true, 2, true)] // boxes with words in them: a diagram
     [InlineData(0.02, 0.01, false, 1, false)] // a small mark
     [InlineData(0.02, 0.01, false, 3, false)] // small marks
+    [InlineData(0.036, 0.022, false, 3, true)] // small shapes together
+    [InlineData(0.036, 0.022, false, 2, false)] // too few of them
+    [InlineData(0.036, 0.022, true, 3, false)] // small text boxes: their text is in Step1
     public void WhatIsADrawing(double width, double height, bool hasText, int count, bool drawing) =>
         Assert.Equal(drawing, MarkPortO.Core.Ooxml.DocxReader.IsDrawing([.. Enumerable.Repeat(new MarkPortO.Core.Ooxml.ShapeBox("rect", width, height, HasText: hasText), count)]));
 

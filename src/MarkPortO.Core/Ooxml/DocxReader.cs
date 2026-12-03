@@ -888,14 +888,21 @@ public static partial class DocxReader
     /// not.</summary>
     internal const double MinDrawingFraction = 0.06;
 
+    /// <summary>Shapes without text of at least this side, as a part of the page, are a drawing when there are
+    /// <see cref="MinSmallShapes"/> of them in a paragraph.</summary>
+    internal const double MinSmallShapeFraction = 0.03;
+
+    internal const int MinSmallShapes = 3;
+
     /// <summary>
     /// The shapes of a paragraph draw something that the text does not have (FR-150): a shape without text that is not small, or several
     /// shapes
-    /// (a diagram, also of boxes with words in them). One text box alone is only its text, which Step1 writes.
+    /// (a diagram, also of boxes with words in them; a row of small ones without words). One text box alone is only its text, which Step1 writes.
     /// </summary>
     internal static bool IsDrawing(IReadOnlyList<ShapeBox> boxes) =>
         boxes.Any(b => !b.HasText && Math.Max(b.WidthFraction, b.HeightFraction) >= MinDrawingFraction)
-        || boxes.Count(b => Math.Max(b.WidthFraction, b.HeightFraction) >= MinDrawingFraction) >= 2;
+        || boxes.Count(b => Math.Max(b.WidthFraction, b.HeightFraction) >= MinDrawingFraction) >= 2
+        || boxes.Count(b => !b.HasText && Math.Max(b.WidthFraction, b.HeightFraction) >= MinSmallShapeFraction) >= MinSmallShapes;
 
     /// <summary>The room around a drawing that is cut out of the page image, in EMU (6 points): a thick line or a shadow is not cut
     /// off.</summary>

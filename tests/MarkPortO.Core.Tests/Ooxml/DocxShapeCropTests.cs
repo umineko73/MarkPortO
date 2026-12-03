@@ -275,6 +275,25 @@ public class DocxShapeCropTests
         Assert.InRange(image.Width * 72.0 / options.Dpi, 0.6 * PageWidthPoints + 10, 0.6 * PageWidthPoints + 15);
     }
 
+    /// <summary>Small shapes in a row are cut out together, though each is too small to be a drawing alone.</summary>
+    [LibreOfficeFact]
+    public async Task SmallShapesInARow_AreOnePicture()
+    {
+        using var dir = new TempDir();
+        var source = dir.Combine("in", "small.docx");
+        DocxFactory.CreateWithShapes(source, [new DocPage(["text", "END"],
+            [.. Enumerable.Range(0, 3).Select(i => DocShape.InParagraph("triangle", 0.036, 0.022, 60 + 80 * i, 60))])]);
+        var options = Options();
+        options.ExtractShapes = true;
+        options.ExtractPictures = true;
+
+        var result = await RunAsync(dir, Request(dir.Combine("out"), options, source));
+        var output = Assert.Single(result.Documents).OutputFolder;
+        var file = Assert.Single(Directory.GetFiles(Path.Combine(output, PictureFiles.Folder), "*.png"));
+        using var image = new System.Drawing.Bitmap(file);
+        Assert.InRange(image.Width * 72.0 / options.Dpi, 160 + 0.036 * PageWidthPoints, 160 + 0.036 * PageWidthPoints + 40);
+    }
+
     /// <summary>The place of a drawing from another is known only when all are placed from the paragraph.</summary>
     [Theory]
     [InlineData("paragraph", true)]
