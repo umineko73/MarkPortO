@@ -288,6 +288,75 @@ public class DocxShapeCropTests
         Assert.True(markdown.IndexOf("line 29", StringComparison.Ordinal) < second);
     }
 
+    /// <summary>Pictures of the same size one below the other, each with a frame on it: the texts around them, or the text of their own
+    /// paragraph (a list), tell which is which, and keep them apart. Without any text they are left as they are.</summary>
+    [LibreOfficeTheory]
+    [InlineData("between", 2)]
+    [InlineData("own", 2)]
+    [InlineData("none", 0)]
+    public async Task FiguresOneBelowTheOther_AreCutOutApart(string text, int cut)
+    {
+        using var dir = new TempDir();
+        var source = dir.Combine("in", "figures.docx");
+        DocxFactory.CreateWithShapes(source, [new DocPage(["START", "END"],
+            [DocShape.InParagraph("picture", 0.4, 0.15, 0, 0), DocShape.InParagraph("rect", 0.15, 0.04, 60, 50),
+                DocShape.InParagraph("picture", 0.4, text == "own" ? 0.18 : 0.15, 0, 0), DocShape.InParagraph("rect", 0.15, 0.04, 60, 50)])]);
+        using (var document = WordprocessingDocument.Open(source, true))
+        {
+            var body = document.MainDocumentPart!.Document!.Body!;
+            var end = body.Elements<Paragraph>().Single(p => p.InnerText == "END");
+            var drawings = body.Descendants<Drawing>().ToList();
+            for (var i = 0; i < drawings.Count; i += 2)
+            {
+                var anchor = drawings[i].GetFirstChild<DocumentFormat.OpenXml.Drawing.Wordprocessing.Anchor>()!;
+                var inline = new DocumentFormat.OpenXml.Drawing.Wordprocessing.Inline();
+                foreach (var child in anchor.ChildElements.Where(e => e.LocalName is
+                    "extent" or "effectExtent" or "docPr" or "cNvGraphicFramePr" or "graphic"))
+                {
+                    inline.AppendChild(child.CloneNode(true));
+                }
+
+                drawings[i].RemoveAllChildren();
+                drawings[i].AppendChild(inline);
+                var figure = new Paragraph();
+                foreach (var run in new[] { (Run)drawings[i].Parent!, (Run)drawings[i + 1].Parent! })
+                {
+                    run.Remove();
+                    figure.AppendChild(run);
+                }
+
+                if (text == "own")
+                {
+                    figure.AppendChild(new Run(new Text("step " + i)));
+                }
+
+                end.InsertBeforeSelf(figure);
+                if (text == "between" && i == 0)
+                {
+                    end.InsertBeforeSelf(new Paragraph(new Run(new Text("the text between"))));
+                }
+            }
+
+            document.MainDocumentPart.Document.Save();
+        }
+
+        var options = Options();
+        options.ExtractShapes = true;
+        options.ExtractPictures = true;
+        var result = await RunAsync(dir, Request(dir.Combine("out"), options, source));
+        var output = Assert.Single(result.Documents).OutputFolder;
+        var whole = 0;
+        foreach (var file in Directory.GetFiles(Path.Combine(output, PictureFiles.Folder), "*.png"))
+        {
+            using var image = new System.Drawing.Bitmap(file);
+            // the width of the picture and of one only: a frame alone is narrower, the picture itself is 40 pixels wide
+            whole += image.Width * 72.0 / options.Dpi >= 0.4 * PageWidthPoints ? 1 : 0;
+            Assert.True(image.Height * 72.0 / options.Dpi < 0.25 * 16838 / 20.0);
+        }
+
+        Assert.Equal(cut, whole);
+    }
+
     /// <summary>A screenshot with a dialog laid over it, and no shape: one picture, on its own page. The dialog
     /// is also on the page before at the same size and across, so only the screenshot tells its page.</summary>
     [LibreOfficeTheory]

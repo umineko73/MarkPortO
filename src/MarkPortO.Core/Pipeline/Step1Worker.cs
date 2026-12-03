@@ -633,6 +633,7 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
             var taken = new Dictionary<int, List<ShapeArea>>();
             // the places of the drawings found on a page: another drawing is not looked for there
             var cutOut = new List<(DocxCrop Crop, ShapeArea Area)>();
+            var inlineHosts = new Dictionary<string, DocxShapes?>(); // the paragraph of each cut-out inline picture, by its mark
             var imagePlaces = new Dictionary<DocxCrop, ShapeArea?>();
             var inlineAnchors = new Dictionary<DocxShapes, (int Page, double Top)>();
             // the drawings of paragraphs (not of cells) that were found, in the order of the document
@@ -661,7 +662,39 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 // in the paragraph that is repeated on the page before cannot be told apart.
                 foreach (var picture in (shapes.Pictures ?? []).Where(p => p.IsInlinePicture))
                 {
-                    imagePlaces[picture] = FindPicture(picture, candidates);
+                    imagePlaces[picture] = FindPicture(picture, candidates) ?? FindBetweenTexts(picture, candidates);
+                }
+
+                // Pictures of the same size, one below the other: the one between the texts around its paragraph.
+                ShapeArea? FindBetweenTexts(DocxCrop picture, int[] numbers)
+                {
+                    if (shapes.HostHasText || shapes.Row is not null || shapes.HostBlockIndex < 0 || pdf is null)
+                    {
+                        return null;
+                    }
+
+                    static bool IsBody(DocxBlock block) => !block.Floating && block.SearchText.Length > 0;
+                    var before = content.Blocks.Take(shapes.HostBlockIndex + 1).LastOrDefault(IsBody)?.SearchText;
+                    var after = content.Blocks.Skip(shapes.HostBlockIndex + 1).FirstOrDefault(IsBody)?.SearchText;
+                    const double Touch = 3; // points: a picture and the letters around it
+                    var matches = new List<ShapeArea>();
+                    foreach (var number in numbers)
+                    {
+                        if (PageOf(number) is not { } on)
+                        {
+                            continue;
+                        }
+
+                        var from = before is null ? null : on.Text.BottomOfEnd(before) * on.Height - Touch;
+                        var to = after is null ? null : on.Text.TopOf(after) * on.Height + Touch;
+                        matches.AddRange(SafeBoxes(() => PdfShapeSnap.PictureBoxes(pdf.GetPage(number), picture.Width, picture.Height,
+                                picture.Left, null, exact: true))
+                            .Where(box => !(box.Top < from) && !(box.Bottom > to))
+                            .Select(box => ShapeAreas.Of(box.Left, box.Top, box.Right - box.Left, box.Bottom - box.Top,
+                                0, ShapeAreas.SheetRoomPoints, on.Width, on.Height, number)).OfType<ShapeArea>());
+                    }
+
+                    return matches.Count == 1 ? matches[0] : null;
                 }
 
                 var inline = (shapes.Pictures ?? []).Where(p => p.IsInlinePicture)
@@ -671,6 +704,14 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                     var area = inline[0];
                     inlineAnchors[shapes] = (area.Page!.Value, area.Top + ShapeAreas.SheetRoomPoints / imagePage.Height);
                     candidates = [area.Page.Value];
+                }
+
+                // Letters on the line of a picture are at its bottom: the paragraph begins where the picture does.
+                if (shapes.HostHasText && inline.Count == 1 && inline[0].Page == host && PageOf(host) is { } hostPage
+                    && inline[0].Top + ShapeAreas.SheetRoomPoints / hostPage.Height is var pictureTop
+                    && AnchorTop(shapes, hostPage.Text) is { } textTop && pictureTop < textTop)
+                {
+                    inlineAnchors[shapes] = (host, pictureTop);
                 }
 
                 foreach (var picture in (shapes.Pictures ?? []).Where(p => !p.IsInlinePicture))
@@ -756,10 +797,11 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                         picture.Block.Markdown = picture.Block.Markdown.Replace(original,
                             PictureCollector.Markdown(null, mark), StringComparison.Ordinal);
                         cutOut.Add((picture with { Mark = mark }, imageArea));
+                        inlineHosts[mark] = picture.IsInlinePicture ? shapes : null;
                     }
                 }
 
-                JoinNear(document, pictures, cutOut, number
+                JoinNear(document, pictures, cutOut, AreApart, number
                     => PageOf(number) is { } read ? (read.Width, read.Height) : (210 / 25.4 * 72, 297 / 25.4 * 72));
             }
 
@@ -820,6 +862,36 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 }
 
                 return null;
+            }
+
+            // Two figures with inline pictures of different paragraphs, that the text keeps apart: their paragraphs have text of their own
+            // (the steps of a list), or a text of the body is between them.
+            bool AreApart(IReadOnlyList<(DocxCrop Crop, ShapeArea Area)> a, IReadOnlyList<(DocxCrop Crop, ShapeArea Area)> b)
+            {
+                var hosts = a.Select(x => inlineHosts.GetValueOrDefault(x.Crop.Mark)).OfType<DocxShapes>().ToList();
+                var others = b.Select(x => inlineHosts.GetValueOrDefault(x.Crop.Mark)).OfType<DocxShapes>().ToList();
+                if (hosts.Count == 0 || others.Count == 0 || hosts.Any(h => others.Any(o => ReferenceEquals(h, o))))
+                {
+                    return false;
+                }
+
+                if (hosts.Concat(others).All(h => h.HostHasText))
+                {
+                    return true;
+                }
+
+                var number = a[0].Area.Page ?? 1;
+                if (PageOf(number) is not { } page)
+                {
+                    return false;
+                }
+
+                var (upper, lower) = a.Min(x => x.Area.Top) <= b.Min(x => x.Area.Top) ? (a, b) : (b, a);
+                var room = ShapeAreas.SheetRoomPoints / page.Height;
+                var from = upper.Max(x => x.Area.Top + x.Area.Height) - room - 3 / page.Height; // a letter may touch the picture above it
+                var to = lower.Min(x => x.Area.Top) + room;
+                return content.Blocks.Any(block => !block.Floating && block.SearchText.Length > 0
+                    && page.Text.TopOf(block.SearchText) is { } top && top >= from && top < to);
             }
 
             // A drawing of the crop is over the picture: their places without the room around them meet.
@@ -966,15 +1038,30 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
     /// written in the place of the first if it cannot be cut out).
     /// </summary>
     private static void JoinNear(DocumentRecord document, PictureCollector pictures, List<(DocxCrop Crop, ShapeArea Area)> cutOut,
+        Func<IReadOnlyList<(DocxCrop Crop, ShapeArea Area)>, IReadOnlyList<(DocxCrop Crop, ShapeArea Area)>, bool> areApart,
         Func<int, (double Width, double Height)> sizeOf)
     {
         foreach (var page in cutOut.GroupBy(c => c.Area.Page))
         {
             var items = page.ToList();
-            var height = sizeOf(page.Key ?? 1).Height;
-            var groups = ShapeGrouping.Groups([.. items.Select(i => (i.Area.Top * height, (i.Area.Top + i.Area.Height) * height))],
-                pictures.GroupGapPoints)
-                .Select(g => g.Select(i => items[i]).ToList());
+            var (width, height) = sizeOf(page.Key ?? 1);
+            // Two places without the room around them.
+            double roomX = 2 * ShapeAreas.SheetRoomPoints / width, roomY = 2 * ShapeAreas.SheetRoomPoints / height;
+            bool Meet(ShapeArea a, ShapeArea b) =>
+                Math.Min(a.Left + a.Width, b.Left + b.Width) - Math.Max(a.Left, b.Left) > roomX
+                && Math.Min(a.Top + a.Height, b.Top + b.Height) - Math.Max(a.Top, b.Top) > roomY;
+
+            // First what is laid over each other: a figure. Then the figures that are near each other, unless the text keeps them apart.
+            var figures = ShapeGrouping.Groups([.. items.Select(_ => (0.0, 0.0))], 0, alone: _ => true,
+                    laidOver: (i, j) => Meet(items[i].Area, items[j].Area))
+                .Select(g => g.Select(i => items[i]).ToList()).ToList();
+            (double Top, double Bottom) Rows(List<(DocxCrop Crop, ShapeArea Area)> figure) =>
+                (figure.Min(x => x.Area.Top) * height, figure.Max(x => x.Area.Top + x.Area.Height) * height);
+            var groups = ShapeGrouping.Groups([.. figures.Select(_ => (0.0, 0.0))], 0, alone: _ => true,
+                    laidOver: (i, j) => Rows(figures[i]) is var a && Rows(figures[j]) is var b
+                        && ShapeGrouping.Together(a.Top, a.Bottom, b.Top, b.Bottom, pictures.GroupGapPoints)
+                        && !areApart(figures[i], figures[j]))
+                .Select(g => g.SelectMany(i => figures[i]).ToList());
             foreach (var group in groups.Where(g => g.Count > 1))
             {
                 var ordered = group.OrderBy(g => cutOut.IndexOf(g)).ToList();
