@@ -105,4 +105,29 @@ public class SourceSnapshotTests
         Assert.True(document.IsDone());
         Assert.Contains("Hello", File.ReadAllText(Path.Combine(document.OutputFolder, "a.md")), StringComparison.Ordinal);
     }
+
+    /// <summary>An extractor can read files beside the input: it gets the input itself, and the copy only when that cannot be read.</summary>
+    [Theory]
+    [InlineData("free", false)]
+    [InlineData("open", true)]
+    [InlineData("gone", true)]
+    [InlineData("saved", true)] // since the copy was made: the page images are of the copy
+    public async Task AnExtractor_GetsTheInputItself_WhenItCanBeRead(string state, bool copied)
+    {
+        using var dir = new TempDir();
+        var source = Write(dir, "a.pptx");
+        var copy = await Prepare(dir, source, DocumentKind.Pptx);
+        using var holder = state == "open" ? Hold(source) : null;
+        if (state == "gone")
+        {
+            File.Delete(source);
+        }
+
+        if (state == "saved")
+        {
+            File.WriteAllText(source, "another content");
+        }
+
+        Assert.Equal(copied ? copy : source, SourceSnapshot.ForExtractor(source, copy));
+    }
 }

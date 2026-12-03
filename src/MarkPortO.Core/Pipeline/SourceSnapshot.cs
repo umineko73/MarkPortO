@@ -87,6 +87,21 @@ internal static class SourceSnapshot
         }
     }
 
+    /// <summary>What an extractor reads: the input itself, since it can use the files beside it, and what was prepared only when the input
+    /// cannot be read (a presentation is always copied, also when no one has it open) or was saved since: the page images are of the
+    /// copy.</summary>
+    public static string ForExtractor(string source, string prepared)
+    {
+        try
+        {
+            return !IsOpenForWriting(source) && Stamp(source) == Stamp(prepared) ? source : prepared; // a copy has the time of its source
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return prepared;
+        }
+    }
+
     private static (long Length, DateTime Written) Stamp(string path)
     {
         var info = new FileInfo(path);

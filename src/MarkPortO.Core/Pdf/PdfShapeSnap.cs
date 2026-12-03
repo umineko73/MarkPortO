@@ -45,16 +45,16 @@ public static class PdfShapeSnap
 
     /// <summary>
     /// Identifies a Word picture on <paramref name="pages"/> by its displayed size and known position. The only one of exactly the size is
-    /// it, also when another is nearly as large. Otherwise the pages are read with the size and position nearly right, and the only page
-    /// with one picture is taken. Repeated pictures are ambiguous: null.
+    /// it, also when another is nearly as large. Where none is exactly so large, the pages are read with the size and position nearly right,
+    /// and the only page with one picture is taken. Repeated pictures are ambiguous: null.
     /// </summary>
     /// <param name="pictures">The pictures of a page; true: of exactly the size (<see cref="PictureBoxes"/>).</param>
     internal static (int Page, DrawnBox Box)? ChoosePicture(IReadOnlyList<int> pages, Func<int, bool, IReadOnlyList<DrawnBox>> pictures)
     {
         var exact = pages.SelectMany(n => pictures(n, true).Select(box => (n, box))).ToList();
-        if (exact.Count == 1)
+        if (exact.Count > 0)
         {
-            return exact[0];
+            return exact.Count == 1 ? exact[0] : null;
         }
 
         var near = pages.Select(n => (n, Boxes: pictures(n, false))).Where(p => p.Boxes.Count == 1).ToList();

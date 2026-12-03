@@ -15,6 +15,7 @@
 
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
+using MarkPortO.Core.Jobs.Models;
 using MarkPortO.Core.Ooxml;
 using MarkPortO.Core.Pdf;
 using MarkPortO.Core.Pipeline;
@@ -27,6 +28,7 @@ namespace MarkPortO.Core.Tests.Ooxml;
 public class DocxShapeCropTests
 {
     private const double PageWidthPoints = 11906 / 20.0;
+    private const double PageHeightPoints = 16838 / 20.0;
     private const double MarginPoints = 1134 / 20.0;
 
     private static string Text(DocxContent content) => string.Join("\n", content.Blocks.Select(b => b.Block.Markdown));
@@ -108,6 +110,353 @@ public class DocxShapeCropTests
         }
 
         document.MainDocumentPart.Document.Save();
+    }
+
+    /// <summary>Two pictures of exactly the size are ambiguous: another that is only nearly as large is not taken instead.</summary>
+    [Fact]
+    public void RepeatedPicturesOfExactlyTheSize_AreNotTakenForOneNearlyAsLarge()
+    {
+        var builder = new UglyToad.PdfPig.Writer.PdfDocumentBuilder();
+        var first = builder.AddPage(600, 800);
+        AddPicture(first, 80, 100, 300, 200);
+        AddPicture(first, 80, 400, 300, 200);
+        AddPicture(builder.AddPage(600, 800), 80, 100, 296, 200);
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(builder.Build());
+        Assert.Null(Choose(pdf, [1, 2], 0.5, 0.25));
+    }
+
+    /// <summary>In a paragraph that runs from the right to the left, the first of two pictures of one size is not known to be the left one.
+    /// </summary>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void PicturesOfOneSizeInARow_AreToldApartByTheirOrder_OnlyFromLeftToRight(bool rightToLeft, bool cut)
+    {
+        var builder = new UglyToad.PdfPig.Writer.PdfDocumentBuilder();
+        var page = builder.AddPage(600, 800);
+        AddPicture(page, 80, 100, 100, 80);
+        AddPicture(page, 300, 100, 100, 80);
+        AddPicture(page, 310, 110, 30, 30);
+        var pictures = new PictureCollector(cutShapes: true);
+        var first = PictureCollector.Markdown("first", pictures.AddShape(null));
+        var second = PictureCollector.Markdown("second", pictures.AddShape(null));
+        var block = new Block { Markdown = first + " " + second, PageIndex = 1 };
+        var overlayMark = pictures.AddShape(null);
+        var overlayBlock = new Block { Markdown = PictureCollector.Markdown(null, overlayMark) };
+        DocxCrop Inline(string markdown) => new(string.Empty, block, null, null, 100 / 600.0, 80 / 800.0,
+            OriginalMarkdown: markdown, IsInlinePicture: true);
+        var overlay = new DocxCrop(overlayMark, overlayBlock, ShapeAreas.Of(310, 110, 30, 30, 0, 6, 600, 800), null, 0, 0);
+        PlaceCrops(builder, pictures, [new DocxBlock(block, string.Empty), new DocxBlock(overlayBlock, string.Empty)],
+            [new DocxShapes(0, [], [overlay], HostHasText: false, Pictures: [Inline(first), Inline(second)], RightToLeft: rightToLeft)], [1, 1]);
+        Assert.Contains(first, block.Markdown, StringComparison.Ordinal);
+        Assert.Equal(cut, !block.Markdown.Contains(second, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("none", false)]
+    [InlineData("own", true)]
+    [InlineData("off", false)] // the paragraph sets aside what its style says
+    [InlineData("style", true)]
+    [InlineData("default", true)] // the style of paragraphs that name none
+    [InlineData("run", true)]
+    [InlineData("runStyle", true)]
+    [InlineData("runOff", false)] // the run sets aside what its style says
+    [InlineData("deep", true)] // the last of many styles, each based on the next
+    [InlineData("loop", false)] // styles based on each other
+    [InlineData("document", true)]
+    public void TheDirectionOfAParagraphWithAPicture_IsRead(string from, bool expected)
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("a.docx");
+        DocxFactory.CreateWithShapes(path, [new DocPage(["text", "END"], [DocShape.InParagraph("picture", 0.3, 0.1, 0, 0)])]);
+        using (var document = WordprocessingDocument.Open(path, true))
+        {
+            var main = document.MainDocumentPart!;
+            var styles = (main.StyleDefinitionsPart ?? main.AddNewPart<DocumentFormat.OpenXml.Packaging.StyleDefinitionsPart>());
+            styles.Styles ??= new Styles();
+            foreach (var old in styles.Styles.Elements<Style>().Where(s => s.Default?.Value == true && s.Type?.Value == StyleValues.Paragraph))
+            {
+                old.Default = false;
+            }
+
+            styles.Styles.Append(new Style(new StyleName { Val = "Rtl" }, new StyleParagraphProperties(new BiDi()))
+                { Type = StyleValues.Paragraph, StyleId = "Rtl", Default = from == "default" });
+            var run = main.Document!.Body!.Descendants<Drawing>().First().Ancestors<Run>().First();
+            var paragraph = run.Ancestors<Paragraph>().First();
+            var properties = paragraph.ParagraphProperties ??= new ParagraphProperties();
+            if (from is "style" or "off")
+            {
+                properties.ParagraphStyleId = new ParagraphStyleId { Val = "Rtl" };
+            }
+
+            if (from is "own" or "off")
+            {
+                properties.BiDi = new BiDi { Val = from == "own" };
+            }
+
+            if (from == "run")
+            {
+                run.RunProperties = new RunProperties(new RightToLeftText());
+            }
+
+            if (from is "runStyle" or "runOff")
+            {
+                styles.Styles.Append(new Style(new StyleName { Val = "RtlRun" }, new StyleRunProperties(new RightToLeftText()))
+                    { Type = StyleValues.Character, StyleId = "RtlRun" });
+                run.RunProperties = new RunProperties(new RunStyle { Val = "RtlRun" });
+                if (from == "runOff")
+                {
+                    run.RunProperties.Append(new RightToLeftText { Val = false });
+                }
+            }
+
+            if (from is "deep" or "loop")
+            {
+                for (var i = 0; i < 12; i++)
+                {
+                    styles.Styles.Append(new Style(new StyleName { Val = "S" + i },
+                        new BasedOn { Val = i < 11 ? "S" + (i + 1) : from == "deep" ? "Rtl" : "S0" })
+                        { Type = StyleValues.Paragraph, StyleId = "S" + i });
+                }
+
+                properties.ParagraphStyleId = new ParagraphStyleId { Val = "S0" };
+            }
+
+            if (from == "document")
+            {
+                styles.Styles.RemoveAllChildren<DocDefaults>();
+                styles.Styles.PrependChild(new DocDefaults(new ParagraphPropertiesDefault(new ParagraphPropertiesBaseStyle(new BiDi()))));
+            }
+
+            styles.Styles.Save();
+            main.Document.Save();
+        }
+
+        var pictures = new PictureCollector(cutShapes: true);
+        var shapes = DocxReader.ReadContent(path, pictures: pictures).Shapes;
+        Assert.Equal(expected, Assert.Single(shapes).RightToLeft);
+    }
+
+    /// <summary>Two pictures of a paragraph of a cell, each with a drawing over it, are two pictures in their own places.</summary>
+    [Fact]
+    public void PicturesOfACellWithADrawingEach_StayApart()
+    {
+        var builder = new UglyToad.PdfPig.Writer.PdfDocumentBuilder();
+        var page = builder.AddPage(600, 800);
+        AddPicture(page, 40, 100, 70, 80);
+        AddPicture(page, 450, 100, 90, 80);
+        AddPicture(page, 55, 110, 30, 30);
+        AddPicture(page, 480, 115, 30, 30);
+        var pictures = new PictureCollector(cutShapes: true);
+        string Mark(string fallback)
+        {
+            var mark = pictures.AddShape(null);
+            pictures.SetFallback(mark, fallback);
+            return mark;
+        }
+
+        string a = Mark("picture 1"), b = Mark("picture 2"), c = Mark("drawing 1"), d = Mark("drawing 2");
+        var block = new Block { Markdown = string.Join(" ", new[] { a, b, c, d }.Select(m => PictureCollector.Markdown(null, m))), PageIndex = 1 };
+        DocxCrop Over(string mark, double left, double top) => new(mark, null, ShapeAreas.Of(left, top, 30, 30, 0, 6, 600, 800), null, 0, 0,
+            FollowsParagraph: false);
+        DocxCrop Inline(string mark, double width) => new(mark, null, null, null, width / 600, 80 / 800.0, IsInlinePicture: true);
+        PlaceCrops(builder, pictures, [new DocxBlock(block, "between") { RowPages = [1] }],
+            [new DocxShapes(0, [], [Over(c, 55, 110), Over(d, 480, 115)], Row: 0, Pictures: [Inline(a, 70), Inline(b, 90)])], [1]);
+        var found = pictures.Pictures;
+        Assert.True(found[0].Area!.Width < 0.2);
+        Assert.True(found[1].Area!.Left > 0.5);
+        Assert.Equal("picture 1 drawing 1", found[0].Fallback);
+        Assert.Equal("picture 2 drawing 2", found[1].Fallback);
+        Assert.Null(found[2].Area);
+        Assert.Null(found[3].Area);
+    }
+
+    /// <summary>A paragraph from the right to the left on another page, with one picture, says nothing of the pictures in a row.</summary>
+    [Fact]
+    public void AParagraphFromTheRightOnAnotherPage_DoesNotKeepPicturesInARowFromBeingToldApart()
+    {
+        var builder = new UglyToad.PdfPig.Writer.PdfDocumentBuilder();
+        var page = builder.AddPage(600, 800);
+        AddPicture(page, 80, 100, 100, 80);
+        AddPicture(page, 300, 100, 100, 80);
+        AddPicture(page, 310, 110, 30, 30);
+        AddPicture(builder.AddPage(600, 800), 80, 100, 100, 80);
+        var pictures = new PictureCollector(cutShapes: true);
+        string New(string name) => PictureCollector.Markdown(name, pictures.AddShape(null));
+        string first = New("first"), second = New("second"), third = New("third");
+        var block = new Block { Markdown = first + " " + second, PageIndex = 1 };
+        var other = new Block { Markdown = third, PageIndex = 2 };
+        var overlayMark = pictures.AddShape(null);
+        var overlayBlock = new Block { Markdown = PictureCollector.Markdown(null, overlayMark) };
+        DocxCrop Inline(Block own, string markdown) => new(string.Empty, own, null, null, 100 / 600.0, 80 / 800.0,
+            OriginalMarkdown: markdown, IsInlinePicture: true);
+        var overlay = new DocxCrop(overlayMark, overlayBlock, ShapeAreas.Of(310, 110, 30, 30, 0, 6, 600, 800), null, 0, 0);
+        PlaceCrops(builder, pictures,
+            [new DocxBlock(block, string.Empty), new DocxBlock(overlayBlock, string.Empty), new DocxBlock(other, string.Empty)],
+            [new DocxShapes(0, [], [overlay], HostHasText: false, Pictures: [Inline(block, first), Inline(block, second)]),
+                new DocxShapes(2, [], HostHasText: false, Pictures: [Inline(other, third)], RightToLeft: true)], [1, 1, 2]);
+        Assert.Contains(first, block.Markdown, StringComparison.Ordinal);
+        Assert.DoesNotContain(second, block.Markdown, StringComparison.Ordinal);
+    }
+
+    /// <summary>The drawings of a cell that are one cut, each over a picture of its own, are cut out with their pictures; one over no
+    /// picture stays alone, and one over both pictures makes them one.</summary>
+    [Theory]
+    [InlineData("page", "each")]
+    [InlineData("paragraph", "each")]
+    [InlineData("page", "third")]
+    [InlineData("page", "both")]
+    [InlineData("page", "single")]
+    public void DrawingsOfOneCutOverPicturesOfACell_AreSplitByPicture(string from, string how)
+    {
+        using var dir = new TempDir();
+        var docx = dir.Combine("a.docx");
+        var shape = (double x, double y, double w) => new DocShape("rect", w / PageWidthPoints, 40 / PageHeightPoints,
+            HorizontalFrom: "page", VerticalFrom: from, XPoints: x, YPoints: y);
+        var dy = from == "page" ? 0.0 : 100.0; // the paragraph begins 100 points down
+        DocShape Rect(double x, double y, double w = 40) => shape(x, y - dy, w);
+        DocShape[] drawn = how switch
+        {
+            "third" => [Rect(70, 110), Rect(410, 110), Rect(250, 300)],
+            "both" => [Rect(70, 110), Rect(410, 110), Rect(100, 130, 330)],
+            "single" => [Rect(70, 110), Rect(250, 300)],
+            _ => [Rect(70, 110), Rect(410, 110)],
+        };
+        DocxFactory.CreateWithShapes(docx, [new DocPage(["START", "END"], drawn)]);
+        using (var document = WordprocessingDocument.Open(docx, true))
+        {
+            var body = document.MainDocumentPart!.Document!.Body!;
+            var cellParagraph = new Paragraph();
+            foreach (var run in body.Descendants<Drawing>().Select(d => d.Ancestors<Run>().First()).Distinct().ToList())
+            {
+                run.Remove();
+                cellParagraph.AppendChild(run);
+            }
+
+            body.Elements<Paragraph>().Single(p => p.InnerText == "END").InsertBeforeSelf(new Table(
+                new TableGrid(new GridColumn { Width = "9000" }), new TableRow(new TableCell(cellParagraph))));
+            document.MainDocumentPart.Document.Save();
+        }
+
+        var pictures = new PictureCollector(cutShapes: true);
+        var crop = Assert.Single(DocxReader.ReadContent(docx, pictures: pictures).Shapes.Single(s => s.Row is not null).Crops!);
+
+        var builder = new UglyToad.PdfPig.Writer.PdfDocumentBuilder();
+        var page = builder.AddPage(PageWidthPoints, PageHeightPoints);
+        foreach (var rect in drawn)
+        {
+            page.DrawRectangle(new UglyToad.PdfPig.Core.PdfPoint(rect.XPoints, PageHeightPoints - rect.YPoints - dy - 40),
+                rect.WidthFraction * PageWidthPoints, 40);
+        }
+
+        page.AddText("cell", 10, new UglyToad.PdfPig.Core.PdfPoint(20, PageHeightPoints - 107),
+            builder.AddStandard14Font(UglyToad.PdfPig.Fonts.Standard14Fonts.Standard14Font.Helvetica));
+        AddPicture(page, 60, 100, 70, 80);
+        AddPicture(page, 400, 100, 90, 80);
+        string a = pictures.AddShape(null), b = pictures.AddShape(null);
+        pictures.SetFallback(a, "picture 1");
+        pictures.SetFallback(b, "picture 2");
+        DocxCrop Inline(string mark, double width) => new(mark, null, null, null, width / PageWidthPoints, 80 / PageHeightPoints,
+            IsInlinePicture: true);
+        var block = new Block { Markdown = string.Join(" ", new[] { a, b, crop.Mark }.Select(m => PictureCollector.Markdown(null, m))), PageIndex = 1 };
+        PlaceCrops(builder, pictures, [new DocxBlock(block, "cell") { RowPages = [1] }],
+            [new DocxShapes(0, [], [crop], AnchorText: "cell", Row: 0, Pictures: [Inline(a, 70), Inline(b, 90)])], [1]);
+        ShapeArea? Area(string mark) => pictures.Pictures[PictureCollector.NumberOf(mark)].Area;
+        if (how == "single")
+        {
+            Assert.NotNull(Area(a)); // the whole cut is with the only picture it is over
+            Assert.Null(Area(crop.Mark));
+            Assert.True(Area(a)!.Height * PageHeightPoints > 200);
+        }
+        else if (how == "both")
+        {
+            Assert.True(Area(a)!.Width * PageWidthPoints > 400);
+            Assert.Null(Area(b));
+            Assert.Null(Area(crop.Mark));
+        }
+        else
+        {
+            Assert.InRange(Area(a)!.Width * PageWidthPoints, 70, 110);
+            Assert.InRange(Area(b)!.Width * PageWidthPoints, 90, 130);
+            Assert.Equal(how == "third", Area(crop.Mark) is not null);
+            if (how == "third")
+            {
+                Assert.InRange(Area(crop.Mark)!.Top * PageHeightPoints, 285, 300);
+            }
+        }
+    }
+
+    /// <summary>A cut placed by a floating picture of it: whether that is over a picture of the cell is told to the point.</summary>
+    [Theory]
+    [InlineData(125, true)] // over the right edge of the picture
+    [InlineData(131, false)] // just right of it
+    [InlineData(57, true)] // over the left edge
+    [InlineData(54, false)] // just left of it
+    public void ADrawingPlacedByAFloatingPicture_IsOverAPictureOfACell_OnlyWhereTheyMeet(double left, bool over)
+    {
+        var builder = new UglyToad.PdfPig.Writer.PdfDocumentBuilder();
+        var page = builder.AddPage(600, 800);
+        AddPicture(page, 60, 100, 70, 80);
+        AddPicture(page, 400, 100, 90, 80);
+        AddPicture(page, left, 110, 4, 40);
+        AddPicture(page, 420, 110, 30, 40);
+        var pictures = new PictureCollector(cutShapes: true);
+        string a = pictures.AddShape(null), b = pictures.AddShape(null), c = pictures.AddShape(null);
+        DocxCropMember Member(double x, double width) =>
+            new((x - left) / 600, 0, width / 600, 40 / 800.0, (((x - left) / 600), 0, width / 600, 40 / 800.0), true);
+        var crop = new DocxCrop(c, null, null, (left - 6) / 600, (450 - left + 12) / 600, 40 / 800.0,
+            Members: [Member(left, 4), Member(420, 30)]);
+        DocxCrop Inline(string mark, double width) => new(mark, null, null, null, width / 600, 80 / 800.0, IsInlinePicture: true);
+        var block = new Block { Markdown = string.Join(" ", new[] { a, b, c }.Select(m => PictureCollector.Markdown(null, m))), PageIndex = 1 };
+        PlaceCrops(builder, pictures, [new DocxBlock(block, "cell") { RowPages = [1] }],
+            [new DocxShapes(0, [], [crop], Row: 0, Pictures: [Inline(a, 70), Inline(b, 90)])], [1]);
+        Assert.Equal(over, pictures.Pictures[0].Area is not null);
+        Assert.NotNull(pictures.Pictures[1].Area);
+    }
+
+    /// <summary>Very many drawings in one place of a cell do not hold up the conversion.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void VeryManyDrawingsOfACell_AreJoinedSoon(bool picture)
+    {
+        var builder = new UglyToad.PdfPig.Writer.PdfDocumentBuilder();
+        var page = builder.AddPage(600, 800);
+        AddPicture(page, 60, 100, 70, 80);
+        AddPicture(page, 70, 110, 30, 30);
+        var pictures = new PictureCollector(cutShapes: true);
+        string a = pictures.AddShape(null), c = pictures.AddShape(null);
+        var crop = new DocxCrop(c, null, ShapeAreas.Of(70, 110, 30, 30, 0, 6, 600, 800), null, 0, 0, FollowsParagraph: false,
+            Parts: [.. Enumerable.Range(0, 3000).Select(_ => new DocxCropPart(70 / 600.0, 110 / 800.0, 30 / 600.0, 30 / 800.0))]);
+        var inline = new DocxCrop(a, null, null, null, 70 / 600.0, 80 / 800.0, IsInlinePicture: true);
+        var block = new Block { Markdown = PictureCollector.Markdown(null, a) + PictureCollector.Markdown(null, c), PageIndex = 1 };
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        PlaceCrops(builder, pictures, [new DocxBlock(block, "cell") { RowPages = [1] }],
+            [new DocxShapes(0, [], [crop], Row: 0, Pictures: picture ? [inline] : [])], [1]);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(8), watch.Elapsed.ToString());
+        Assert.Equal(picture, pictures.Pictures[0].Area is not null);
+    }
+
+    private static void AddPicture(UglyToad.PdfPig.Writer.PdfPageBuilder page, double left, double top, double width, double height)
+    {
+        using var bitmap = new System.Drawing.Bitmap(40, 30);
+        using var bytes = new MemoryStream();
+        bitmap.Save(bytes, System.Drawing.Imaging.ImageFormat.Png);
+        page.AddPng(bytes.ToArray(), new UglyToad.PdfPig.Core.PdfRectangle(left, page.PageSize.Height - top - height, left + width, page.PageSize.Height - top));
+    }
+
+    private static void PlaceCrops(UglyToad.PdfPig.Writer.PdfDocumentBuilder builder, PictureCollector pictures,
+        IReadOnlyList<DocxBlock> blocks, IReadOnlyList<DocxShapes> shapes, IReadOnlyList<int> pages)
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("a.pdf");
+        File.WriteAllBytes(path, builder.Build());
+        var type = typeof(Step1Worker).GetNestedType("Layout", System.Reflection.BindingFlags.NonPublic)!;
+        var layout = Activator.CreateInstance(type, nonPublic: true)!;
+        type.GetProperty("Pictures")!.SetValue(layout, pictures);
+        typeof(Step1Worker).GetMethod("PlaceDocxCrops", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+            .Invoke(null, [new MarkPortO.Core.Jobs.Models.DocumentRecord { OutputFolder = dir.Combine("out"), SourcePath = path }, layout,
+                new DocxContent(blocks, shapes), pages, path, pages.Max()]);
     }
 
     [Fact]

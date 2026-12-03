@@ -147,7 +147,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
             // (FR-112).
             if (context.ExtractorFor(document.Kind) is { } extractor)
             {
-                await ExtractAsync(document, source, extractor, workDirectory, context.Options.Step3, cancellationToken).ConfigureAwait(false);
+                await ExtractAsync(document, SourceSnapshot.ForExtractor(document.SourcePath, source), extractor, workDirectory,
+                    context.Options.Step3, cancellationToken).ConfigureAwait(false);
             }
 
             document.Converter = ConverterText(document, work.Context);
@@ -637,6 +638,8 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
             var placedInOrder = new HashSet<DocxCrop>(ReferenceEqualityComparer.Instance); // only their order tells their places
             // by reference: the same picture twice in a paragraph is two equal records
             var imagePlaces = new Dictionary<DocxCrop, ShapeArea?>(ReferenceEqualityComparer.Instance);
+            // where the drawings of a crop that a picture of it places begin, without room (parts of the page)
+            var pictureOrigins = new Dictionary<DocxCrop, (double Left, double Top)>(ReferenceEqualityComparer.Instance);
             var inlineAnchors = new Dictionary<DocxShapes, (int Page, double Top)>();
             // the drawings of paragraphs (not of cells) that were found, in the order of the document
             List<ShapeArea> Taken(int number) => taken.TryGetValue(number, out var list) ? list : taken[number] = [];
@@ -926,7 +929,7 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
 
                 const double SameSize = 2 * PdfShapeSnap.ExactSizePoints;
                 var all = content.Shapes.Where(x => x.Row is null).SelectMany(x => (x.Pictures ?? []).Where(p => p.IsInlinePicture)
-                    .Select(p => (Crop: p, Pages: ShapePages(content, effective, pageCount, x)))).ToList();
+                    .Select(p => (Crop: p, Pages: ShapePages(content, effective, pageCount, x), x.RightToLeft))).ToList();
                 var me = all.FirstOrDefault(x => ReferenceEquals(x.Crop, picture));
                 if (me.Crop is null || PageOf(me.Pages.First) is not { } size)
                 {
@@ -1002,6 +1005,14 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
 
                 boxes.Sort((a, b) => a.Page != b.Page ? a.Page.CompareTo(b.Page)
                     : InARow(a.Box, b.Box) ? a.Box.Left.CompareTo(b.Box.Left) : a.Box.Top.CompareTo(b.Box.Top));
+
+                // In a line from the right to the left, the order across is not known.
+                if (Enumerable.Range(0, boxes.Count).Any(i => same[i].RightToLeft && boxes.Where((_, j) => j != i)
+                    .Any(b => b.Page == boxes[i].Page && InARow(boxes[i].Box, b.Box))))
+                {
+                    return null;
+                }
+
                 ShapeArea? AreaOf((int Page, DrawnBox Box) b) => ShapeAreas.Of(b.Box.Left, b.Box.Top, b.Box.Right - b.Box.Left,
                     b.Box.Bottom - b.Box.Top, 0, ShapeAreas.SheetRoomPoints, size.Width, size.Height, b.Page);
                 for (var i = 0; i < same.Count; i++)
@@ -1018,35 +1029,158 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
             }
 
             // The drawings of a paragraph of a cell that are over an inline picture of it are one picture with it, in its place.
+            // Pictures that no drawing connects stay apart: a crop over several of them is split, each of its drawings with its picture.
             void JoinInCell(DocxShapes shapes, List<(DocxCrop Crop, ShapeArea Area)> crops)
             {
                 var marked = (shapes.Pictures ?? []).Where(p => p.Block is null && p.Mark.Length > 0)
                     .Select(p => (Crop: p, Area: imagePlaces.GetValueOrDefault(p)))
                     .Where(p => p.Area is not null).Select(p => (p.Crop, Area: p.Area!)).ToList();
-                var over = crops.Where(c => marked.Any(p => IsOver(c.Crop, c.Area, p.Area))).ToList();
-                var under = marked.Where(p => over.Any(c => IsOver(c.Crop, c.Area, p.Area))).ToList();
-                if (under.Count == 0 || under.Any(p => p.Area.Page != under[0].Area.Page))
+                if (marked.Count == 0)
                 {
                     return;
                 }
 
-                var all = under.Concat(over).ToList();
-                var left = all.Min(x => x.Area.Left);
-                var top = all.Min(x => x.Area.Top);
-                var joined = new ShapeArea(left, top, all.Max(x => x.Area.Left + x.Area.Width) - left,
-                    all.Max(x => x.Area.Top + x.Area.Height) - top, under[0].Area.Page);
-                var fallback = string.Join(" ", all.Select(x
-                    => pictures.Pictures[PictureCollector.NumberOf(x.Crop.Mark)].Fallback).OfType<string>());
-                foreach (var (crop, _) in all)
+                var parts = crops.SelectMany(c => PartsOf(c.Crop, c.Area).Select(area => (c.Crop, Area: area))).ToList();
+
+                // The first picture of the group of each picture and drawing (the drawings of one crop that meet are together).
+                var groupOf = Enumerable.Range(0, marked.Count + parts.Count).ToArray();
+                int GroupOf(int i)
                 {
-                    pictures.SetArea(crop.Mark, null);
-                    pictures.SetFallback(crop.Mark, null);
+                    while (groupOf[i] != i)
+                    {
+                        i = groupOf[i] = groupOf[groupOf[i]];
+                    }
+
+                    return i;
                 }
 
-                pictures.SetArea(under[0].Crop.Mark, joined);
-                pictures.SetFallback(under[0].Crop.Mark, fallback);
-                DocumentLog.Write(document,
-                    $"page {joined.Page}: {all.Count} drawings over each other in a cell are one picture at {Describe(joined)}");
+                void Connect(int a, int b)
+                {
+                    var (first, second) = (GroupOf(a), GroupOf(b));
+                    groupOf[Math.Max(first, second)] = Math.Min(first, second);
+                }
+
+                for (var i = 0; i < parts.Count; i++)
+                {
+                    for (var p = 0; p < marked.Count; p++)
+                    {
+                        if (Meets(parts[i].Area, marked[p].Area))
+                        {
+                            Connect(p, marked.Count + i);
+                        }
+                    }
+
+                    for (var k = i + 1; k < parts.Count; k++)
+                    {
+                        if (ReferenceEquals(parts[i].Crop, parts[k].Crop) && GroupOf(marked.Count + i) != GroupOf(marked.Count + k)
+                            && Meets(parts[i].Area, parts[k].Area))
+                        {
+                            Connect(marked.Count + i, marked.Count + k);
+                        }
+                    }
+                }
+
+                var joined = new Dictionary<int, List<(DocxCrop Crop, ShapeArea Area)>>();
+                foreach (var (crop, area) in crops)
+                {
+                    var own = parts.Select((part, i) => (part.Crop, part.Area, Group: GroupOf(marked.Count + i)))
+                        .Where(part => ReferenceEquals(part.Crop, crop)).ToList();
+                    var groups = own.Where(part => part.Group < marked.Count).Select(part => part.Group).Distinct().ToList();
+                    foreach (var group in groups)
+                    {
+                        if (!joined.TryGetValue(group, out var list))
+                        {
+                            joined[group] = list = [.. marked.Where((_, p) => GroupOf(p) == group)];
+                        }
+
+                        // Over one group only: the whole crop is with it, as the drawings of a paragraph are one picture.
+                        list.AddRange(groups.Count == 1 ? [(crop, area)]
+                            : own.Where(part => part.Group == group).Select(part => (part.Crop, part.Area)));
+                    }
+
+                    if (groups.Count > 0)
+                    {
+                        var rest = groups.Count == 1 ? [] : own.Where(part => part.Group >= marked.Count).Select(part => part.Area).ToList();
+                        pictures.SetArea(crop.Mark, rest.Count == 0 ? null : Around(rest)); // the drawings over no picture
+                    }
+                }
+
+                // What a picture is written as when it is not cut out; a split crop is in each of its pictures (its words are not lost).
+                var fallbacks = joined.ToDictionary(x => x.Key, x => string.Join(" ", x.Value.Select(y => y.Crop.Mark).Distinct()
+                    .Select(mark => pictures.Pictures[PictureCollector.NumberOf(mark)].Fallback).OfType<string>()));
+                foreach (var (group, list) in joined)
+                {
+                    foreach (var (crop, _) in list)
+                    {
+                        if (crop.IsInlinePicture)
+                        {
+                            pictures.SetArea(crop.Mark, null);
+                        }
+
+                        if (pictures.Pictures[PictureCollector.NumberOf(crop.Mark)].Area is null)
+                        {
+                            pictures.SetFallback(crop.Mark, null);
+                        }
+                    }
+
+                    var around = Around([.. list.Select(x => x.Area)]);
+                    pictures.SetArea(marked[group].Crop.Mark, around);
+                    pictures.SetFallback(marked[group].Crop.Mark, fallbacks[group]);
+                    DocumentLog.Write(document,
+                        $"page {around.Page}: {list.Count} drawings over each other in a cell are one picture at {Describe(around)}");
+                }
+            }
+
+            static ShapeArea Around(IReadOnlyList<ShapeArea> areas)
+            {
+                var left = areas.Min(a => a.Left);
+                var top = areas.Min(a => a.Top);
+                return new ShapeArea(left, top, areas.Max(a => a.Left + a.Width) - left, areas.Max(a => a.Top + a.Height) - top, areas[0].Page);
+            }
+
+            // The places of the drawings of a crop, each with its room; the whole crop when they are not known.
+            IReadOnlyList<ShapeArea> PartsOf(DocxCrop crop, ShapeArea area)
+            {
+                if (PageOf(area.Page!.Value) is not { } page)
+                {
+                    return [area];
+                }
+
+                double roomX = ShapeAreas.SheetRoomPoints / page.Width, roomY = ShapeAreas.SheetRoomPoints / page.Height;
+                ShapeArea With(double left, double top, double width, double height) =>
+                    new(left - roomX, top - roomY, width + 2 * roomX, height + 2 * roomY, area.Page);
+                if (crop.Area is not null)
+                {
+                    return crop.Parts is { Count: > 0 } parts ? [.. parts.Select(p => Clip(With(p.Left, p.Top, p.Width, p.Height)))] : [area];
+                }
+
+                // The place of a crop that follows its paragraph has room across twice (as it was read, and as it was found), but not when
+                // a picture of it tells where it is.
+                var (left, top) = pictureOrigins.TryGetValue(crop, out var origin) ? origin : (area.Left + 2 * roomX, area.Top + roomY);
+                return crop.Members is { Count: > 0 } members
+                    ? [.. members.Select(m => Clip(With(left + m.Left, top + m.Top, m.Width, m.Height)))]
+                    : [area with { Left = area.Left + roomX, Width = area.Width - 2 * roomX }];
+
+                static ShapeArea Clip(ShapeArea a)
+                {
+                    var left = Math.Clamp(a.Left, 0, 1);
+                    var top = Math.Clamp(a.Top, 0, 1);
+                    return a with { Left = left, Top = top,
+                        Width = Math.Clamp(a.Left + a.Width, left, 1) - left, Height = Math.Clamp(a.Top + a.Height, top, 1) - top };
+                }
+            }
+
+            // Two places meet without the room around them.
+            bool Meets(ShapeArea a, ShapeArea b)
+            {
+                if (a.Page != b.Page || PageOf(a.Page!.Value) is not { } page)
+                {
+                    return false;
+                }
+
+                double roomX = ShapeAreas.SheetRoomPoints / page.Width, roomY = ShapeAreas.SheetRoomPoints / page.Height;
+                return Math.Min(a.Left + a.Width, b.Left + b.Width) - roomX > Math.Max(a.Left, b.Left) + roomX
+                    && Math.Min(a.Top + a.Height, b.Top + b.Height) - roomY > Math.Max(a.Top, b.Top) + roomY;
             }
 
             // Two figures with inline pictures of different paragraphs, that the text keeps apart: their paragraphs have text of their own
@@ -1088,10 +1222,11 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 }
 
                 double roomX = ShapeAreas.SheetRoomPoints / page.Width, roomY = ShapeAreas.SheetRoomPoints / page.Height;
-                // The place of a crop that follows its paragraph has room across twice: as it was read, and as it was found.
-                var left = area.Left + (crop.Area is null ? 2 : 1) * roomX;
+                // The place of a crop that follows its paragraph has room across twice: as it was read, and as it was found. A picture of it
+                // that tells where it is says so without room.
+                var (left, top) = pictureOrigins.TryGetValue(crop, out var origin) ? origin
+                    : (area.Left + (crop.Area is null ? 2 : 1) * roomX, area.Top + roomY);
                 var right = area.Left + area.Width - (left - area.Left);
-                var top = area.Top + roomY;
                 var bottom = area.Top + area.Height - roomY;
                 bool Meets(double l, double t, double r, double b) =>
                     Math.Min(r, picture.Left + picture.Width - roomX) > Math.Max(l, picture.Left + roomX)
@@ -1159,6 +1294,7 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                     return null;
                 }
 
+                pictureOrigins[crop] = (found.Left / on.Width, found.Top / on.Height);
                 return AreaOf(0, 0, members.Max(m => m.Left + m.Width), members.Max(m => m.Top + m.Height));
             }
 

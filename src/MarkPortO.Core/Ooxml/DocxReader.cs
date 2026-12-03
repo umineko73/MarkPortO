@@ -93,6 +93,8 @@ public sealed record DocxTable(IReadOnlyList<IReadOnlyList<string>> Rows, IReadO
 /// drawings are on.</param>
 /// <param name="CropsCoverAll">Every drawing of <paramref name="Boxes"/> is in <paramref name="Crops"/>: when they are all found, Step3
 /// need not read the drawing from the page image.</param>
+/// <param name="RightToLeft">The paragraph, or a run of it with a drawing, is written from the right to the left: the first of its inline
+/// pictures need not be the left one.</param>
 public sealed record DocxShapes(
     int HostBlockIndex,
     IReadOnlyList<ShapeBox> Boxes,
@@ -101,7 +103,8 @@ public sealed record DocxShapes(
     string? AnchorText = null,
     int? Row = null,
     bool CropsCoverAll = false,
-    IReadOnlyList<DocxCrop>? Pictures = null);
+    IReadOnlyList<DocxCrop>? Pictures = null,
+    bool RightToLeft = false);
 
 /// <summary>
 /// Drawings of a paragraph that are cut out of the page image as one picture (FR-136). Their place is worked out when the pages are known:
@@ -121,6 +124,8 @@ public sealed record DocxShapes(
 /// <param name="BandRight">The right margin of the page, as a part of the page from its left edge.</param>
 /// <param name="OnInlinePicture">Boxes of words that are a drawing only where they are laid over an inline picture of their paragraph
 /// (<see cref="DocxReader.MarksOnInlinePicture"/>): elsewhere they are only their text, and are not cut out.</param>
+/// <param name="Parts">The drawings of a crop whose <paramref name="Area"/> is known, each where it is on the page; null when that is not
+/// known for all of them.</param>
 public sealed record DocxCrop(
     string Mark,
     Block? Block,
@@ -135,7 +140,11 @@ public sealed record DocxCrop(
     string? OriginalMarkdown = null,
     bool IsInlinePicture = false,
     IReadOnlyList<DocxCropMember>? Members = null,
-    bool OnInlinePicture = false);
+    bool OnInlinePicture = false,
+    IReadOnlyList<DocxCropPart>? Parts = null);
+
+/// <summary>A drawing of a <see cref="DocxCrop"/> that the document places on the page: parts of the page, without room.</summary>
+public sealed record DocxCropPart(double Left, double Top, double Width, double Height);
 
 /// <summary>
 /// A drawing of a <see cref="DocxCrop"/>, as the document places it in the crop: parts of the page, from the top left of the crop without
@@ -250,11 +259,34 @@ public static partial class DocxReader
         private IEnumerable<Style> StyleChain(string? styleId)
         {
             var id = styleId;
-            for (var depth = 0; id is not null && depth < 8 && _styleDefinitions.TryGetValue(id, out var style); depth++)
+            var seen = new HashSet<Style>(); // styles can be based on each other
+            while (id is not null && _styleDefinitions.TryGetValue(id, out var style) && seen.Add(style))
             {
                 yield return style;
                 id = style.BasedOn?.Val?.Value;
             }
+        }
+
+        /// <summary>The paragraph is written from the right to the left (its own setting, else that of its style, else that of the document),
+        /// or a run of it with a drawing is.</summary>
+        public bool IsRightToLeft(Paragraph paragraph)
+        {
+            var properties = paragraph.ParagraphProperties;
+            var styles = StyleChain(properties?.ParagraphStyleId?.Val?.Value ?? _defaultParagraphStyle).ToList();
+            var defaults = main.StyleDefinitionsPart?.Styles?.DocDefaults;
+            static bool IsSet(OnOffType? value) => value is not null && (value.Val is null || value.Val.Value);
+            // The library does not know w:rtl in a style: it is an element of no type there.
+            static bool? RightToLeftOf(OpenXmlCompositeElement? run) =>
+                run?.ChildElements.FirstOrDefault(e => e.LocalName == "rtl") is { } rtl
+                    ? IsOn(rtl.GetAttributes().FirstOrDefault(a => a.LocalName == "val").Value) : null;
+            return IsSet(properties?.BiDi
+                    ?? styles.Select(s => s.StyleParagraphProperties?.BiDi).FirstOrDefault(b => b is not null)
+                    ?? defaults?.ParagraphPropertiesDefault?.ParagraphPropertiesBaseStyle?.BiDi)
+                || paragraph.Descendants<Run>().Where(r => r.Descendants<Drawing>().Any()).Any(r =>
+                    RightToLeftOf(r.RunProperties)
+                    ?? StyleChain(r.RunProperties?.RunStyle?.Val?.Value).Concat(styles)
+                        .Select(s => RightToLeftOf(s.StyleRunProperties)).FirstOrDefault(t => t is not null)
+                    ?? RightToLeftOf(defaults?.RunPropertiesDefault?.RunPropertiesBaseStyle) ?? false);
         }
 
         /// <summary>A style of the table of contents that Word makes ("toc 1", "toc 2", ...).</summary>
@@ -625,6 +657,10 @@ public static partial class DocxReader
             return false;
         }
 
+        /// <summary>The style of the paragraphs that name none.</summary>
+        private readonly string? _defaultParagraphStyle = main.StyleDefinitionsPart?.Styles?.Elements<Style>()
+            .LastOrDefault(s => s.Type?.Value == StyleValues.Paragraph && s.Default?.Value == true)?.StyleId?.Value;
+
         private readonly Dictionary<string, Style> _styleDefinitions = (main.StyleDefinitionsPart?.Styles?.Elements<Style>() ?? [])
             .Where(s => s.StyleId?.Value is not null)
             .GroupBy(s => s.StyleId!.Value!, StringComparer.OrdinalIgnoreCase)
@@ -867,7 +903,8 @@ public static partial class DocxReader
                     d.FollowsParagraph, OriginalMarkdown: p.Markdown, IsInlinePicture: !d.Anchored);
             }).ToList();
             shapes.Add(new DocxShapes(host, boxes, cut, text.Length > 0, text.Length > 0 ? text : null,
-                CropsCoverAll: drawn.Count == boxes.Count && CoversAll(crops, drawn), Pictures: images));
+                CropsCoverAll: drawn.Count == boxes.Count && CoversAll(crops, drawn), Pictures: images,
+                RightToLeft: context.IsRightToLeft(paragraph)));
         }
 
         context.CroppedDrawings.Clear();
@@ -989,7 +1026,7 @@ public static partial class DocxReader
             var page = group[0].Page;
             cut.Add(new DocxCrop(mark, block, place.Area, place.Left, place.Width, place.Height, place.Top,
                 group[0].FollowsParagraph, page.Left / page.Width, 1 - page.Right / page.Width, Members: CropMembers(group),
-                OnInlinePicture: context.CropsOnInlinePicture));
+                OnInlinePicture: context.CropsOnInlinePicture, Parts: place.Area is null ? null : CropParts(group)));
         }
 
         context.CroppedDrawings.Clear();
@@ -1083,8 +1120,6 @@ public static partial class DocxReader
     /// </summary>
     internal static IReadOnlyList<DocxCropMember>? CropMembers(IReadOnlyList<WordDrawing> group)
     {
-        static bool IsTurned(DocumentFormat.OpenXml.OpenXmlElement e) => e.LocalName == "xfrm"
-            && e.GetAttributes().Any(a => a.LocalName == "rot" && a.Value is not (null or "" or "0"));
         if (group.Any(d => !d.Anchored || !d.FollowsParagraph || d.Left is null
             || d.Element.Descendants().FirstOrDefault(e => e.LocalName == "positionV")?.GetAttributes()
                 .FirstOrDefault(a => a.LocalName == "relativeFrom").Value != "paragraph"
@@ -1113,6 +1148,18 @@ public static partial class DocxReader
                 d.Width / page.Width, d.Height / page.Height, picture, !IsBareText(d));
         })];
     }
+
+    // The drawings of a group that is placed on the page, each with its effects; null when one of them is turned (it is not in its box).
+    private static IReadOnlyList<DocxCropPart>? CropParts(IReadOnlyList<WordDrawing> group)
+    {
+        var page = group[0].Page;
+        return group.Any(d => d.Left is null || d.Element.Descendants().Any(IsTurned)) ? null
+            : [.. group.Select(d => new DocxCropPart(d.Left!.Value / page.Width, d.Top / page.Height,
+                d.Width / page.Width, d.Height / page.Height))];
+    }
+
+    private static bool IsTurned(DocumentFormat.OpenXml.OpenXmlElement e) => e.LocalName == "xfrm"
+        && e.GetAttributes().Any(a => a.LocalName == "rot" && a.Value is not (null or "" or "0"));
 
     // A text box without a line and a fill: only its words are drawn.
     private static bool IsBareText(WordDrawing drawing)
