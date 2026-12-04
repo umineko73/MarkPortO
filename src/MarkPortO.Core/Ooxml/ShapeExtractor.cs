@@ -118,6 +118,45 @@ internal static class ShapeExtractor
         return drawings;
     }
 
+    /// <summary>The room within which a copy of a picture lies on it, in EMU (2 points): pasted twice, it is a little off.</summary>
+    internal const double CopyRoomEmu = 2 * 12700;
+
+    /// <summary>
+    /// The floating pictures that lie on an earlier copy of themselves in the same paragraph: the same pictures, the same size, and the
+    /// same place but for <see cref="CopyRoomEmu"/>. The page shows one picture, so only the first is written.
+    /// </summary>
+    public static IReadOnlySet<Drawing> CoveredCopies(IReadOnlyList<WordDrawing> drawings)
+    {
+        var covered = new HashSet<Drawing>();
+        var seen = new List<(WordDrawing Drawing, string Pictures)>();
+        foreach (var drawing in drawings)
+        {
+            if (!drawing.Anchored || !drawing.HasPicture || drawing.Boxes.Count > 0 || drawing.Left is not { } left)
+            {
+                continue;
+            }
+
+            var pictures = string.Join("|", drawing.Element.Descendants().Where(e => e.LocalName == "blip")
+                .Select(e => e.GetAttributes().FirstOrDefault(a => a.LocalName == "embed").Value ?? string.Empty));
+            if (pictures.Length == 0)
+            {
+                continue;
+            }
+
+            if (seen.Any(s => s.Pictures == pictures && s.Drawing.FollowsParagraph == drawing.FollowsParagraph
+                && Math.Abs(s.Drawing.Width - drawing.Width) <= CopyRoomEmu && Math.Abs(s.Drawing.Height - drawing.Height) <= CopyRoomEmu
+                && Math.Abs(s.Drawing.Left!.Value - left) <= CopyRoomEmu && Math.Abs(s.Drawing.Top - drawing.Top) <= CopyRoomEmu))
+            {
+                covered.Add(drawing.Element);
+                continue;
+            }
+
+            seen.Add((drawing, pictures));
+        }
+
+        return covered;
+    }
+
     // A drawing that is not on the page as the body shows it: in a text box (it is a drawing of the text box), hidden, or deleted with
     // tracked changes.
     private static bool IsLeftOut(Drawing drawing) =>

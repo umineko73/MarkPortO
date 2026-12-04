@@ -438,6 +438,10 @@ public static partial class DocxReader
 
         public Dictionary<Drawing, WordDrawing> PictureDrawings { get; } = [];
 
+        /// <summary>The floating pictures of the paragraph being read that lie on an earlier copy of themselves
+        /// (<see cref="ShapeExtractor.CoveredCopies"/>): the page shows them once, so they are not written again.</summary>
+        public HashSet<Drawing> CoveredCopies { get; } = [];
+
         public List<(WordDrawing Drawing, string Markdown)> PictureOccurrences { get; } = [];
 
         /// <summary>The crops of the paragraph are <see cref="MarksOnInlinePicture"/>.</summary>
@@ -473,7 +477,7 @@ public static partial class DocxReader
         public IEnumerable<string> PicturesOf(Drawing drawing)
         {
             // A hidden drawing (or a hidden picture in a group) is not shown, so it is not written.
-            if (drawing.ChildElements.Any(HiddenObjects.IsHidden))
+            if (drawing.ChildElements.Any(HiddenObjects.IsHidden) || CoveredCopies.Contains(drawing))
             {
                 yield break;
             }
@@ -927,10 +931,16 @@ public static partial class DocxReader
                 blocks.Add(block);
                 return block.Block;
             });
+            // The same picture twice has the same Markdown: each occurrence is in its own place, in order, among the last places of it.
+            var seen = new Dictionary<string, int>(StringComparer.Ordinal);
             var images = context.PictureOccurrences.Select(p =>
             {
                 var d = p.Drawing;
-                var block = blocks.LastOrDefault(b => b.Block.Markdown.Contains(p.Markdown, StringComparison.Ordinal))?.Block;
+                seen[p.Markdown] = seen.GetValueOrDefault(p.Markdown) + 1;
+                var places = blocks.SelectMany(b => Enumerable.Repeat(b.Block, Occurrences(b.Block.Markdown, p.Markdown))).ToList();
+                var total = context.PictureOccurrences.Count(o => o.Markdown == p.Markdown);
+                var index = places.Count - total + seen[p.Markdown] - 1;
+                var block = index >= 0 && index < places.Count ? places[index] : places.LastOrDefault();
                 return new DocxCrop(string.Empty, block, null, d.Left / d.Page.Width,
                     d.Width / d.Page.Width, d.Height / d.Page.Height, d.Top / d.Page.Height,
                     d.FollowsParagraph, OriginalMarkdown: p.Markdown, IsInlinePicture: !d.Anchored);
@@ -958,6 +968,17 @@ public static partial class DocxReader
                 }
             }
         }
+    }
+
+    private static int Occurrences(string text, string part)
+    {
+        var count = 0;
+        for (var at = text.IndexOf(part, StringComparison.Ordinal); at >= 0; at = text.IndexOf(part, at + part.Length, StringComparison.Ordinal))
+        {
+            count++;
+        }
+
+        return count;
     }
 
     // A chart (its picture, then its values) or a SmartArt diagram, as blocks of their own.
@@ -1030,12 +1051,16 @@ public static partial class DocxReader
         context.PictureDrawings.Clear();
         context.PictureOccurrences.Clear();
         context.CropsOnInlinePicture = false;
+        context.CoveredCopies.Clear();
+        var all = paragraph.Descendants<Drawing>().Skip(1).Any() || context.Pictures is { CutShapes: true }
+            ? ShapeExtractor.Drawings(paragraph) : [];
+        context.CoveredCopies.UnionWith(ShapeExtractor.CoveredCopies(all));
         if (context.Pictures is not { CutShapes: true } collector)
         {
             return [];
         }
 
-        var drawings = ShapeExtractor.Drawings(paragraph);
+        var drawings = all.Where(d => !context.CoveredCopies.Contains(d.Element)).ToList();
         var crops = boxes.Count > 0 ? CropGroups(drawings, collector.GroupShapes) : [];
         if (crops.Count == 0 && collector.GroupShapes && context.CellDepth == 0 && MarksOnInlinePicture(drawings) is { Count: > 0 } marks)
         {

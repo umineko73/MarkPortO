@@ -814,6 +814,37 @@ public class DocxShapeCropTests
         }
     }
 
+    /// <summary>The same screenshot pasted twice, the second a little across and down from the first: one picture of both, as the
+    /// page shows them. (Both have the same Markdown, so each must be replaced in its own place.)</summary>
+    [LibreOfficeTheory]
+    [InlineData(32, 9)]
+    [InlineData(1.6, 2.9)] // so near that the PDF does not tell which is which
+    public async Task TheSamePictureTwice_LaidOverEachOther_IsOnePicture(double dx, double dy)
+    {
+        using var dir = new TempDir();
+        var source = dir.Combine("in", "twice.docx");
+        DocxFactory.CreateWithShapes(source, [new DocPage(["text", "END"],
+            [DocShape.InParagraph("picture", 0.6, 0.3, 0, 10), DocShape.InParagraph("picture", 0.6, 0.3, dx, 10 + dy)])]);
+        using (var document = WordprocessingDocument.Open(source, true))
+        {
+            var blips = document.MainDocumentPart!.Document!.Body!.Descendants<DocumentFormat.OpenXml.Drawing.Blip>().ToList();
+            blips[1].Embed = blips[0].Embed!.Value; // the same picture
+            document.MainDocumentPart.Document.Save();
+        }
+
+        var options = Options();
+        options.ExtractShapes = true;
+        options.ExtractPictures = true;
+        options.GroupNearShapes = true;
+        var result = await RunAsync(dir, Request(dir.Combine("out"), options, source));
+        var output = Assert.Single(result.Documents).OutputFolder;
+        var markdown = File.ReadAllText(Path.Combine(output, "twice.md"));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(markdown, @"<img src=""pictures/"));
+        var file = Assert.Single(Directory.GetFiles(Path.Combine(output, PictureFiles.Folder)));
+        using var image = new System.Drawing.Bitmap(file);
+        Assert.True(image.Width * 72.0 / options.Dpi >= 0.6 * PageWidthPoints + dx - 1); // both, not one of them
+    }
+
     /// <summary>A screenshot with a dialog laid over it, and no shape: one picture, on its own page. The dialog
     /// is also on the page before at the same size and across, so only the screenshot tells its page.</summary>
     [LibreOfficeTheory]

@@ -25,8 +25,8 @@ internal sealed partial class DocxCropPlacer
 {
     private ShapeArea? FindPicture(DocxCrop picture, int[] pages)
     {
-        if (ChoosePicture(pages, picture.Width, picture.Height, _ => picture.Left,
-                picture.FollowsParagraph ? null : picture.Top) is not { } match
+        if ((ChoosePicture(pages, picture.Width, picture.Height, _ => picture.Left,
+                picture.FollowsParagraph ? null : picture.Top) ?? ChooseAmongLaidOver(picture, pages)) is not { } match
             || PageOf(match.Page) is not { } on)
         {
             return null;
@@ -35,6 +35,51 @@ internal sealed partial class DocxCropPlacer
         return ShapeAreas.Of(match.Box.Left, match.Box.Top, match.Box.Right - match.Box.Left, match.Box.Bottom - match.Box.Top,
             0, ShapeAreas.SheetRoomPoints, on.Width, on.Height, match.Page);
     }
+
+    /// <summary>The part of the smaller of two pictures of the same size that they must share to be laid over each other.</summary>
+    private const double MinLaidOverShare = 0.5;
+
+    // Pictures of the same size laid over each other (the same screenshot pasted twice, a little off): which is which does not matter,
+    // as they are cut out as one. Each takes the one nearest to its place across that another picture has not taken.
+    private (int Page, DrawnBox Box)? ChooseAmongLaidOver(DocxCrop picture, int[] numbers)
+    {
+        if (pdf is null)
+        {
+            return null;
+        }
+
+        var found = numbers.SelectMany(n => PageOf(n) is { } page
+            ? SafeBoxes(() => PdfShapeSnap.PictureBoxes(pdf.GetPage(n), picture.Width, picture.Height, picture.Left,
+                picture.FollowsParagraph ? null : picture.Top, exact: true)).Select(box => (Page: n, Box: box))
+            : []).ToList();
+        if (found.Count < 2 || found.Select(f => f.Page).Distinct().Count() > 1
+            || !found.All(a => found.All(b => Shared(a.Box, b.Box) >= MinLaidOverShare)))
+        {
+            return null;
+        }
+
+        var page = found[0].Page;
+        var taken = _imagePlaces.Values.OfType<ShapeArea>().Where(a => a.Page == page).ToList();
+        var width = PageOf(page)!.Value.Width;
+        var free = found.Where(f => !taken.Any(t => SameBox(t, f.Box, PageOf(page)!.Value))).ToList();
+        return (free.Count > 0 ? free : found)
+            .OrderBy(f => picture.Left is { } left ? Math.Abs(f.Box.Left - left * width) : 0).First();
+    }
+
+    // The part of the first box that the second covers.
+    private static double Shared(DrawnBox a, DrawnBox b)
+    {
+        var across = Math.Min(a.Right, b.Right) - Math.Max(a.Left, b.Left);
+        var down = Math.Min(a.Bottom, b.Bottom) - Math.Max(a.Top, b.Top);
+        var area = (a.Right - a.Left) * (a.Bottom - a.Top);
+        return across <= 0 || down <= 0 || area <= 0 ? 0 : across * down / area;
+    }
+
+    // A place found before is this box (as FindPicture makes a place of a box).
+    private static bool SameBox(ShapeArea area, DrawnBox box, (double Width, double Height, IReadOnlyList<DrawnBox> Drawn, PdfTextPlace Text) on) =>
+        ShapeAreas.Of(box.Left, box.Top, box.Right - box.Left, box.Bottom - box.Top, 0, ShapeAreas.SheetRoomPoints, on.Width, on.Height,
+            area.Page) is { } made
+        && Math.Abs(made.Left - area.Left) < 1e-9 && Math.Abs(made.Top - area.Top) < 1e-9;
 
     // Pictures of the same size, one below the other: the one between the texts around its paragraph.
     private ShapeArea? FindBetweenTexts(DocxShapes shapes, DocxCrop picture, int[] numbers)
