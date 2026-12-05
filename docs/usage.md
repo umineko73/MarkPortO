@@ -26,7 +26,7 @@ For each document, the output folder gets a Markdown file and page images (a PNG
 | Preset | For | Main settings |
 |---|---|---|
 | For reading (`human`) | Reading and writing in Markdown | bold and italic written, no page images, no description at the top |
-| For RAG (`rag`) | Documents read by an LLM or RAG | no bold and italic, page images as comments, the description at the top, the chunks for RAG |
+| For RAG (`rag`) | Documents read by an LLM or RAG | no bold and italic, page images as comments, the description at the top, the chunks for RAG, charts as their values only |
 
 - Both save the pictures and shapes, use **Add to the text** in Step3, use the tables of the extracted text, and leave out repeated tables.
 - Step3 is turned on only when a VLM connection is chosen.
@@ -45,7 +45,7 @@ The **Conditions** have a part that folds (**Kinds of file and options**: set on
 | 〃 | Extractor | Built-in, or an external command (shown when one is registered) |
 | 〃 | Extraction options | The range of an Excel sheet, a file for each sheet, and so on |
 | 〃 | Details of the steps | Step1: engine, DPI, bold and italic. Step2: how the page image is written. Step3: separate file, tables, repeated tables. Markdown: "About this Markdown", chunks for RAG |
-| Rows of the steps | Step1 | Save the pictures, cut out the shapes, group nearby shapes |
+| Rows of the steps | Step1 | Save the pictures, cut out the shapes, group nearby shapes, charts as pictures |
 | 〃 | Step2 | Put the page images in the Markdown |
 | 〃 | Step3 | Read with the VLM (a model that reads images), its use, the connection, the prompts, the page range |
 
@@ -150,6 +150,7 @@ Figure 1. Response time by month
 - **Group nearby shapes** cuts out nearby shapes and pictures as one picture.
   - Those within 24 points up and down (`input.shapeGroupGapPoints` in `settings.json`), or on the same row.
   - Pictures laid over each other, and frames or numbers over a picture, become one picture too.
+- **Charts as pictures** cuts out a chart of Word as a figure, before the table of its values. Off, only the table of its values is written. For RAG the values are enough, so it is off in For RAG.
   - By slide in PowerPoint, by page in Word, by sheet in Excel.
 - The instruction for figures is in the **Figures** tab of the prompt settings (one for every kind of file).
 
@@ -341,6 +342,7 @@ markporto-cli check-connection --settings settings.json
 | `--pictures on\|off` | Save the pictures of the document in `pictures/`. On for reading figures with **Add to the text** |
 | `--shapes on\|off` | Cut the shapes out of the page image (default off) |
 | `--group-shapes on\|off` | With `--shapes on`: cut out nearby shapes and pictures as one picture (default on) |
+| `--chart-pictures on\|off` | With `--shapes on`: cut out a chart of Word as a figure; off writes only its values (default on, off with `--preset rag`) |
 | `--extractor-docx\|xlsx\|pptx\|pdf <name>` | The extractor for that kind (`builtin` is the built-in one) |
 
 **Step2 and Step3**

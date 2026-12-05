@@ -223,6 +223,8 @@ public class ConversionPresetTests
         Assert.True(rag.StructureNote);
         Assert.False(human.Chunks);
         Assert.True(rag.Chunks);
+        Assert.True(human.ChartPictures); // for reading, a chart is a picture too
+        Assert.False(rag.ChartPictures); // for RAG, its values are enough
 
         // What they share.
         foreach (var preset in new[] { human, rag })
@@ -470,6 +472,7 @@ public class ConversionPresetTests
         Assert.Equal(200, preset.Dpi);
         Assert.True(preset.StructureNote);
         Assert.True(preset.GroupNearShapes);
+        Assert.True(preset.ChartPictures); // saved before the setting: as before
         Assert.Equal(Step3Mode.Supplement, preset.Step3Mode);
         Assert.Equal(PageImageStyle.Reference, preset.PageImage);
         Assert.Equal(string.Empty, preset.PromptNames.Docx);
@@ -498,6 +501,7 @@ public class ConversionPresetTests
         ["extract pictures"] = s => s.Input.ExtractPictures = !s.Input.ExtractPictures,
         ["extract shapes"] = s => s.Input.ExtractShapes = !s.Input.ExtractShapes,
         ["group near shapes"] = s => s.Input.GroupNearShapes = !s.Input.GroupNearShapes,
+        ["chart pictures"] = s => s.Input.ChartPictures = !s.Input.ChartPictures,
         ["dpi"] = s => s.Images.Dpi = 96,
         ["step2"] = s => s.Steps.Step2 = !s.Steps.Step2,
         ["page image"] = s => s.Steps.PageImage = PageImageStyle.Image,

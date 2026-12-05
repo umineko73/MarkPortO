@@ -988,7 +988,7 @@ public static partial class DocxReader
     private static void AddFigure(DocxFigure figure, DocxShapes host, Context context, List<DocxBlock> blocks)
     {
         var values = New(BlockKind.Paragraph, figure.Markdown, figure.SearchText) with { Floating = true, TableRow = host.Row };
-        if (figure.Chart is { } chart && context.Pictures is { CutShapes: true } collector
+        if (figure.Chart is { } chart && context.Pictures is { CutShapes: true, ChartPictures: true } collector
             && figure.Drawing.ChildElements.FirstOrDefault(e => e.LocalName is "inline" or "anchor") is { } placement
             && ExtentPoints(placement) is { } size
             && Math.Min(size.Width, size.Height) >= PictureCollector.MinShapeSidePoints)

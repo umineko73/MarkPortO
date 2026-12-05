@@ -87,6 +87,17 @@ public class DocxChartTests
         Assert.True(chart.Picture.IsChartPicture);
     }
 
+    /// <summary>Without chart pictures (for RAG), a chart is only its values, also when shapes are cut out.</summary>
+    [Fact]
+    public void WithoutChartPictures_AChartIsOnlyItsValues()
+    {
+        var content = ReadTable(new PictureCollector(cutShapes: true, chartPictures: false));
+
+        Assert.Empty(content.Charts);
+        Assert.DoesNotContain(content.Blocks, b => b.Block.IsChartPicture);
+        Assert.Contains(content.Blocks, b => b.Block.Markdown.Contains("Tokyo", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("<c:title><c:overlay val=\"0\"/></c:title><c:autoTitleDeleted val=\"0\"/>", "Tokyo")]
     [InlineData("<c:title><c:overlay val=\"0\"/></c:title>", "Tokyo")]

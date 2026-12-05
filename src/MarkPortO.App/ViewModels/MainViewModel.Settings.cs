@@ -190,6 +190,17 @@ public sealed partial class MainViewModel
         }
     }
 
+    /// <summary>Write a chart as a picture before its values (Word); off, only the values (enough for RAG).</summary>
+    public bool ChartPictures
+    {
+        get => _store.Current.Input.ChartPictures;
+        set
+        {
+            _store.Update(s => s.Input.ChartPictures = value);
+            Raise();
+        }
+    }
+
     public bool IncludeHiddenSheets
     {
         get => _store.Current.Input.IncludeHiddenSheets;

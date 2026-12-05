@@ -138,6 +138,14 @@ public class CliParsingTests
     }
 
     [Fact]
+    public void ChartPictures_IsOnByDefault_AndCanBeTurnedOff()
+    {
+        Assert.True(Resolved(new ConvertArgs(), FromFile()).Input.ChartPictures);
+        Assert.False(Resolved(new ConvertArgs { ChartPictures = "off" }, FromFile()).Input.ChartPictures);
+        Assert.True(Resolved(new ConvertArgs { ChartPictures = "on" }, FromFile(s => s.Input.ChartPictures = false)).Input.ChartPictures);
+    }
+
+    [Fact]
     public void GroupShapes_IsOnByDefault_AndCanBeTurnedOff()
     {
         Assert.True(Resolved(new ConvertArgs(), FromFile()).Input.GroupNearShapes);

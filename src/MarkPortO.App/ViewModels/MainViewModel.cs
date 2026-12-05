@@ -113,7 +113,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             if (e.PropertyName is nameof(Recurse) or nameof(FolderLayoutIndex) or nameof(TypeDocx)
                 or nameof(TypeXlsx) or nameof(TypePptx) or nameof(TypePdf)
                 or nameof(SelectedEngine) or nameof(DpiText) or nameof(Emphasis) or nameof(ExtractPictures)
-                    or nameof(ExtractShapes) or nameof(GroupNearShapes)
+                    or nameof(ExtractShapes) or nameof(GroupNearShapes) or nameof(ChartPictures)
                 or nameof(ExtractorDocx) or nameof(ExtractorXlsx) or nameof(ExtractorPptx) or nameof(ExtractorPdf)
                 or nameof(IncludeHiddenSheets) or nameof(IncludeHiddenSlides) or nameof(IncludeOffSlideText) or nameof(UsePdfText)
                 or nameof(ExcelColumns) or nameof(ExcelSheet) or nameof(ExcelPrintArea)

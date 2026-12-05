@@ -54,6 +54,9 @@ public sealed record ConvertArgs
 
     public string? GroupShapes { get; init; }
 
+    /// <summary>on / off: write a chart of a docx as a picture before its values.</summary>
+    public string? ChartPictures { get; init; }
+
     public string? Engine { get; init; }
 
     public int? Dpi { get; init; }
@@ -273,6 +276,7 @@ public static class ConvertArgsResolver
         ApplyOnOff("--pictures", args.Pictures, value => settings.Input.ExtractPictures = value, errors);
         ApplyOnOff("--shapes", args.Shapes, value => settings.Input.ExtractShapes = value, errors);
         ApplyOnOff("--group-shapes", args.GroupShapes, value => settings.Input.GroupNearShapes = value, errors);
+        ApplyOnOff("--chart-pictures", args.ChartPictures, value => settings.Input.ChartPictures = value, errors);
         ApplyOnOff("--step2", args.Step2, value => settings.Steps.Step2 = value, errors);
         ApplyOnOff("--step3", args.Step3, value => settings.Steps.Step3 = value, errors);
         ApplyOnOff("--vlm-separate", args.VlmSeparate, value => settings.Steps.VlmSeparate = value, errors);

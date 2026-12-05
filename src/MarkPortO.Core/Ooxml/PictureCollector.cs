@@ -60,8 +60,9 @@ public sealed record ShapeArea(double Left, double Top, double Width, double Hei
 /// <param name="groupShapes">Shapes and pictures that belong together are cut out as one picture; off, each shape is cut out alone.</param>
 /// <param name="groupGapPoints">How near shapes and pictures of a slide are, in points, to be cut out together
 /// (<see cref="GroupGapPoints"/>).</param>
+/// <param name="chartPictures">A chart is cut out as a picture, before its values (Word); off, only its values are written.</param>
 public sealed class PictureCollector(int dpi = 150, bool savePictures = true, bool cutShapes = false,
-    bool groupShapes = true, double groupGapPoints = PictureCollector.DefaultGroupGapPoints)
+    bool groupShapes = true, double groupGapPoints = PictureCollector.DefaultGroupGapPoints, bool chartPictures = true)
 {
     /// <summary>The default of <see cref="GroupGapPoints"/>: a third of an inch.</summary>
     public const double DefaultGroupGapPoints = 24;
@@ -89,6 +90,9 @@ public sealed class PictureCollector(int dpi = 150, bool savePictures = true, bo
 
     /// <summary>Shapes and pictures that belong together are cut out as one picture.</summary>
     public bool GroupShapes { get; } = groupShapes;
+
+    /// <summary>A chart is cut out as a picture, before its values (with <see cref="CutShapes"/>).</summary>
+    public bool ChartPictures { get; } = chartPictures;
 
     /// <summary>The mark of a drawn shape that is cut out of the page image (FR-136); <paramref name="area"/> can be set later (a shape of
     /// a sheet).</summary>

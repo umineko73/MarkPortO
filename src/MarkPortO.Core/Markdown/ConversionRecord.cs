@@ -253,6 +253,7 @@ public static class ConversionRecord
         w.WriteBoolean("extractPictures", o.ExtractPictures && document.ExtractPictures); // the condition, not the folder of cut-out shapes
         w.WriteBoolean("extractShapes", o.ExtractShapes);
         w.WriteBoolean("groupNearShapes", o.GroupNearShapes);
+        w.WriteBoolean("chartPictures", o.ChartPictures);
         w.WriteNumber("shapeGroupGapPoints", o.ShapeGroupGapPoints);
         w.WriteBoolean("emphasis", o.Emphasis);
         w.WriteBoolean("usePdfText", o.UsePdfText);

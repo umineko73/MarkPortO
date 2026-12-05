@@ -381,6 +381,12 @@ public sealed class InputSettings
     public bool GroupNearShapes { get; set; } = true;
 
     /// <summary>
+    /// Write a chart as a picture cut out of the page image, before the table of its values (Word). Off: only the values, which is
+    /// enough for retrieval (RAG). Used when shapes are cut out (<see cref="ExtractShapes"/>).
+    /// </summary>
+    public bool ChartPictures { get; set; } = true;
+
+    /// <summary>
     /// How near (in points, up and down) the shapes and pictures of a slide, and the drawings of a Word page, are to be cut out as one
     /// picture with
     /// <see cref="GroupNearShapes"/> (on the same row, however far apart across). Only in

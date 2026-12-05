@@ -363,6 +363,9 @@ public sealed class OptionsSnapshot
     /// <summary>Cut nearby shapes and pictures together (Word and PowerPoint). A job from before this setting did.</summary>
     public bool GroupNearShapes { get; set; } = true;
 
+    /// <summary>Write a chart as a picture before its values (Word). A job from before this setting did.</summary>
+    public bool ChartPictures { get; set; } = true;
+
     /// <summary>How near the shapes of a slide are, in points, to be cut out together
     /// (<see cref="Settings.InputSettings.ShapeGroupGapPoints"/>).</summary>
     public double ShapeGroupGapPoints

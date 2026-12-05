@@ -43,6 +43,9 @@ public sealed class ConversionPreset
 
     public bool GroupNearShapes { get; set; } = true;
 
+    /// <summary>Write a chart as a picture before its values (a preset saved before this setting did).</summary>
+    public bool ChartPictures { get; set; } = true;
+
     public int Dpi { get; set; } = SettingsLimits.DefaultDpi;
 
     public bool Step2 { get; set; }
@@ -78,6 +81,7 @@ public sealed class ConversionPreset
             ExtractPictures = true,
             ExtractShapes = true,
             GroupNearShapes = true,
+            ChartPictures = true,
             Dpi = 150,
             Step2 = false,
             PageImage = PageImageStyle.Reference,
@@ -96,6 +100,7 @@ public sealed class ConversionPreset
             ExtractPictures = true,
             ExtractShapes = true,
             GroupNearShapes = true,
+            ChartPictures = false, // the values of a chart are enough for retrieval
             Dpi = 150,
             Step2 = true,
             PageImage = PageImageStyle.Reference,
@@ -136,6 +141,7 @@ public sealed class ConversionPreset
         ExtractPictures = settings.Input.ExtractPictures,
         ExtractShapes = settings.Input.ExtractShapes,
         GroupNearShapes = settings.Input.GroupNearShapes,
+        ChartPictures = settings.Input.ChartPictures,
         Dpi = settings.Images.Dpi,
         Step2 = settings.Steps.Step2,
         PageImage = settings.Steps.PageImage,
@@ -163,6 +169,7 @@ public sealed class ConversionPreset
         settings.Input.ExtractPictures = ExtractPictures;
         settings.Input.ExtractShapes = ExtractShapes;
         settings.Input.GroupNearShapes = GroupNearShapes;
+        settings.Input.ChartPictures = ChartPictures;
         settings.Images.Dpi = Dpi;
         settings.Steps.Step2 = Step2;
         settings.Steps.PageImage = PageImage;
@@ -200,7 +207,7 @@ public sealed class ConversionPreset
         }
 
         return Emphasis == now.Emphasis && ExtractPictures == now.ExtractPictures && ExtractShapes == now.ExtractShapes
-            && GroupNearShapes == now.GroupNearShapes
+            && GroupNearShapes == now.GroupNearShapes && ChartPictures == now.ChartPictures
             && Dpi == now.Dpi && Step2 == now.Step2 && PageImage == now.PageImage && Step3For(settings) == now.Step3
                 && Step3Mode == now.Step3Mode
             && VlmSeparate == now.VlmSeparate && Step1Tables == now.Step1Tables && DropRepeatedTables == now.DropRepeatedTables

@@ -56,6 +56,9 @@ public sealed class ConditionSet
 
     public bool GroupNearShapes { get; set; } = true;
 
+    /// <summary><see cref="InputSettings.ChartPictures"/> (a set saved before it was one of the conditions has the default).</summary>
+    public bool ChartPictures { get; set; } = true;
+
     /// <summary><see cref="InputSettings.ShapeGroupGapPoints"/> (a set saved before it was one of the conditions has the
     /// default).</summary>
     public double ShapeGroupGapPoints
@@ -113,6 +116,7 @@ public sealed class ConditionSet
         ExtractPictures = settings.Input.ExtractPictures,
         ExtractShapes = settings.Input.ExtractShapes,
         GroupNearShapes = settings.Input.GroupNearShapes,
+        ChartPictures = settings.Input.ChartPictures,
         ShapeGroupGapPoints = settings.Input.ShapeGroupGapPoints,
         Step2 = settings.Steps.Step2,
         PageImage = settings.Steps.PageImage,
@@ -160,6 +164,7 @@ public sealed class ConditionSet
             ExtractPictures = o.ExtractPictures,
             ExtractShapes = o.ExtractShapes,
             GroupNearShapes = o.GroupNearShapes,
+            ChartPictures = o.ChartPictures,
             ShapeGroupGapPoints = o.ShapeGroupGapPoints,
             Step2 = document.Step2 != StepStatus.NotApplicable,
             PageImage = document.PageImage,
@@ -205,6 +210,7 @@ public sealed class ConditionSet
         settings.Input.ExtractPictures = ExtractPictures;
         settings.Input.ExtractShapes = ExtractShapes;
         settings.Input.GroupNearShapes = GroupNearShapes;
+        settings.Input.ChartPictures = ChartPictures;
         settings.Input.ShapeGroupGapPoints = ShapeGroupGapPoints;
         settings.Steps.Step2 = Step2;
         settings.Steps.PageImage = PageImage;
@@ -275,7 +281,8 @@ public sealed class ConditionSet
                 || IncludeOffSlideText != other.IncludeOffSlideText
             || Emphasis != other.Emphasis || UsePdfText != other.UsePdfText || ExtractPictures != other.ExtractPictures
                 || ExtractShapes != other.ExtractShapes
-            || GroupNearShapes != other.GroupNearShapes || ShapeGroupGapPoints != other.ShapeGroupGapPoints,
+            || GroupNearShapes != other.GroupNearShapes || ShapeGroupGapPoints != other.ShapeGroupGapPoints
+                || ChartPictures != other.ChartPictures,
             Loc.T("Options of Step1"));
         Add(Step2 != other.Step2, "Step2 " + OnOff(Step2));
         Add(Step2 && other.Step2 && PageImage != other.PageImage, Loc.T("Page image {0}", PageImage));

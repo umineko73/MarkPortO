@@ -84,6 +84,7 @@ public sealed class ConvertRequest
         ExtractPictures = settings.Input.ExtractPictures,
         ExtractShapes = settings.Input.ExtractShapes,
         GroupNearShapes = settings.Input.GroupNearShapes,
+        ChartPictures = settings.Input.ChartPictures,
         ShapeGroupGapPoints = settings.Input.ShapeGroupGapPoints,
         Engine = settings.Engine.Kind,
         Step2 = settings.Steps.Step2,

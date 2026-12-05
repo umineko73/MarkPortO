@@ -116,6 +116,12 @@ public static class CliApp
                 + "those of a Word page and the shapes of an Excel sheet in the same way (in Word also those of several paragraphs), out "
                 + "as one picture (default: the settings file, on). Used with --shapes on."
         };
+        var chartPictures = new Option<string?>("--chart-pictures")
+        {
+            Description = "on or off: write a chart of a Word file as a picture cut out of the page image, before the table of its values; "
+                + "off writes only the values, which is enough for RAG (default: the settings file, on; the preset rag turns it off). "
+                + "Used with --shapes on."
+        };
         var engine = new Option<string?>("--engine") { Description = "office or libreoffice." };
         var dpi = new Option<int?>("--dpi") { Description = "Resolution of the page images (72-600)." };
         var excelRange = new Option<string?>("--excel-range")
@@ -233,7 +239,7 @@ public static class CliApp
             settings, output, types, recurse, noRecurse, includeHidden, noIncludeHidden,
             includeHiddenSheets, noIncludeHiddenSheets, includeHiddenSlides, noIncludeHiddenSlides,
             includeOffSlide, noIncludeOffSlide, emphasis, noEmphasis, pdfText, pictures, shapes,
-            groupShapes, engine, dpi, excelRange, step2, step3, vlmSeparate,
+            groupShapes, chartPictures, engine, dpi, excelRange, step2, step3, vlmSeparate,
             pages, step1Tables, pageImage, dropRepeated, step3Mode, preset, structureNote, chunks,
             folderLayout, excelPerSheet, prompt, promptDocx, promptXlsx, promptPptx, promptPdf, extractorDocx, extractorXlsx,
             extractorPptx, extractorPdf, connection, maxPages, maxCost, parallel, resume, job, retryFailed, changedOnly,
@@ -262,6 +268,7 @@ public static class CliApp
                 Pictures = parse.GetValue(pictures),
                 Shapes = parse.GetValue(shapes),
                 GroupShapes = parse.GetValue(groupShapes),
+                ChartPictures = parse.GetValue(chartPictures),
                 Engine = parse.GetValue(engine),
                 Dpi = parse.GetValue(dpi),
                 ExcelRange = parse.GetValue(excelRange),
