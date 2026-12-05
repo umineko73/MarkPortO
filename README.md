@@ -3,7 +3,7 @@
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 ![Platform: Windows 11](https://img.shields.io/badge/platform-Windows%2011-0078D4.svg)
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4.svg)
-![Version](https://img.shields.io/badge/version-0.4.13-2ea44f.svg)
+![Version](https://img.shields.io/badge/version-0.4.14-2ea44f.svg)
 
 **English** | [日本語](README.ja.md)
 
@@ -17,6 +17,7 @@ You can check the result side by side with the original page images, and make ch
 - **Markdown conversion**: headings, tables, lists, code, equations and pictures are read straight from the Office files.
 - **Preview**: the original page image and the result side by side.
 - **Diagram extraction**: diagrams drawn with shapes are saved as pictures. With nearby shape grouping enabled, shapes overlaid on a Word picture are saved together with the picture.
+- **Charts**: a chart of Word, Excel or PowerPoint is written as a table of the values saved in the file. A chart of Word can also be cut out as a picture, before the table (off in the RAG preset).
 - **VLM integration** (optional): a VLM (vision-language model) describes figures and charts. Scanned pages are read whole.
 - **RAG support**: chunks (JSON Lines) with their headings and pages. The bundled MCP server lets Claude Code and similar tools search them.
 - **Batch conversion**: convert a folder at once, and resume a conversion that stopped.

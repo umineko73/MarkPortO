@@ -3,7 +3,7 @@
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 ![Platform: Windows 11](https://img.shields.io/badge/platform-Windows%2011-0078D4.svg)
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4.svg)
-![Version](https://img.shields.io/badge/version-0.4.13-2ea44f.svg)
+![Version](https://img.shields.io/badge/version-0.4.14-2ea44f.svg)
 
 [English](README.md) | **日本語**
 
@@ -17,6 +17,7 @@ Word・Excel・PowerPoint・PDF を Markdown に変換する Windows アプリ�
 - **Markdown変換**：見出し・表・箇条書き・コード・数式・図を、Office のファイルから直接読み取ります。
 - **プレビュー**：元のページ画像と変換結果を並べて確認できます。
 - **図の画像抽出**：図形で描いた図を、画像として切り出します。「近くの図形をまとめる」がオンなら、Wordの画像に重ねた図形も一緒に切り出します。
+- **グラフ**：Word・Excel・PowerPoint のグラフを、ファイルに保存された数値の表で書きます。Word のグラフは、画像にして表の前に置くこともできます（「RAG用」ではオフ）。
 - **VLM連携**（任意）：VLM（画像認識対応 LLM）で、図やグラフの中身を書き足します。スキャンしたページは全体を読み取ります。
 - **RAG対応**：見出しとページの付いたチャンク（JSON Lines）を書きます。同梱の MCP サーバーで、Claude Code などから検索できます。
 - **一括変換**：フォルダごとに変換できます。中断しても、続きから再開できます。

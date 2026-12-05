@@ -150,8 +150,8 @@ Figure 1. Response time by month
 - **Group nearby shapes** cuts out nearby shapes and pictures as one picture.
   - Those within 24 points up and down (`input.shapeGroupGapPoints` in `settings.json`), or on the same row.
   - Pictures laid over each other, and frames or numbers over a picture, become one picture too.
-- **Charts as pictures** cuts out a chart of Word as a figure, before the table of its values. Off, only the table of its values is written. For RAG the values are enough, so it is off in For RAG.
   - By slide in PowerPoint, by page in Word, by sheet in Excel.
+- **Charts as pictures** cuts out a chart of Word as a figure, before the table of its values. Off, only the table of its values is written. For RAG the values are enough, so it is off in For RAG. See [Charts](#charts).
 - The instruction for figures is in the **Figures** tab of the prompt settings (one for every kind of file).
 
 #### Tables and repeated tables
@@ -511,6 +511,30 @@ out/report/
 - **Deleted pages**: a page that a drawn "×" covers nearly whole (70% each way, 60% in Word) is written only as `> **[Deleted page]**`.
   - The "×" is one multiply shape, or two crossing diagonal lines.
   - A "×" of text, a small one or a freehand one is not taken.
+
+### Charts
+
+A chart of Word, Excel or PowerPoint is written as a heading and a table of its values. With **Charts as pictures** (Word), the chart cut out of the page image comes before them.
+
+```markdown
+![](pictures/page-003-1.png)
+
+#### Chart: Sales by year (bar)
+
+|  | Tokyo | Osaka |
+| --- | --- | --- |
+| 2024 | 120 | 80 |
+| 2025 | 150 | 95 |
+```
+
+- The heading has the title and the kind of the chart (`bar`, `line`, `pie` and so on; `bar+line` for a combined chart). A chart without a title is `(untitled)`; a chart of one series with an automatic title has the name of the series.
+- The rows are the categories, the columns the series. The values are those saved in the file (as the chart was last drawn), with their number format.
+- Where it is written:
+  - Word: after the paragraph of the chart. A chart in a table cell comes after the table.
+  - Excel: after the cells of the sheet.
+  - PowerPoint: after the text of the slide, before the speaker notes.
+- The picture of a Word chart is cut out when **Cut out the shapes** and **Charts as pictures** are on and the chart is found in the PDF. A chart smaller than half an inch is not cut out.
+- The VLM (Step3) does not read a chart whose values are written: the values in the table are exact.
 
 ### The record of the conversion (`conversion.json`)
 
