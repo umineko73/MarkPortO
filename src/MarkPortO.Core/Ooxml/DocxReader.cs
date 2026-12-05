@@ -203,6 +203,7 @@ public static partial class DocxReader
 
             var (pageWidth, pageHeight) = PageSizeEmu(body);
             var context = new Context(main, emphasis) { Pictures = pictures, PageWidth = pageWidth, PageHeight = pageHeight };
+            RemoveHiddenText(main, context);
             var blocks = new List<DocxBlock>();
             var shapes = new List<DocxShapes>();
             var code = new List<string>();
@@ -357,6 +358,10 @@ public static partial class DocxReader
         }
 
         public bool IsItalic(Run run, Paragraph paragraph) => Lookup(run, paragraph, e => e?.GetFirstChild<Italic>());
+
+        /// <summary>Hidden text (w:vanish): its own setting, else that of its character style or of the style of its paragraph.</summary>
+        public bool IsHidden(Run run) =>
+            run.Ancestors<Paragraph>().FirstOrDefault() is { } paragraph && Lookup(run, paragraph, e => e?.GetFirstChild<Vanish>());
 
         /// <summary>The run's own setting, else that of its character style, else that of the style of its paragraph (each with the styles
         /// it is based on).</summary>
@@ -760,23 +765,8 @@ public static partial class DocxReader
             return ListIndents.Count - 1;
         }
 
-        public bool IsBullet(NumberingProperties numbering)
-        {
-            var numberId = numbering.NumberingId?.Val?.Value;
-            var level = numbering.NumberingLevelReference?.Val?.Value ?? 0;
-            var part = main.NumberingDefinitionsPart?.Numbering;
-            if (numberId is null || part is null)
-            {
-                return true;
-            }
-
-            var instance = part.Elements<NumberingInstance>().FirstOrDefault(n => n.NumberID?.Value == numberId);
-            var abstractId = instance?.AbstractNumId?.Val?.Value;
-            var abstractNum = part.Elements<AbstractNum>().FirstOrDefault(a => a.AbstractNumberId?.Value == abstractId);
-            var levelDefinition = abstractNum?.Elements<Level>().FirstOrDefault(l => l.LevelIndex?.Value == level);
-            var format = levelDefinition?.NumberingFormat?.Val?.Value;
-            return format is null || format == NumberFormatValues.Bullet;
-        }
+        public bool IsBullet(NumberingProperties numbering) =>
+            Numbering.IsBullet(numbering.NumberingId?.Val?.Value, numbering.NumberingLevelReference?.Val?.Value ?? 0);
 
         private static Dictionary<string, (int? HeadingLevel, bool IsTitle)> BuildStyleMap(MainDocumentPart main)
         {
@@ -835,6 +825,23 @@ public static partial class DocxReader
         }
     }
 
+    /// <summary>
+    /// Takes the hidden text (w:vanish) out of the body, the notes and the comments as they are read (the file is not changed): Word
+    /// neither shows nor prints it, so it is not written, and the text that is looked for in the PDF does not have it either.
+    /// </summary>
+    private static void RemoveHiddenText(MainDocumentPart main, Context context)
+    {
+        OpenXmlElement?[] roots = [main.Document?.Body, main.FootnotesPart?.Footnotes, main.EndnotesPart?.Endnotes,
+            main.WordprocessingCommentsPart?.Comments];
+        foreach (var root in roots.OfType<OpenXmlElement>())
+        {
+            foreach (var run in root.Descendants<Run>().Where(context.IsHidden).ToList())
+            {
+                run.Remove();
+            }
+        }
+    }
+
     private static (double Width, double Height) PageSizeEmu(Body body)
     {
         var size = body.Elements<SectionProperties>().LastOrDefault()?.GetFirstChild<PageSize>();
@@ -882,9 +889,11 @@ public static partial class DocxReader
                 var numbered = !context.IsBullet(numbering);
 
                 // A number is kept when Markdown can show it (1. 2.), so that a list that goes on after another list goes on in the text
-                // too.
-                var marker = numbered ? (number is not null && Regex.IsMatch(number, @"^\d{1,4}\.$") ? number : "1.") : "-";
-                blocks.Add(New(BlockKind.ListItem, $"{new string(' ', depth * (numbered ? 3 : 2))}{marker} {escaped}", text));
+                // too. Another number (1-1., 1-1-①, (a), 第1条) is written after the marker as text, so that it is not lost.
+                var simple = number is not null && Regex.IsMatch(number, @"^\d{1,4}\.$");
+                var marker = numbered ? (simple ? number : "1.") : "-";
+                var content = numbered && !simple && number is not null ? MarkdownText.Escape(number + " ") + escaped : escaped;
+                blocks.Add(New(BlockKind.ListItem, $"{new string(' ', depth * (numbered ? 3 : 2))}{marker} {content}", text));
             }
             else
             {
