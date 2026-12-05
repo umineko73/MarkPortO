@@ -941,8 +941,11 @@ public static partial class DocxReader
                 var total = context.PictureOccurrences.Count(o => o.Markdown == p.Markdown);
                 var index = places.Count - total + seen[p.Markdown] - 1;
                 var block = index >= 0 && index < places.Count ? places[index] : places.LastOrDefault();
-                return new DocxCrop(string.Empty, block, null, d.Left / d.Page.Width,
-                    d.Width / d.Page.Width, d.Height / d.Page.Height, d.Top / d.Page.Height,
+
+                // The PDF has the picture without its effects (a shadow is a picture of its own there): it is found by that size.
+                var (l, t, r, b) = EffectsOf(d);
+                return new DocxCrop(string.Empty, block, null, (d.Left + l) / d.Page.Width,
+                    (d.Width - l - r) / d.Page.Width, (d.Height - t - b) / d.Page.Height, (d.Top + t) / d.Page.Height,
                     d.FollowsParagraph, OriginalMarkdown: p.Markdown, IsInlinePicture: !d.Anchored);
             }).ToList();
             shapes.Add(new DocxShapes(host, boxes, cut, text.Length > 0, text.Length > 0 ? text : null,
@@ -1229,9 +1232,7 @@ public static partial class DocxReader
             if (d.HasPicture && d.Boxes.Count == 0 && d.Element.Descendants().Count(e => e.LocalName == "pic") == 1)
             {
                 // A WordDrawing is with its effects; the picture in the PDF is not.
-                var effect = d.Element.Descendants<DocumentFormat.OpenXml.Drawing.Wordprocessing.EffectExtent>().FirstOrDefault();
-                double l = Math.Max(0, effect?.LeftEdge?.Value ?? 0), t = Math.Max(0, effect?.TopEdge?.Value ?? 0);
-                double r = Math.Max(0, effect?.RightEdge?.Value ?? 0), b = Math.Max(0, effect?.BottomEdge?.Value ?? 0);
+                var (l, t, r, b) = EffectsOf(d);
                 picture = ((d.Left!.Value - left + l) / page.Width, (d.Top - top + t) / page.Height,
                     (d.Width - l - r) / page.Width, (d.Height - t - b) / page.Height);
             }
@@ -1239,6 +1240,14 @@ public static partial class DocxReader
             return new DocxCropMember((d.Left!.Value - left) / page.Width, (d.Top - top) / page.Height,
                 d.Width / page.Width, d.Height / page.Height, picture, !IsBareText(d));
         })];
+    }
+
+    // What the effects of a drawing (a shadow, a glow, a thick line) add around it, in EMU: left, top, right, bottom.
+    private static (double Left, double Top, double Right, double Bottom) EffectsOf(WordDrawing drawing)
+    {
+        var effect = drawing.Element.Descendants<DocumentFormat.OpenXml.Drawing.Wordprocessing.EffectExtent>().FirstOrDefault();
+        return (Math.Max(0, effect?.LeftEdge?.Value ?? 0), Math.Max(0, effect?.TopEdge?.Value ?? 0),
+            Math.Max(0, effect?.RightEdge?.Value ?? 0), Math.Max(0, effect?.BottomEdge?.Value ?? 0));
     }
 
     // The drawings of a group that is placed on the page, each with its effects; null when one of them is turned (it is not in its box).
@@ -1393,8 +1402,9 @@ public static partial class DocxReader
             var marked = PictureCollector.Markdown(null, mark);
             cellText = cellText[..at] + marked + cellText[(at + markdown.Length)..];
             from = at + marked.Length;
-            pictures.Add(new DocxCrop(mark, null, null, null, drawing.Width / drawing.Page.Width, drawing.Height / drawing.Page.Height,
-                IsInlinePicture: true));
+            var (l, t, r, b) = EffectsOf(drawing); // the PDF has the picture without its effects
+            pictures.Add(new DocxCrop(mark, null, null, null, (drawing.Width - l - r) / drawing.Page.Width,
+                (drawing.Height - t - b) / drawing.Page.Height, IsInlinePicture: true));
         }
 
         return pictures;
