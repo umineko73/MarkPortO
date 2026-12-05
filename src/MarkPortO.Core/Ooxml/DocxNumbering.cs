@@ -352,7 +352,8 @@ internal sealed partial class DocxNumbering
             return ((char)(0x3220 + value - 1)).ToString();
         }
 
-        // 甲乙丙 and 子丑寅: Word has the ten and the twelve of them, then decimal numbers.
+        // 甲乙丙 and 子丑寅: Word has the ten and the twelve of them, then decimal numbers. The eleventh of 子丑寅 is 戍 (U+620D), not
+        // 戌 (U+620C): Word writes it so (ListString, checked on 2026-12-05).
         if (format == NumberFormatValues.IdeographTraditional)
         {
             return value is >= 1 and <= 10 ? "甲乙丙丁戊己庚辛壬癸"[value - 1].ToString() : decimalText;
