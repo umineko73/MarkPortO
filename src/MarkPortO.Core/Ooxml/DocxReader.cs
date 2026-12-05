@@ -818,6 +818,13 @@ public static partial class DocxReader
                     yield return inner;
                 }
             }
+            else if (element is CustomXmlBlock custom)
+            {
+                foreach (var inner in Flatten(custom.ChildElements))
+                {
+                    yield return inner;
+                }
+            }
             else
             {
                 yield return element;
@@ -1381,8 +1388,8 @@ public static partial class DocxReader
                     plainLines?.Add(number is null ? plain : (number + " " + plain).TrimEnd());
                     break;
                 case Table inner:
-                    parts.AddRange(inner.Elements<TableRow>().Select(row =>
-                        string.Join(" ｜ ", row.Elements<TableCell>().Select(c
+                    parts.AddRange(RowsOf(inner).Select(row =>
+                        string.Join(" ｜ ", CellsOf(row).Select(c
                             => CellText(c, context).Replace("\n", " ", StringComparison.Ordinal)))));
                     break;
             }
@@ -1419,6 +1426,31 @@ public static partial class DocxReader
         return pictures;
     }
 
+    /// <summary>The rows of a table, also those in a content control (w:sdt) or in custom XML (w:customXml).</summary>
+    private static IEnumerable<TableRow> RowsOf(Table table) => Unwrapped<TableRow>(table.ChildElements);
+
+    /// <summary>The cells of a row, also those in a content control (w:sdt) or in custom XML (w:customXml).</summary>
+    private static IEnumerable<TableCell> CellsOf(TableRow row) => Unwrapped<TableCell>(row.ChildElements);
+
+    private static IEnumerable<T> Unwrapped<T>(IEnumerable<OpenXmlElement> elements)
+        where T : OpenXmlElement
+    {
+        foreach (var element in elements)
+        {
+            if (element is T found)
+            {
+                yield return found;
+            }
+            else if (element is SdtRow or SdtCell or SdtContentRow or SdtContentCell or CustomXmlRow or CustomXmlCell)
+            {
+                foreach (var inner in Unwrapped<T>(element.ChildElements))
+                {
+                    yield return inner;
+                }
+            }
+        }
+    }
+
     private static void AddTable(Table table, Context context, List<DocxBlock> blocks, List<DocxShapes>? shapes = null)
     {
         var rows = new List<IReadOnlyList<string>>();
@@ -1426,12 +1458,19 @@ public static partial class DocxReader
         string? firstCell = null;
         context.PendingCellCrops.Clear();
         context.PendingCellFigures.Clear();
-        foreach (var row in table.Elements<TableRow>())
+        foreach (var row in RowsOf(table))
         {
             context.TableRow = rows.Count;
             var cells = new List<string>();
             var plainCells = new List<string>();
-            foreach (var cell in row.Elements<TableCell>())
+
+            // A row that starts or ends later than the grid of the table (gridBefore, gridAfter) has empty columns there, so that its
+            // cells stay under the columns they are in.
+            var rowProperties = row.TableRowProperties;
+            var before = Math.Clamp(rowProperties?.GetFirstChild<GridBefore>()?.Val?.Value ?? 0, 0, 1000);
+            var after = Math.Clamp(rowProperties?.GetFirstChild<GridAfter>()?.Val?.Value ?? 0, 0, 1000);
+            cells.AddRange(Enumerable.Repeat(string.Empty, before));
+            foreach (var cell in CellsOf(row))
             {
                 var plainLines = new List<string>();
                 var text = CellText(cell, context, plainLines);
@@ -1461,6 +1500,7 @@ public static partial class DocxReader
                 }
             }
 
+            cells.AddRange(Enumerable.Repeat(string.Empty, after));
             rows.Add(cells);
             plainRows.Add(plainCells);
         }
@@ -1471,7 +1511,7 @@ public static partial class DocxReader
         {
             // The page where a table starts is the page of its first cell: the order in which a PDF lists the other cells varies.
             // The pages of the other rows are looked for one by one (DocxPageAssigner), so that a long table is cut at the page breaks.
-            var repeats = table.Elements<TableRow>().FirstOrDefault()?.TableRowProperties?.Elements<TableHeader>(
+            var repeats = RowsOf(table).FirstOrDefault()?.TableRowProperties?.Elements<TableHeader>(
                 ).FirstOrDefault() is { } header
                 && IsOn(header.GetAttributes().FirstOrDefault(a => a.LocalName == "val").Value);
             // A table that is placed on the page (a floating table) is listed by a PDF where it stands on the page, not where it is in the
@@ -1502,7 +1542,7 @@ public static partial class DocxReader
     // FR-060: the first row is a header when the table says so (a repeated header row, or the "header row" of its style).
     private static bool HasHeaderRow(Table table)
     {
-        if (table.Elements<TableRow>().FirstOrDefault()?.TableRowProperties?.Elements<TableHeader>().FirstOrDefault() is { } repeated
+        if (RowsOf(table).FirstOrDefault()?.TableRowProperties?.Elements<TableHeader>().FirstOrDefault() is { } repeated
             && IsOn(repeated.GetAttributes().FirstOrDefault(a => a.LocalName == "val").Value))
         {
             return true;
