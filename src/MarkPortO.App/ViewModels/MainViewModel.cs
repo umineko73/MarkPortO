@@ -119,7 +119,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 or nameof(ExcelColumns) or nameof(ExcelSheet) or nameof(ExcelPrintArea)
                 or nameof(PageImageIndex) or nameof(Step2) or nameof(Step3)
                 or nameof(VlmSeparate) or nameof(Step1TablesIndex) or nameof(DropRepeatedTables)
-                or nameof(StructureNote) or nameof(Chunks) or nameof(ExcelPerSheet))
+                or nameof(StructureNote) or nameof(Chunks) or nameof(ChunkTokenBudget) or nameof(ExcelPerSheet) or nameof(TableStyleIndex) or nameof(MathStyleIndex))
             {
                 Raise(nameof(ConditionSummaryText));
             }

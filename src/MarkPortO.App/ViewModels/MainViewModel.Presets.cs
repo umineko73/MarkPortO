@@ -370,6 +370,36 @@ public sealed partial class MainViewModel
         }
     }
 
+    /// <summary>How the tables are written (FR-160): 0 the notePM style, 1 plain pipe tables, 2 HTML tables.</summary>
+    public int TableStyleIndex
+    {
+        get => (int)_store.Current.Output.TableStyle;
+        set
+        {
+            if (value is >= 0 and <= 2)
+            {
+                _store.Update(s => s.Output.TableStyle = (TableStyle)value);
+            }
+
+            Raise();
+        }
+    }
+
+    /// <summary>How the equations are written (FR-200): 0 a line of text, 1 LaTeX.</summary>
+    public int MathStyleIndex
+    {
+        get => (int)_store.Current.Output.MathStyle;
+        set
+        {
+            if (value is >= 0 and <= 1)
+            {
+                _store.Update(s => s.Output.MathStyle = (MathStyle)value);
+            }
+
+            Raise();
+        }
+    }
+
     /// <summary>Write the chunks for retrieval next to the Markdown, as <c>&lt;name&gt;_chunks.jsonl</c> (FR-152).</summary>
     public bool Chunks
     {
@@ -378,6 +408,36 @@ public sealed partial class MainViewModel
         {
             _store.Update(s => s.Output.Chunks = value);
             Raise();
+        }
+    }
+
+    /// <summary>The budgets that the screen offers for the chunks (FR-190); 0 is none.</summary>
+    private static readonly int[] ChunkBudgetOffers = [0, 256, 512, 1024, 2048];
+
+    /// <summary>The token budget of the chunks (FR-190). A value that the settings file or the command line gave (64 to 8192) is shown
+    /// as it is and never rounded; a value out of that range is not accepted from the screen.</summary>
+    public int ChunkTokenBudget
+    {
+        get => _store.Current.Output.ChunkTokenBudget;
+        set
+        {
+            if (value == 0 || value is >= SettingsLimits.MinChunkTokens and <= SettingsLimits.MaxChunkTokens)
+            {
+                _store.Update(s => s.Output.ChunkTokenBudget = value);
+            }
+
+            Raise();
+            Raise(nameof(ChunkBudgetChoices));
+        }
+    }
+
+    /// <summary>The choices: the budgets that are offered, and the one of the settings when it is not one of them.</summary>
+    public IReadOnlyList<int> ChunkBudgetChoices
+    {
+        get
+        {
+            var now = _store.Current.Output.ChunkTokenBudget;
+            return ChunkBudgetOffers.Contains(now) ? ChunkBudgetOffers : [.. ChunkBudgetOffers.Append(now).Order()];
         }
     }
 

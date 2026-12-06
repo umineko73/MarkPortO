@@ -86,7 +86,11 @@ public sealed record FileRow(
     string FullPath = "",
     DocumentRecord? Source = null,
     int Step3Read = 0,
-    int Step3Total = 0);
+    int Step3Total = 0)
+{
+    /// <summary>Snapshot taken with the row, so the UI never enumerates a worker's mutable warning list.</summary>
+    public IReadOnlyList<ReviewIssue> ReviewIssues { get; init; } = [];
+}
 
 /// <summary>Turns the saved state of a document into the row the file list shows (FR-013, FR-022).</summary>
 public static class FileStatusProjector
@@ -115,7 +119,7 @@ public static class FileStatusProjector
             document.SourcePath,
             document,
             Step3Progress(document).Read,
-            Step3Progress(document).Total);
+            Step3Progress(document).Total) { ReviewIssues = DocumentReview.Build(document) };
     }
 
     public static FileDisplayState StateOf(DocumentRecord document)
@@ -234,7 +238,7 @@ public static class FileStatusProjector
                 PageLabel.Text(failedPages[0].SourceLabel, CultureInfo.CurrentUICulture), failedPages[0].Error);
         }
 
-        var restarted = document.Warnings.FirstOrDefault(w => w.Code == Jobs.ResumePlanner.RestartedCode);
+        var restarted = document.WarningsSnapshot().FirstOrDefault(w => w.Code == Jobs.ResumePlanner.RestartedCode);
         return restarted is null ? string.Empty
             : Loc.T("The input file changed since the earlier run, so the earlier result was discarded and the file is converted again.");
     }

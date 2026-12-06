@@ -35,7 +35,7 @@ public static class Cli
     /// It gets a minimal file instead: the LibreOffice engine, everything else at its default.
     /// </summary>
     private static string[] WithoutTheUsersSettings(string[] args) =>
-        args.Length > 0 && args[0] is "convert" or "check-connection" or "list-connections" && !args.Contains("--settings")
+        args.Length > 0 && args[0] is "convert" or "check-connection" or "list-connections" or "check-setup" && !args.Contains("--settings")
             ? [.. args, "--settings", MinimalSettings.Value]
             : args;
 

@@ -1,0 +1,65 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (C) 2026 umineko73
+
+  This file is part of MarkPortO.
+
+  MarkPortO is free software: you can redistribute it and/or modify it under the terms of
+  the GNU General Public License, version 3 only, as published by the Free Software Foundation.
+
+  MarkPortO is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+  without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+  See the GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License along with MarkPortO.
+  If not, see <https://www.gnu.org/licenses/gpl-3.0.html>.
+-->
+<Window x:Class="MarkPortO.App.PortableExportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="Assets/MarkPortO.ico" Title="{DynamicResource Export_Title}" Width="760" Height="560" MinWidth="600" MinHeight="420"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <Grid Margin="16,12,16,12">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <TextBlock Grid.Row="0" TextWrapping="Wrap" Margin="0,0,0,10" Text="{DynamicResource Export_Intro}" />
+    <Grid Grid.Row="1" Margin="0,0,0,6">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="110" />
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <TextBlock Grid.Row="0" Grid.Column="0" VerticalAlignment="Center" Text="{DynamicResource Export_Source}" />
+      <TextBox Grid.Row="0" Grid.Column="1" x:Name="SourceBox" Margin="0,0,6,6" AutomationProperties.Name="{DynamicResource Export_Source}" />
+      <Button Grid.Row="0" Grid.Column="2" Margin="0,0,0,6" MinWidth="80" Content="{DynamicResource Export_Browse}" Click="OnBrowseSourceClick" />
+      <TextBlock Grid.Row="1" Grid.Column="0" VerticalAlignment="Center" Text="{DynamicResource Export_Destination}" />
+      <TextBox Grid.Row="1" Grid.Column="1" x:Name="DestinationBox" Margin="0,0,6,0" AutomationProperties.Name="{DynamicResource Export_Destination}" />
+      <Button Grid.Row="1" Grid.Column="2" MinWidth="80" Content="{DynamicResource Export_Browse}" Click="OnBrowseDestinationClick" />
+    </Grid>
+    <WrapPanel Grid.Row="2" Margin="0,2,0,8">
+      <CheckBox x:Name="ZipBox" Margin="0,0,16,0" Content="{DynamicResource Export_Zip}" />
+      <CheckBox x:Name="ChunksBox" Margin="0,0,16,0" IsChecked="True" Content="{DynamicResource Export_Chunks}" />
+      <CheckBox x:Name="VlmBox" Margin="0,0,16,0" IsChecked="True" Content="{DynamicResource Export_Vlm}" />
+      <CheckBox x:Name="AllowBox" Content="{DynamicResource Export_Allow}" />
+    </WrapPanel>
+    <TextBlock Grid.Row="3" TextWrapping="Wrap" Margin="0,0,0,8" Text="{DynamicResource Export_Note}" />
+    <TextBox Grid.Row="4" x:Name="ResultBox" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+             AutomationProperties.Name="{DynamicResource Export_Result}" />
+    <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+      <Button x:Name="PlanButton" MinWidth="110" Margin="0,0,8,0" Content="{DynamicResource Export_Plan}" Click="OnPlanClick" />
+      <Button x:Name="RunButton" MinWidth="110" Margin="0,0,8,0" Content="{DynamicResource Export_Run}" Click="OnRunClick" />
+      <Button x:Name="StopButton" MinWidth="90" Margin="0,0,8,0" IsEnabled="False" Content="{DynamicResource Export_Stop}" Click="OnStopClick" />
+      <Button MinWidth="90" IsCancel="True" Content="{DynamicResource About_Close}" Click="OnCloseClick" />
+    </StackPanel>
+  </Grid>
+</Window>

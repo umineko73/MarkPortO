@@ -33,6 +33,10 @@ public static class ChunksWriter
 
     public const string FailedWarning = "ChunksFailed";
 
+    public const string StalePagesWarning = "ExtractorPagesStale";
+
+    public const string BudgetWarning = ChunkBudget.CompromisedWarning;
+
     private static readonly JsonWriterOptions WriterOptions = new()
     {
         // The text stays readable (Japanese, the signs of Markdown); the file is not for a web page.
@@ -84,18 +88,39 @@ public static class ChunksWriter
 
         try
         {
-            AtomicFile.WriteAllText(path, Render(document, markdown, pages));
+            var notes = new HashSet<string>();
+            AtomicFile.WriteAllText(path, Render(document, markdown, pages, notes));
             if (!oneOfMany)
             {
-                document.Warnings.RemoveAll(w => w.Code == FailedWarning);
+                document.RemoveWarnings(BudgetWarning);
+            }
+
+            if (notes.Count > 0)
+            {
+                document.AddWarningOnce(new Warning(BudgetWarning, Loc.T(
+                    "Some chunks could not keep their structure inside the token budget ({0}); nothing was left out.",
+                    string.Join(", ", notes.Order()))));
+            }
+
+            if (!oneOfMany)
+            {
+                document.RemoveWarnings(FailedWarning);
+            }
+
+            // The pages that an extractor gave are for the text that it wrote; a text that was changed since has none (FR-170).
+            if (document.ExtractorPagesState == ExtractorPagesState.Used && !ChunkBuilder.ExtractorPagesFit(document))
+            {
+                document.AddWarningOnce(new Warning(StalePagesWarning, Loc.T(
+                    "The Markdown of the extractor was changed after it was written, so its pages are not used in the chunks.")));
+            }
+            else
+            {
+                document.RemoveWarnings(StalePagesWarning);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (!document.Warnings.Any(w => w.Code == FailedWarning))
-            {
-                document.Warnings.Add(new Warning(FailedWarning, Loc.T("The chunks for RAG could not be written: {0}", ex.Message)));
-            }
+            document.AddWarningOnce(new Warning(FailedWarning, Loc.T("The chunks for RAG could not be written: {0}", ex.Message)));
         }
     }
 
@@ -119,9 +144,9 @@ public static class ChunksWriter
     public static string Render(DocumentRecord document) =>
         Render(document, MarkdownRenderer.MarkdownFileName(Path.GetFileNameWithoutExtension(document.SourcePath)), pages: null);
 
-    private static string Render(DocumentRecord document, string markdown, IReadOnlySet<int>? pages)
+    private static string Render(DocumentRecord document, string markdown, IReadOnlySet<int>? pages, ISet<string>? notes = null)
     {
-        var chunks = ChunkBuilder.Build(document, pages);
+        var chunks = ChunkBuilder.Build(document, pages, notes);
         var path = RelativePath(document);
         var source = Path.GetFileName(document.SourcePath);
         var modified = document.Fingerprint.LastWriteUtcTicks > 0
@@ -186,6 +211,22 @@ public static class ChunksWriter
                 }
 
                 json.WriteString("text", chunk.Text);
+                if (chunk.SearchText is not null)
+                {
+                    // Only with a token budget: a file without one is as it was before (FR-198).
+                    json.WriteString("searchText", chunk.SearchText);
+                    json.WriteNumber("tokenEstimate", chunk.TokenEstimate ?? 0);
+                    json.WriteString("tokenEstimator", TokenEstimate.Name);
+                    json.WriteNumber("tokenBudget", document.ChunkTokenBudget);
+                    if (chunk.Part is { } part)
+                    {
+                        json.WriteStartArray("part");
+                        json.WriteNumberValue(part.Index);
+                        json.WriteNumberValue(part.Count);
+                        json.WriteEndArray();
+                    }
+                }
+
                 json.WriteEndObject();
             }
 

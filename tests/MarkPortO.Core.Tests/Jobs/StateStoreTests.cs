@@ -204,4 +204,57 @@ public class StateStoreTests
 
         Assert.Equal([@"D:\a", @"D:\in"], result);
     }
+
+    [Fact]
+    public async Task SavingWhileWarningsAreAdded_NeverThrows_AndTheLastSaveHasThemAll()
+    {
+        using var dir = new TempDir();
+        var store = new StateStore(dir.Combine("out"));
+        var jobId = Guid.NewGuid();
+        var document = new DocumentRecord { DocId = "d0001", Pages = [new() { Index = 1 }] };
+        var errors = new List<Exception>();
+        var saves = 0;
+        var added = 0;
+        // The writers go on while the saves are made, so that the two really overlap: until 150 saves are done (or a limit of warnings).
+        var saver = Task.Run(() =>
+        {
+            while (Volatile.Read(ref saves) < 150)
+            {
+                try
+                {
+                    store.SaveDocument(jobId, document);
+                    // Every file that was written is a whole, readable state without a torn or repeated warning.
+                    var saved = store.LoadDocument(jobId, "d0001")!;
+                    Assert.DoesNotContain(null!, saved.Warnings);
+                    Assert.Equal(saved.Warnings.Count, saved.Warnings.Select(w => w.Message).Distinct().Count());
+                }
+                catch (Exception ex)
+                {
+                    lock (errors)
+                    {
+                        errors.Add(ex);
+                    }
+                }
+
+                Interlocked.Increment(ref saves);
+            }
+        });
+        var writers = Enumerable.Range(0, 4).Select(w => Task.Run(() =>
+        {
+            while (Volatile.Read(ref saves) < 150 && Volatile.Read(ref added) < 30000)
+            {
+                document.AddWarning(new Warning("ImageFailed", $"w{w}-{Interlocked.Increment(ref added)}", 1));
+            }
+        })).ToArray();
+        await Task.WhenAll(writers);
+        await saver;
+
+        Assert.Empty(errors);
+        store.SaveDocument(jobId, document); // the save after the last warning
+        var loaded = store.LoadDocument(jobId, "d0001");
+        Assert.NotNull(loaded);
+        Assert.Equal(added, loaded.Warnings.Count);
+        Assert.Equal(added, loaded.Warnings.Select(w => w.Message).Distinct().Count());
+        Assert.True(added > 0);
+    }
 }

@@ -55,6 +55,12 @@ public sealed class ExtractorProfile
     /// plain value.</summary>
     public Dictionary<string, string> Env { get; set; } = [];
 
+    /// <summary>
+    /// The name of the page file that the command writes into <c>{outdir}</c> (FR-170): the pages of its Markdown. Empty: the command
+    /// gives no page information, the Markdown is used as it always was.
+    /// </summary>
+    public string? PagesFile { get; set; }
+
     /// <summary>The command sends the content of the document outside the PC (a service in the cloud). It runs only with a
     /// consent.</summary>
     public bool SendsExternally { get; set; }

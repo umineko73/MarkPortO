@@ -925,6 +925,44 @@ async def case_same_text():
     check("... and so is a changed heading (it is sent with the text)", "1 file(s) to embed" in res.stdout and api.inputs > asked, res.stdout)
 
 
+# FR-197: the text to embed that MarkPortO wrote (searchText) is sent as it is; an old file is embedded as before; a changed one again
+@case("search-text")
+async def case_search_text():
+    api, emb, off = start()
+    folder = BASE / "search-text"
+    cfg = {"roots": [str(folder)], "embedding": dict(emb, passagePrefix="passage: "), "cacheDir": str(BASE / "search-text-kept")}
+    sent: list[str] = []
+    api.hook = lambda texts: sent.extend(texts)
+    new_row = chunk("c0001", "本文A", headings=["設計書", "節"], searchText="設計書 > 節\n本文A", tokenEstimate=5,
+                    tokenEstimator="markporto-heuristic-v1", tokenBudget=256)
+    write(folder / "設計書", [new_row, chunk("c0002", "古い形式の本文", prev="c0001")])
+    res = build_cache("search-text-1", cfg)
+    check("searchText is sent as it is (after the passage prefix), in one part",
+          "passage: 設計書 > 節\n本文A" in sent and "1 file(s) to embed" in res.stdout, [sent, res.stdout])
+    check("... a chunk of an old file (without it) is sent as before: the headings, a line break, the text",
+          "passage: 設計書\n古い形式の本文" in sent, sent)
+    asked = api.inputs
+    res = build_cache("search-text-2", cfg)
+    check("... the same file is not embedded again", "0 file(s) to embed" in res.stdout and api.inputs == asked, res.stdout)
+    sent.clear()
+    write(folder / "設計書", [dict(new_row, searchText="節 > 本文A"), chunk("c0002", "古い形式の本文", prev="c0001")])
+    res = build_cache("search-text-3", cfg)
+    check("... a changed searchText (the text alone as before) is embedded again", "1 file(s) to embed" in res.stdout
+          and "passage: 節 > 本文A" in sent, [res.stdout, sent])
+    sent.clear()
+    write(folder / "設計書", [dict(new_row, searchText=7), chunk("c0002", "古い形式の本文", prev="c0001")])
+    res = build_cache("search-text-4", cfg)
+    check("... a line whose searchText is not a text is skipped (nothing of it is sent); the other chunk is still read",
+          res.returncode == 0 and "passage: 7" not in sent and "passage: 設計書\n古い形式の本文" in sent and "passage: 7\n" not in sent
+          and not any("本文A" in t for t in sent), [res.returncode, res.stdout, sent])
+    sent.clear()
+    long_text = "長い検索用の文。" * 300  # 2400 characters: far more than passageChars (400)
+    write(folder / "設計書", [dict(new_row, searchText="設計書 > 節\n" + long_text)])
+    build_cache("search-text-5", cfg)
+    check("... a long searchText is sent whole, after the prefix and never cut (the prefix is added to it, not counted in it)",
+          sent == ["passage: 設計書 > 節\n" + long_text], [len(t) for t in sent])
+
+
 # R1-01: two servers of the office network, told apart: each keeps its own vectors, none writes over the other's
 @case("two-apis-one-cache")
 async def case_two_apis_one_cache():

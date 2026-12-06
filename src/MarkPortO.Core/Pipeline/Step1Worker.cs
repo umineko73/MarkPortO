@@ -143,6 +143,10 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                     .. PictureFiles.Write(document.OutputFolder, document.Blocks, document.Pages.Count, layout.Pictures, PageImage)]);
             }
 
+            // What an earlier run knew of the pages of an extractor's Markdown is not used for this one (FR-170).
+            document.ExtractorPagesState = ExtractorPagesState.Off;
+            document.ExtractorPages = null;
+
             // The pages (and their images) are made as always, for Step2, Step3 and the preview; the Markdown is the one of the extractor
             // (FR-112).
             if (context.ExtractorFor(document.Kind) is { } extractor)
@@ -237,9 +241,10 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         // nothing is overwritten.
         foreach (var file in Directory.EnumerateFiles(result.OutputFolder, "*", SearchOption.AllDirectories))
         {
-            if (string.Equals(file, result.MarkdownFile, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(file, result.MarkdownFile, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(file, result.PagesFile, StringComparison.OrdinalIgnoreCase))
             {
-                continue;
+                continue; // the page file is read, not kept (FR-170)
             }
 
             var target = Path.Combine(document.OutputFolder, Path.GetRelativePath(result.OutputFolder, file));
@@ -253,6 +258,47 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         }
 
         document.Extractor = extractor.Name;
+        TakePages(document, extractor, result);
+    }
+
+    /// <summary>
+    /// The page file of the extractor (FR-170): all of it is kept or none of it. A command that was to write it and did not, or wrote one
+    /// that cannot be used, does not stop the document: the Markdown is there, its pages are unknown, and the warning says why.
+    /// </summary>
+    private static void TakePages(DocumentRecord document, ExtractorProfile extractor, ExtractorResult result)
+    {
+        if (string.IsNullOrWhiteSpace(extractor.PagesFile))
+        {
+            return;
+        }
+
+        var name = extractor.PagesFile;
+        if (result.PagesMissing)
+        {
+            document.ExtractorPagesState = ExtractorPagesState.Missing;
+            document.Warnings.Add(new Warning("ExtractorPagesMissing", Loc.T(
+                "The extractor '{0}' did not write the page file '{1}'. The chunks have no pages.", extractor.Name, name)));
+            return;
+        }
+
+        var problem = result.PagesProblem;
+        ExtractorPageMap? map = null;
+        if (problem is null && result.PagesJson is not null)
+        {
+            (map, problem) = ExtractorPagesFile.Parse(result.PagesJson, result.Markdown, document.Pages.Count);
+        }
+
+        if (map is null)
+        {
+            document.ExtractorPagesState = ExtractorPagesState.Rejected;
+            document.Warnings.Add(new Warning("ExtractorPagesInvalid", Loc.T(
+                "The page file '{1}' of the extractor '{0}' was not used: {2}. The chunks have no pages.", extractor.Name, name,
+                problem ?? "it is empty")));
+            return;
+        }
+
+        document.ExtractorPagesState = ExtractorPagesState.Used;
+        document.ExtractorPages = map;
     }
 
     // ---- docx: one PDF, one page per PDF page, text placed by the PDF text ----
@@ -268,6 +314,7 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
                 ?? sourcePath,
             work.Context.Options.Emphasis, layout.Pictures);
         var blocks = content.Blocks;
+        document.MathRead = true; // the text has the LaTeX of the equations and the marks of the $ (FR-200)
 
         var pdf = Path.Combine(workDirectory, "document.pdf");
         await ExportAsync(work, sourcePath, pdf, cancellationToken).ConfigureAwait(false);
@@ -356,6 +403,7 @@ public sealed class Step1Worker : IPipelineStep<DocumentWork>
         var layout = new Layout { Pictures = NewPictureCollector(work) };
         var slides = PptxReader.Read(sourcePath, includeHidden, work.Context.Options.IncludeOffSlideText,
             work.Context.Options.Emphasis, layout.Pictures);
+        document.MathRead = true; // the text has the LaTeX of the equations and the marks of the $ (FR-200)
         if (slides.Count == 0)
         {
             layout.Warnings.Add(new Warning("EmptyDocument", Loc.T("The presentation has no slides to convert.")));

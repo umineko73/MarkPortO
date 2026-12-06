@@ -101,6 +101,15 @@ public sealed class Step3Governor
         }
     }
 
+    /// <summary>Counts a cost without counting a page: a picture of a page that is not finished was read (FR-185).</summary>
+    public void AddCost(double? costUsd)
+    {
+        lock (_gate)
+        {
+            _costUsd += costUsd ?? 0;
+        }
+    }
+
     public void Failed(VlmFailureKind kind, string message)
     {
         lock (_gate)

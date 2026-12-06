@@ -44,7 +44,9 @@ internal static partial class Step1Tables
         {
             if (document.Blocks[i].Kind is BlockKind.Table or BlockKind.SheetTable)
             {
-                var lines = MarkdownText.ResolveMarks(document.Blocks[i].Markdown).Split('\n').SkipWhile(l
+                // The text of the VLM is worked on by lines that start with '|': an HTML table is a plain pipe table here (FR-160).
+                var style = document.TableStyle == TableStyle.Html ? TableStyle.Pipe : document.TableStyle;
+                var lines = MarkdownText.ResolveMarks(document.Blocks[i].Markdown, style).Split('\n').SkipWhile(l
                     => !l.TrimStart().StartsWith('|')).ToList();
                 if (lines.Count > 0)
                 {

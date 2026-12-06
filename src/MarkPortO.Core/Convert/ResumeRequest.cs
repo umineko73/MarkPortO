@@ -54,8 +54,17 @@ public sealed class ResumeRequest
     /// <summary>Write the chunks for retrieval next to the Markdown (FR-152). <c>null</c>: as in the earlier run.</summary>
     public bool? Chunks { get; init; }
 
+    /// <summary>The token budget of the chunks (FR-190). <c>null</c>: as in the earlier run.</summary>
+    public int? ChunkTokenBudget { get; init; }
+
     /// <summary>Write an xlsx as one Markdown for each sheet (FR-153). <c>null</c>: as in the earlier run.</summary>
     public bool? ExcelPerSheet { get; init; }
+
+    /// <summary>How the tables are written (FR-160). <c>null</c>: as in the earlier run.</summary>
+    public TableStyle? TableStyle { get; init; }
+
+    /// <summary>How the equations are written (FR-200). <c>null</c>: as in the earlier run.</summary>
+    public MathStyle? MathStyle { get; init; }
 
     public string? Connection { get; init; }
 

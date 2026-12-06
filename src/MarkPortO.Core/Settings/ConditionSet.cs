@@ -87,7 +87,16 @@ public sealed class ConditionSet
 
     public bool Chunks { get; set; }
 
+    /// <summary><see cref="OutputSettings.ChunkTokenBudget"/> (a set saved before it has none).</summary>
+    public int ChunkTokenBudget { get; set; }
+
     public bool ExcelPerSheet { get; set; }
+
+    /// <summary><see cref="OutputSettings.TableStyle"/> (a set saved before it was one of the conditions has the notePM style).</summary>
+    public TableStyle TableStyle { get; set; }
+
+    /// <summary><see cref="OutputSettings.MathStyle"/> (a set saved before it has the text style).</summary>
+    public MathStyle MathStyle { get; set; }
 
     public FolderLayout FolderLayout { get; set; }
 
@@ -127,7 +136,10 @@ public sealed class ConditionSet
         DropRepeatedTables = settings.Steps.DropRepeatedTables,
         StructureNote = settings.Output.StructureNote,
         Chunks = settings.Output.Chunks,
+        ChunkTokenBudget = settings.Output.ChunkTokenBudget,
         ExcelPerSheet = settings.Output.ExcelPerSheet,
+        TableStyle = settings.Output.TableStyle,
+        MathStyle = settings.Output.MathStyle,
         FolderLayout = settings.Output.FolderLayout,
         Preset = settings.PresetSelected,
         Connection = settings.Vlm.Selected,
@@ -175,7 +187,10 @@ public sealed class ConditionSet
             DropRepeatedTables = document.DropRepeatedTables,
             StructureNote = document.StructureNote,
             Chunks = document.Chunks,
+            ChunkTokenBudget = document.ChunkTokenBudget,
             ExcelPerSheet = document.ExcelPerSheet,
+            TableStyle = document.TableStyle,
+            MathStyle = document.MathStyle,
             FolderLayout = o.FolderLayout,
             Preset = PresetName(o.Preset),
             Connection = o.Connection ?? string.Empty,
@@ -221,7 +236,10 @@ public sealed class ConditionSet
         settings.Steps.DropRepeatedTables = DropRepeatedTables;
         settings.Output.StructureNote = StructureNote;
         settings.Output.Chunks = Chunks;
+        settings.Output.ChunkTokenBudget = ChunkTokenBudget;
         settings.Output.ExcelPerSheet = ExcelPerSheet;
+        settings.Output.TableStyle = TableStyle;
+        settings.Output.MathStyle = MathStyle;
         settings.Output.FolderLayout = FolderLayout;
         foreach (var kind in Kinds)
         {
@@ -295,7 +313,10 @@ public sealed class ConditionSet
             Loc.T("Writing of the VLM results"));
         Add(StructureNote != other.StructureNote, Loc.T("Structure note {0}", OnOff(StructureNote)));
         Add(Chunks != other.Chunks, Loc.T("Chunks {0}", OnOff(Chunks)));
+        Add(ChunkTokenBudget != other.ChunkTokenBudget, Loc.T("Chunk token budget {0}", ChunkTokenBudget));
         Add(ExcelPerSheet != other.ExcelPerSheet, Loc.T("Excel per sheet {0}", OnOff(ExcelPerSheet)));
+        Add(TableStyle != other.TableStyle, Loc.T("Table style {0}", TableStyle));
+        Add(MathStyle != other.MathStyle, Loc.T("Equations {0}", MathStyle));
         Add(FolderLayout != other.FolderLayout, Loc.T("Folder layout {0}", FolderLayout));
         return list;
     }

@@ -142,6 +142,30 @@ public sealed class FileItemViewModel : ObservableObject
     /// <summary>The pages, for the detail view.</summary>
     public IReadOnlyList<PageRow> Pages => _row.Pages;
 
+    /// <summary>Reasons to inspect the result, independent of whether conversion finished.</summary>
+    public IReadOnlyList<ReviewIssueItem> ReviewIssues
+    {
+        get
+        {
+            // The same array while the content is the same, so that a list the user is reading keeps its scroll position and is not
+            // rebuilt at every update of the row. The texts are made again after a change of language (<see cref="Reproject"/>).
+            if (_reviewItems is null || !_row.ReviewIssues.SequenceEqual(_reviewItems.Select(item => item.Issue)))
+            {
+                _reviewItems = _row.ReviewIssues.Select(issue => new ReviewIssueItem(issue)).ToArray();
+            }
+
+            return _reviewItems;
+        }
+    }
+
+    private ReviewIssueItem[]? _reviewItems;
+
+    /// <summary>The heading of the list. "No review items" is said only for a file that is finished: before that nothing was checked.</summary>
+    public string ReviewSummary => _row.ReviewIssues.Count is var count && count > 0
+        ? Services.UiText.Get("Review_Count", count)
+        : _row.State is FileDisplayState.Done or FileDisplayState.DoneWithPageFailures or FileDisplayState.Failed
+            ? Services.UiText.Get("Review_None") : Services.UiText.Get("Review_NotFinished");
+
     /// <summary>The colour of the mark before the state: <c>done</c>, <c>partly</c> (some pages failed), <c>failed</c>, <c>running</c> or
     /// <c>idle</c>.</summary>
     public string StateKind => Entry is { State: not (FileState.Done or FileState.DonePartlyFailed or FileState.Failed) }
@@ -189,10 +213,17 @@ public sealed class FileItemViewModel : ObservableObject
     {
         if (Entry is not null)
         {
+            if (_row.Source is { } document)
+            {
+                _row = _row with { ReviewIssues = DocumentReview.Build(document) };
+            }
+
+            _reviewItems = null; // the location texts are in the language of the screen
             Raise(string.Empty); // the texts come from the entry and the language
         }
         else if (_row.Source is { } document)
         {
+            _reviewItems = null;
             Update(FileStatusProjector.Project(document));
         }
     }

@@ -39,7 +39,7 @@ MarkPortO が書く RAG用チャンク（`<名前>_chunks.jsonl`）を検索す�
 | `embedding.apiKeyEnv` | `""` | 鍵が要る API のとき、**鍵を入れた環境変数の名前**（鍵そのものは JSON に書かない） |
 | `embedding.queryPrefix` / `passagePrefix` | `"query: "` / `"passage: "` | 質問とチャンクの文字の頭に付ける文字。e5 系のモデルの決まり。**ほかのモデルは、そのモデルの説明書のとおりにする**（いらないものは `""`。Nomic のように別の文字を使うものもある） |
 | `embedding.queryParams` / `passageParams` | `{}` / `{}` | 要求に足す項目（質問のとき / チャンクのとき）。Voyage AI は `{"input_type": "query"}` / `{"input_type": "document"}` |
-| `embedding.passageChars` / `passageOverlap` | `400` / `50` | これより長いチャンクは、この文字数ずつに分けて埋め込む（分けた部分のどれかが質問に近ければ、そのチャンクが見つかる）/ 分けた部分の重なり（書かないときは 50。`passageChars` が 200 より短いときはその4分の1）。e5-small は512トークンまでしか読まないので 400。クラウドのモデルは長く読めるので 2000 などにできる |
+| `embedding.passageChars` / `passageOverlap` | `400` / `50` | （`searchText` があるチャンクには使いません。それはそのまま1つの部分として埋め込みます。MarkPortO の説明書の「埋め込み用の文の上限」を見てください。）これより長いチャンクは、この文字数ずつに分けて埋め込む（分けた部分のどれかが質問に近ければ、そのチャンクが見つかる）/ 分けた部分の重なり（書かないときは 50。`passageChars` が 200 より短いときはその4分の1）。e5-small は512トークンまでしか読まないので 400。クラウドのモデルは長く読めるので 2000 などにできる |
 | `embedding.timeoutSeconds` / `retrySeconds` | `120` / `30` | API を待つ秒数 / API につながらなかったとき、次の検索で試し直すまでの秒数（その間はキーワードだけ） |
 | `embedding.batchSize` | `64` | 埋め込みの API に1回で送るチャンクの数（小さい文書はまとめて送る）。LM Studio は1回ごとの手間が大きく、16 より 64 のほうが3倍ほど速かった。CPU だけの PC で時間切れになるなら下げる |
 | `embedding.waitSeconds` | `10` | 埋め込みを作っている途中の検索が、終わるのを待つ秒数（過ぎたらキーワードだけで答える） |

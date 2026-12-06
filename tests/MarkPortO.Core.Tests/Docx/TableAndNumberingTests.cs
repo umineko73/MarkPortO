@@ -211,7 +211,7 @@ public class TableAndNumberingTests
             main.Document = new Document(new Body(equation, tabs));
         }
 
-        var paragraphs = DocxReader.Read(path).Select(b => b.Block.Markdown).ToArray();
+        var paragraphs = DocxReader.Read(path).Select(b => MarkPortO.Core.Markdown.MarkdownText.ResolveMarks(b.Block.Markdown)).ToArray(); // the equation has its LaTeX too: the text style is the same
 
         Assert.Equal(["Area: S=a+b", "Name　Price　Qty"], paragraphs);
     }

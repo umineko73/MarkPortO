@@ -59,7 +59,8 @@ public sealed class StateStore
     public void SaveDocument(Guid jobId, DocumentRecord document)
     {
         document.JobId = jobId;
-        AtomicFile.WriteAllBytes(DocumentPath(jobId, document.DocId), JsonDefaults.SerializeToUtf8(document));
+        // The bytes are made under the lock of the warnings; the file is written after it is released.
+        AtomicFile.WriteAllBytes(DocumentPath(jobId, document.DocId), document.SerializeToUtf8());
     }
 
     public DocumentRecord? LoadDocument(Guid jobId, string docId)

@@ -75,6 +75,11 @@ class Entry:
         self.owner: list[int] = []
         if EMB.get("enabled", True):
             for j, c in enumerate(chunks):
+                if isinstance(c.get("searchText"), str) and c["searchText"].strip():
+                    # MarkPortO wrote the text to embed (the headings and the text, cut to its budget): it is sent as it is, in one part.
+                    self.parts.append(EMB["passagePrefix"] + c["searchText"])
+                    self.owner.append(j)
+                    continue
                 for part in pieces_of(c["text"], EMB["passageChars"], passage_overlap()):
                     self.parts.append(EMB["passagePrefix"] + " > ".join(c["headings"]) + "\n" + part)
                     self.owner.append(j)
@@ -82,6 +87,8 @@ class Entry:
             # again with the same text (only the time of the document or another field changed) keeps its vectors.
             self.digest = hashlib.sha1(b"texts\n" + json.dumps(self.parts, ensure_ascii=False).encode() + signature).hexdigest()
         self.count = len(self.parts)  # the vectors of the file
+        # A file with the text to embed (searchText) was not embedded like this by an earlier version: its kept vectors are not used.
+        self.has_search_text = any(isinstance(c.get("searchText"), str) for c in chunks)
 
     def texts(self) -> list[str]:
         return self.parts

@@ -70,6 +70,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
 
           <TextBlock Grid.Row="0" Text="{DynamicResource Conn_Name}" VerticalAlignment="Center" Margin="0,0,10,8" />
@@ -93,14 +94,20 @@
           <TextBlock Grid.Row="5" Text="{DynamicResource Ext_WorkingDirectory}" VerticalAlignment="Center" Margin="0,0,10,8" />
           <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding WorkingDirectory, UpdateSourceTrigger=LostFocus}" Margin="0,0,0,8" ToolTip="{DynamicResource Ext_WorkingDirectoryTip}" />
 
-          <TextBlock Grid.Row="6" Text="{DynamicResource Ext_Env}" VerticalAlignment="Top" Margin="0,4,10,0" />
+          <TextBlock Grid.Row="6" Text="{DynamicResource Ext_PagesFile}" VerticalAlignment="Center" Margin="0,0,10,8" />
           <StackPanel Grid.Row="6" Grid.Column="1" Margin="0,0,0,8">
+            <TextBox Text="{Binding PagesFile, UpdateSourceTrigger=LostFocus}" ToolTip="{DynamicResource Ext_PagesFileTip}" />
+            <TextBlock Text="{DynamicResource Ext_PagesFileTip}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource SubtleTextBrush}" />
+          </StackPanel>
+
+          <TextBlock Grid.Row="7" Text="{DynamicResource Ext_Env}" VerticalAlignment="Top" Margin="0,4,10,0" />
+          <StackPanel Grid.Row="7" Grid.Column="1" Margin="0,0,0,8">
             <TextBox Text="{Binding EnvText, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" MinLines="2" MaxLines="5" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" />
             <TextBlock Text="{DynamicResource Ext_EnvTip}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource SubtleTextBrush}" />
           </StackPanel>
 
-          <TextBlock Grid.Row="7" Text="{DynamicResource Conn_Consent}" VerticalAlignment="Top" Margin="0,4,10,0" />
-          <StackPanel Grid.Row="7" Grid.Column="1" Margin="0,0,0,8">
+          <TextBlock Grid.Row="8" Text="{DynamicResource Conn_Consent}" VerticalAlignment="Top" Margin="0,4,10,0" />
+          <StackPanel Grid.Row="8" Grid.Column="1" Margin="0,0,0,8">
             <CheckBox VerticalContentAlignment="Center" Padding="8,0,0,0" Content="{DynamicResource Ext_SendsExternally}" IsChecked="{Binding SendsExternally}" />
             <TextBlock Text="{Binding ConsentText}" TextWrapping="Wrap" Margin="0,4,0,0" />
             <StackPanel Orientation="Horizontal" Margin="0,4,0,0" Visibility="{Binding ConsentRequired, Converter={StaticResource ShowWhen}}">
@@ -109,9 +116,9 @@
             </StackPanel>
           </StackPanel>
 
-          <TextBlock Grid.Row="8" Grid.ColumnSpan="2" Text="{Binding Problem}" TextWrapping="Wrap" Foreground="{DynamicResource FailedBrush}" Margin="0,0,0,8" />
+          <TextBlock Grid.Row="9" Grid.ColumnSpan="2" Text="{Binding Problem}" TextWrapping="Wrap" Foreground="{DynamicResource FailedBrush}" Margin="0,0,0,8" />
 
-          <StackPanel Grid.Row="9" Grid.ColumnSpan="2">
+          <StackPanel Grid.Row="10" Grid.ColumnSpan="2">
             <Button Content="{DynamicResource Ext_Try}" Click="OnTryClicked" IsEnabled="{Binding NotBusy}" Padding="12,4" HorizontalAlignment="Left" ToolTip="{DynamicResource Ext_TryTip}" />
             <TextBox Text="{Binding TryResult, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="260" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0" BorderThickness="0" Background="Transparent" />
           </StackPanel>

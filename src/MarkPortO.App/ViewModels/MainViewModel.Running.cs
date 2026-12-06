@@ -416,7 +416,10 @@ public sealed partial class MainViewModel
                 Step3Mode = snapshot.Steps.Step3Mode,
                 StructureNote = snapshot.Output.StructureNote,
                 Chunks = snapshot.Output.Chunks,
+                ChunkTokenBudget = snapshot.Output.ChunkTokenBudget,
+                MathStyle = snapshot.Output.MathStyle,
                 ExcelPerSheet = snapshot.Output.ExcelPerSheet,
+                TableStyle = snapshot.Output.TableStyle,
             },
             token));
     }
@@ -496,7 +499,10 @@ public sealed partial class MainViewModel
                         Step3Mode = snapshot.Steps.Step3Mode,
                         StructureNote = snapshot.Output.StructureNote,
                         Chunks = snapshot.Output.Chunks,
+                        ChunkTokenBudget = snapshot.Output.ChunkTokenBudget,
+                        MathStyle = snapshot.Output.MathStyle,
                         ExcelPerSheet = snapshot.Output.ExcelPerSheet,
+                        TableStyle = snapshot.Output.TableStyle,
                         Connection = options.Connection,
                         PromptNames = options.PromptNames,
                     },

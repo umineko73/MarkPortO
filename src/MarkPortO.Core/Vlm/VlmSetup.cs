@@ -53,6 +53,35 @@ public sealed class VlmSetup : IDisposable
     /// <summary>The connection this setup was made from (a copy of the settings; no key).</summary>
     public Settings.ConnectionProfile? Connection { get; init; }
 
+    /// <summary>
+    /// A hash of what tells this connection from another: the kind, the command and its version, the executable, the address (without a
+    /// user, a query or a key) and the model. The key, the settings of the command and the address themselves are not in the state: only
+    /// this hash goes into the fingerprint of a reading (FR-189). <c>null</c> when there is no connection.
+    /// </summary>
+    public string? Identity
+    {
+        get
+        {
+            // A connection that does not name its model (the server or the command chooses one) cannot be told from another one that
+            // answers differently: nothing it read is used again.
+            if (Connection is not { } c || string.IsNullOrWhiteSpace(c.Model))
+            {
+                return null;
+            }
+
+            var address = string.Empty;
+            if (!string.IsNullOrWhiteSpace(c.BaseUrl))
+            {
+                address = Uri.TryCreate(c.BaseUrl.Trim(), UriKind.Absolute, out var uri)
+                    ? (uri.Scheme + "://" + uri.Host + ":" + uri.Port + uri.AbsolutePath.TrimEnd('/')).ToLowerInvariant()
+                    : c.BaseUrl.Trim();
+            }
+
+            var text = string.Join('\n', c.Kind, c.Command, c.Executable?.Trim(), CommandVersion, address, c.Model?.Trim());
+            return System.Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+        }
+    }
+
     /// <summary>How many pages are read at the same time (FR-044).</summary>
     public int Parallel { get; init; } = 1;
 

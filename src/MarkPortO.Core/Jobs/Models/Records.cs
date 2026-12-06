@@ -47,6 +47,23 @@ public sealed record Warning(string Code, string Message, int? PageIndex = null)
 
 public sealed record DocumentError(int Step, string Message);
 
+/// <summary>A part of the Markdown of an extractor and the pages it is on (FR-170): the positions are UTF-16 positions in the text of the
+/// Markdown without the white space at its end, <c>End</c> is not in the part.</summary>
+public sealed record ExtractorPageSpan(int Start, int End, int FirstPage, int LastPage);
+
+/// <summary>The pages of the Markdown of an extractor, as its page file gave them (FR-170): kept with the length and the hash of the text
+/// that they are for, so that a text that was changed is found.</summary>
+public sealed class ExtractorPageMap
+{
+    /// <summary>The length (UTF-16) of the text without the white space at its end.</summary>
+    public int BodyLength { get; set; }
+
+    /// <summary>SHA-256 of that text in UTF-8, as lower-case hexadecimal.</summary>
+    public string BodySha256 { get; set; } = string.Empty;
+
+    public List<ExtractorPageSpan> Spans { get; set; } = [];
+}
+
 /// <summary>Where a page image of an xlsx sheet comes from.</summary>
 public sealed record SheetInfo(string Name, string ColumnRange, int Part, int PartCount);
 
@@ -135,6 +152,13 @@ public sealed class PageRecord
     /// <summary>What the VLM read in the pictures of the page, when they were read one by one (FR-150).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<FigureReading>? Figures { get; set; }
+
+    /// <summary>
+    /// The pictures of this page that an earlier reading read are not to be used again (FR-183): the page is read again on purpose.
+    /// Taken off when the page has been read.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FiguresStale { get; set; }
 
     public string? VlmText { get; set; }
 
@@ -243,8 +267,21 @@ public sealed class DocumentRecord
     /// <summary>The chunks for retrieval are written next to the Markdown (FR-152). A document from before this setting had none.</summary>
     public bool Chunks { get; set; }
 
+    /// <summary>The budget of the text to embed in a chunk, in estimated tokens (FR-190); 0: none.</summary>
+    public int ChunkTokenBudget { get; set; }
+
     /// <summary>An xlsx is written as one Markdown for each sheet (FR-153). A document from before this setting was one Markdown.</summary>
     public bool ExcelPerSheet { get; set; }
+
+    /// <summary>How the tables of the document are written (FR-160). A document from before this setting has the notePM style.</summary>
+    public TableStyle TableStyle { get; set; }
+
+    /// <summary>How the equations are written (FR-200). A document from before this setting has the text style.</summary>
+    public MathStyle MathStyle { get; set; }
+
+    /// <summary>The text of the blocks has the LaTeX of the equations and the marks of the <c>$</c> (FR-200): it was read by a version
+    /// that does. A document that was read before cannot be written in the LaTeX style without being read again.</summary>
+    public bool MathRead { get; set; }
 
     /// <summary>
     /// The names (without extension) of the files of the sheets that were written (FR-153): they are removed when the Markdown is written
@@ -265,6 +302,14 @@ public sealed class DocumentRecord
     /// <summary>The name of the extractor that wrote the Markdown of the document (FR-112); <c>null</c> for the built-in one.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Extractor { get; set; }
+
+    /// <summary>What came of the page file of the extractor (FR-170). A state from before it is <see cref="ExtractorPagesState.Off"/>.</summary>
+    public ExtractorPagesState ExtractorPagesState { get; set; }
+
+    /// <summary>The pages of the Markdown of the extractor; <c>null</c> unless <see cref="ExtractorPagesState"/> is
+    /// <see cref="ExtractorPagesState.Used"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ExtractorPageMap? ExtractorPages { get; set; }
 
     /// <summary>What converted the document (MarkPortO and its version, the engine or the extractor), for the comment in the Markdown.
     /// <c>null</c> in a state written by an older version.</summary>
@@ -295,6 +340,73 @@ public sealed class DocumentRecord
     public List<Block> Blocks { get; set; } = [];
 
     public List<Warning> Warnings { get; set; } = [];
+
+    private readonly object _warningsGate = new();
+
+    /// <summary>
+    /// Adds a warning while other pages are being read and the document is projected for the screen. Step 3 reads several pages at once,
+    /// so use this (not <c>Warnings.Add</c>) from there. The steps that run alone may still replace <see cref="Warnings"/>.
+    /// </summary>
+    /// <summary>Removes the warnings for which the test is true. Under the same lock as <see cref="AddWarning"/>.</summary>
+    public void RemoveWarnings(Predicate<Warning> test)
+    {
+        lock (_warningsGate)
+        {
+            Warnings.RemoveAll(test);
+        }
+    }
+
+    public void AddWarning(Warning warning)
+    {
+        lock (_warningsGate)
+        {
+            Warnings.Add(warning);
+        }
+    }
+
+    /// <summary>Adds the warning unless one with the same code is there. Under the same lock as <see cref="AddWarning"/>.</summary>
+    public void AddWarningOnce(Warning warning)
+    {
+        lock (_warningsGate)
+        {
+            if (!Warnings.Any(w => w.Code == warning.Code))
+            {
+                Warnings.Add(warning);
+            }
+        }
+    }
+
+    /// <summary>Removes the warnings with the code. Under the same lock as <see cref="AddWarning"/>.</summary>
+    public void RemoveWarnings(string code)
+    {
+        lock (_warningsGate)
+        {
+            Warnings.RemoveAll(w => w.Code == code);
+        }
+    }
+
+    /// <summary>
+    /// The saved form of the document, made while no warning is added or removed. Only the making of the bytes is under the lock: the
+    /// caller writes the file after it returns, so a slow disk never holds up a page that wants to add a warning. The lock is a leaf (nothing
+    /// that is called under it takes another lock), so it cannot be part of a cycle with the lock of Step 3. It can be taken again by the
+    /// same thread, and it is released when the serializer throws.
+    /// </summary>
+    public byte[] SerializeToUtf8()
+    {
+        lock (_warningsGate)
+        {
+            return JsonDefaults.SerializeToUtf8(this);
+        }
+    }
+
+    /// <summary>A copy of the warnings that is safe to enumerate while <see cref="AddWarning"/> runs on another thread.</summary>
+    public Warning[] WarningsSnapshot()
+    {
+        lock (_warningsGate)
+        {
+            return [.. Warnings];
+        }
+    }
 
     public UsageInfo? UsageTotal { get; set; }
 
@@ -402,12 +514,21 @@ public sealed class OptionsSnapshot
     /// <summary>The chunks for retrieval are written next to the Markdown (FR-152). A job from before this setting wrote none.</summary>
     public bool Chunks { get; set; }
 
+    /// <summary>The budget of the text to embed in a chunk, in estimated tokens (FR-190); 0: none (a job from before it).</summary>
+    public int ChunkTokenBudget { get; set; }
+
     /// <summary>Where the output of a folder that was given went (FR-154). A job from before this setting made a folder of its
     /// name.</summary>
     public FolderLayout FolderLayout { get; set; }
 
     /// <summary>An xlsx is written as one Markdown for each sheet (FR-153). A job from before this setting wrote one Markdown.</summary>
     public bool ExcelPerSheet { get; set; }
+
+    /// <summary>How the tables are written (FR-160). A job from before this setting wrote the notePM style.</summary>
+    public TableStyle TableStyle { get; set; }
+
+    /// <summary>How the equations of Word and PowerPoint are written (FR-200). A job from before this setting wrote text.</summary>
+    public MathStyle MathStyle { get; set; }
 
     /// <summary>The preset of the conversion (FR-151), with " (modified)" when its values were changed; null when none was
     /// chosen.</summary>

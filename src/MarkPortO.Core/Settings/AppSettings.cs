@@ -89,6 +89,12 @@ public sealed class AppSettings
             errors.Add(Loc.T("input.types: each type may appear only once."));
         }
 
+        if (Output.ChunkTokenBudget != 0 && Output.ChunkTokenBudget is < SettingsLimits.MinChunkTokens or > SettingsLimits.MaxChunkTokens)
+        {
+            errors.Add(Loc.T("output.chunkTokenBudget: must be 0 (no limit) or between {0} and {1} (was {2}).",
+                SettingsLimits.MinChunkTokens, SettingsLimits.MaxChunkTokens, Output.ChunkTokenBudget));
+        }
+
         if (Images.Dpi is < SettingsLimits.MinDpi or > SettingsLimits.MaxDpi)
         {
             errors.Add(Loc.T("images.dpi: must be between {0} and {1} (was {2}).", SettingsLimits.MinDpi,
@@ -301,6 +307,11 @@ public sealed class AppSettings
 
 public static class SettingsLimits
 {
+    /// <summary>The smallest budget of a chunk in estimated tokens (FR-190); 0 means no budget.</summary>
+    public const int MinChunkTokens = 64;
+
+    public const int MaxChunkTokens = 8192;
+
     public const int MinImageSide = 256;
 
     public const int MinDpi = 72;
@@ -421,6 +432,10 @@ public sealed class OutputSettings
     /// <summary>Write the chunks for retrieval (RAG) next to the Markdown, as <c>&lt;name&gt;_chunks.jsonl</c> (FR-152).</summary>
     public bool Chunks { get; set; }
 
+    /// <summary>The budget of the text to embed in a chunk, in estimated tokens (FR-190, <c>markporto-heuristic-v1</c>, not the count of a
+    /// model); 0 (the default): none, the chunks are as before.</summary>
+    public int ChunkTokenBudget { get; set; }
+
     /// <summary>Where the output of a folder that was given goes (FR-154): in a folder of its name (the default), or straight into the
     /// output folder.</summary>
     public FolderLayout FolderLayout { get; set; }
@@ -428,6 +443,14 @@ public sealed class OutputSettings
     /// <summary>An xlsx is written as one Markdown for each sheet, <c>&lt;book&gt;_&lt;sheet&gt;.md</c>, in the folder of the book
     /// (FR-153).</summary>
     public bool ExcelPerSheet { get; set; }
+
+    /// <summary>How the tables are written in the Markdown (FR-160): the notePM style (the default), plain pipe tables, or HTML
+    /// tables.</summary>
+    public TableStyle TableStyle { get; set; }
+
+    /// <summary>How the equations of Word and PowerPoint are written (FR-200): as a line of text (the default, as every earlier version),
+    /// or as LaTeX.</summary>
+    public MathStyle MathStyle { get; set; }
 }
 
 /// <summary>The language and the theme of the screen (FR-033, FR-035). <c>system</c> follows the operating system.</summary>

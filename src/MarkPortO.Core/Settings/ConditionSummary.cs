@@ -93,7 +93,9 @@ public static class ConditionSummary
 
         if (settings.Output.Chunks)
         {
-            parts.Add(Loc.T("Chunks for RAG"));
+            parts.Add(settings.Output.ChunkTokenBudget > 0
+                ? Loc.T("Chunks for RAG (up to about {0} tokens)", settings.Output.ChunkTokenBudget)
+                : Loc.T("Chunks for RAG"));
         }
 
         if (settings.Output.FolderLayout == Jobs.Models.FolderLayout.Contents)
@@ -104,6 +106,16 @@ public static class ConditionSummary
         if (settings.Output.ExcelPerSheet)
         {
             parts.Add(Loc.T("Excel: a file for each sheet"));
+        }
+
+        if (settings.Output.MathStyle == Jobs.Models.MathStyle.Latex)
+        {
+            parts.Add(Loc.T("Equations: LaTeX"));
+        }
+
+        if (settings.Output.TableStyle != TableStyle.NotePm)
+        {
+            parts.Add(settings.Output.TableStyle == TableStyle.Pipe ? Loc.T("Tables: plain pipe") : Loc.T("Tables: HTML"));
         }
 
         if (settings.Steps.Step2 && settings.Steps.PageImage != PageImageStyle.Reference)

@@ -45,6 +45,12 @@ public sealed class JobContext(
     /// <summary>Reads page images with the VLM (step 3). <c>null</c> when step 3 is not used.</summary>
     public IVlmReader? Vlm { get; init; }
 
+    /// <summary>
+    /// Which connection reads in Step 3: a hash that tells one connection (and its model and version) from another. Not saved. <c>null</c>
+    /// when it is not known; nothing that was read is then used again (FR-189).
+    /// </summary>
+    public string? VlmIdentity { get; init; }
+
     /// <summary>The prompts of the three document types.</summary>
     public PromptSettings? Prompts { get; init; }
 

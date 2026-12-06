@@ -115,7 +115,7 @@ public static partial class MarkdownRenderer
         var figures = new Dictionary<string, string>(StringComparer.Ordinal);
         if (includeVlm)
         {
-            foreach (var page in document.Pages.Where(p => p.Step3 == PageStep3Status.Done && p.ReadAs == PageReading.Pictures
+            foreach (var page in document.Pages.Where(p => p.Step3 != PageStep3Status.Skipped && p.ReadAs == PageReading.Pictures
                 && p.Figures is not null))
             {
                 foreach (var figure in page.Figures!.Where(f => f.Text.Trim().Length > 0))
@@ -132,7 +132,7 @@ public static partial class MarkdownRenderer
         {
             AppendStructureNote(builder, fileName, document.Kind, includeImages, document.PageImage,
                 includeVlm, document.Pages.Any(p => p.Bands > 1),
-                document.Blocks.Any(b => MarkdownText.HasMarks(b.Markdown)), document.Blocks.Any(b
+                document.TableStyle, HasTableMarks(document), document.Blocks.Any(b
                     => b.JoinedToPage is not null), document.ExtractPictures && (!vlmFile || step1InVlmFile), language,
                 vlmFile ? mainName : null, !vlmFile && hasVlm && document.VlmInSeparateFile ? vlmName : null,
                     figures.Count > 0, step1InVlmFile);
@@ -200,7 +200,7 @@ public static partial class MarkdownRenderer
 
     private static void AppendStructureNote(
         StringBuilder builder, string fileName, DocumentKind kind, bool includeImages,
-        PageImageStyle pageImage, bool includeVlm, bool hasBands, bool hasMergedCells, bool hasJoinedTables, bool hasPictures,
+        PageImageStyle pageImage, bool includeVlm, bool hasBands, TableStyle tableStyle, bool hasMergedCells, bool hasJoinedTables, bool hasPictures,
         string language, string? mainFile, string? vlmFile, bool hasFigures, bool step1InVlmFile)
     {
         void Line(string text) => builder.Append("> ").Append(text).Append('\n');
@@ -264,9 +264,18 @@ public static partial class MarkdownRenderer
             language, Loc.M("[Deleted page]", language)));
         if (hasMergedCells)
         {
-            Line(Loc.M(
-                "- Merged table cells: `<` is merged with the cell on its left, `^` with the cell above (the notePM style). A Markdown table cannot merge cells, so a cell that is hidden by a merged cell is written as `<` or `^`. The header row cannot be merged: its value is repeated. An empty cell is left empty.",
-                language));
+            Line(tableStyle switch
+            {
+                TableStyle.Pipe => Loc.M(
+                    "- Merged table cells: a Markdown table cannot merge cells, so each cell that a merged cell covers has the value of the merged cell. The header row cannot be merged: its value is repeated. An empty cell is left empty.",
+                    language),
+                TableStyle.Html => Loc.M(
+                    "- Tables are written as HTML tables, and a merged cell is one cell with `rowspan` and `colspan`. The header row cannot be merged: its value is repeated. An empty cell is left empty.",
+                    language),
+                _ => Loc.M(
+                    "- Merged table cells: `<` is merged with the cell on its left, `^` with the cell above (the notePM style). A Markdown table cannot merge cells, so a cell that is hidden by a merged cell is written as `<` or `^`. The header row cannot be merged: its value is repeated. An empty cell is left empty.",
+                    language),
+            });
         }
 
         if (hasJoinedTables)
@@ -384,7 +393,8 @@ public static partial class MarkdownRenderer
                 continue;
             }
 
-            builder.Append('\n').Append(MarkdownText.ResolveMarks(blockTexts[i])).Append('\n');
+            builder.Append('\n').Append(MarkdownText.ResolveMarks(blockTexts[i], TableStyleOf(document, blockTexts[i]),
+                MathStyleOf(document))).Append('\n');
             builder.Append(pending);
             pending.Clear();
 
@@ -410,6 +420,63 @@ public static partial class MarkdownRenderer
             AppendVlm(builder, page, vlmTexts);
         }
     }
+
+    /// <summary>
+    /// The way the tables in the text of a block are written (FR-160). A block of code is not a table, whatever its lines look like. The
+    /// text that is sent to the VLM, the text of the chunks and the Markdown of an extractor do not use this: see the contract in
+    /// <c>specs/003-table-output-compatibility/contracts/table-style.md</c>.
+    /// </summary>
+    internal static TableStyle TableStyleOf(DocumentRecord document, string blockText) =>
+        document.TableStyle == TableStyle.NotePm || CodeText.IsBlock(blockText) ? TableStyle.NotePm : document.TableStyle;
+
+    /// <summary>
+    /// The way the equations of the blocks are written (FR-200): LaTeX only where the document was read by a version that keeps it, and
+    /// only for the equations that MarkPortO reads from a docx or pptx. The Markdown of an extractor and the text of the VLM have none of
+    /// the marks, and are not changed.
+    /// </summary>
+    internal static MathStyle MathStyleOf(DocumentRecord document) =>
+        document is { MathStyle: MathStyle.Latex, MathRead: true, Extractor: null, Kind: DocumentKind.Docx or DocumentKind.Pptx }
+            ? MathStyle.Latex : MathStyle.Text;
+
+    public const string MathFallbackWarning = "MathLatexFallback";
+
+    public const string MathNeedsReadWarning = "MathLatexNeedsRead";
+
+    /// <summary>The warnings about the equations (FR-200): in the LaTeX style, an equation that stayed a line of text, and a document that
+    /// was read before LaTeX was kept and so is written as text. They are of the Markdown that is written now.</summary>
+    internal static void MathWarnings(DocumentRecord document)
+    {
+        document.RemoveWarnings(MathFallbackWarning);
+        document.RemoveWarnings(MathNeedsReadWarning);
+        if (document is not { MathStyle: MathStyle.Latex, Extractor: null, Kind: DocumentKind.Docx or DocumentKind.Pptx })
+        {
+            return;
+        }
+
+        if (!document.MathRead)
+        {
+            document.AddWarningOnce(new Warning(MathNeedsReadWarning, Loc.T(
+                "This document was converted before equations could be written as LaTeX, so its equations and its $ are written as text. Convert it again to get LaTeX.")));
+            return;
+        }
+
+        var fallback = document.Blocks.Sum(b => MathText.FallbackCount(b.Markdown));
+        if (fallback > 0)
+        {
+            document.AddWarningOnce(new Warning(MathFallbackWarning, Loc.T(
+                "{0} equation(s) could not be written as LaTeX without losing their structure, and are written as text.", fallback)));
+        }
+    }
+
+    /// <summary>Whether the note about the way tables are written is needed: the notePM style as before (any mark in a block), the plain
+    /// pipe style when a cell is covered by a merged cell, the HTML style when there is a table.</summary>
+    private static bool HasTableMarks(DocumentRecord document) => document.TableStyle switch
+    {
+        TableStyle.Pipe => document.Blocks.Any(b => b.Markdown.Contains(MarkdownText.MergedLeft, StringComparison.Ordinal)
+            || b.Markdown.Contains(MarkdownText.MergedUp, StringComparison.Ordinal)),
+        TableStyle.Html => document.Blocks.Any(b => b.Kind is BlockKind.Table or BlockKind.SheetTable),
+        _ => document.Blocks.Any(b => MarkdownText.HasMarks(b.Markdown)),
+    };
 
     /// <summary>The VLM only added to the text of Step1 on the page, or did not read it (FR-150): the text of the page is that of
     /// Step1.</summary>
@@ -602,6 +669,7 @@ public static partial class MarkdownRenderer
     /// <summary>Writes the Markdown file of a document atomically (UTF-8 without BOM).</summary>
     public static void Write(DocumentRecord document)
     {
+        MathWarnings(document);
         var name = Path.GetFileNameWithoutExtension(document.SourcePath);
         var separateVlm = document.VlmInSeparateFile && document.Step3 != StepStatus.NotApplicable;
         var sheets = SheetOutputs(document);
@@ -615,7 +683,7 @@ public static partial class MarkdownRenderer
             DeleteQuietly(Path.Combine(document.OutputFolder, ChunksWriter.FileName(name)));
 
             // A warning of the chunks is of this run: one sheet that could not be written keeps it, though the next one was.
-            document.Warnings.RemoveAll(w => w.Code == ChunksWriter.FailedWarning);
+            document.RemoveWarnings(ChunksWriter.FailedWarning);
             foreach (var sheet in sheets)
             {
                 AtomicFile.WriteAllText(Path.Combine(document.OutputFolder, sheet.BaseName + ".md"), Render(document, sheet));

@@ -60,6 +60,55 @@ public enum PageImageStyle
     Link,
 }
 
+/// <summary>
+/// How the tables that MarkPortO reads from the file are written in the Markdown. The cells that a merged cell hides are marked in the
+/// saved blocks, so the way is chosen when the Markdown is written (it is not a property of the read). VLM text and the Markdown of an
+/// extractor are not tables of MarkPortO and are never changed.
+/// </summary>
+[JsonConverter(typeof(LowercaseEnumConverter<ExtractorPagesState>))]
+public enum ExtractorPagesState
+{
+    /// <summary>No page information was asked for (the extractor has no page file), or the document is not one of an extractor. A state
+    /// from before this setting is this.</summary>
+    Off,
+
+    /// <summary>The page file was read and its pages are kept (FR-170).</summary>
+    Used,
+
+    /// <summary>A page file was asked for and the command did not write it.</summary>
+    Missing,
+
+    /// <summary>The page file was written and cannot be trusted: nothing of it is kept, the pages are unknown.</summary>
+    Rejected,
+}
+
+[JsonConverter(typeof(LowercaseEnumConverter<TableStyle>))]
+public enum TableStyle
+{
+    /// <summary>The notePM style, the default and the way of every earlier version: a cell hidden by a merged cell is <c>&lt;</c> (merged
+    /// with the cell on its left) or <c>^</c> (with the cell above).</summary>
+    NotePm,
+
+    /// <summary>A plain Markdown pipe table: no mark of a merged cell; the value of the merged cell is written in each cell that it
+    /// covers.</summary>
+    Pipe,
+
+    /// <summary>An HTML table: a merged cell is one cell with <c>rowspan</c> and <c>colspan</c>.</summary>
+    Html,
+}
+
+/// <summary>How the equations of Word and PowerPoint are written in the Markdown (FR-200, specs/007-latex-math).</summary>
+[JsonConverter(typeof(LowercaseEnumConverter<MathStyle>))]
+public enum MathStyle
+{
+    /// <summary>A line of text, as every earlier version wrote it (FR-142): <c>a/b</c>, <c>x^2</c>.</summary>
+    Text,
+
+    /// <summary>LaTeX between <c>$</c> (inline) or <c>$$</c> (an equation on a line of its own). An equation that cannot be written as
+    /// LaTeX without losing its structure stays a line of text, with a warning.</summary>
+    Latex,
+}
+
 /// <summary>How the pages of an Excel sheet are cut (FR-073).</summary>
 [JsonConverter(typeof(ExcelRangeConverter))]
 public enum ExcelRange

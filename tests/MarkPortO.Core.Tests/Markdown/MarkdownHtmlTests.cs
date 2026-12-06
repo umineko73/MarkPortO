@@ -115,4 +115,26 @@ public class MarkdownHtmlTests
         Assert.Contains("--z:1}", MarkdownHtml.Render("text"));
         Assert.Contains("'--z','0.5'", MarkdownHtml.ZoomScript(0.5));
     }
+
+    // FR-200: the LaTeX that MarkPortO writes (the Markdown of a real conversion with --math latex --table-style html) is shown as it is
+    // written: no character of it is lost in a paragraph or in a cell of an HTML table. The preview does not typeset it.
+    [Fact]
+    public void Render_ShowsTheLatexAsWritten_InAParagraphAndInAnHtmlTable()
+    {
+        const string markdown = "<!-- page: 1 -->\n\n速度 $y=\\frac{a}{b}$ です。\n\n$$\\alpha x+\\left\\langle a\\right\\rangle x$$\n\n"
+            + "<table>\n<tbody>\n<tr><td>行列</td><td>集合</td><td>和</td><td>文字</td></tr>\n"
+            + "<tr><td>$\\begin{matrix} a &amp; b \\\\ c &amp; d \\end{matrix}$</td><td>$\\{x\\vert x\\gt 0\\}$</td>"
+            + "<td>$\\sum\\limits_{i=1}^{n}{a_{i}}$</td><td>価格は\\$5と\\$10</td></tr>\n</tbody>\n</table>\n\n費用は\\$100です。\n";
+
+        var html = MarkdownHtml.Render(markdown);
+
+        Assert.Contains("y=\\frac{a}{b}", html, StringComparison.Ordinal);
+        Assert.Contains("\\alpha x+\\left\\langle a\\right\\rangle x", html, StringComparison.Ordinal);
+        Assert.Contains("\\begin{matrix} a &amp; b \\\\ c &amp; d \\end{matrix}", html, StringComparison.Ordinal);
+        Assert.Contains("\\{x\\vert x\\gt 0\\}", html, StringComparison.Ordinal);
+        Assert.Contains("\\sum\\limits_{i=1}^{n}{a_{i}}", html, StringComparison.Ordinal);
+        Assert.Contains("価格は\\$5と\\$10", html, StringComparison.Ordinal);
+        Assert.Contains("<table>", html, StringComparison.Ordinal);
+        Assert.Contains("費用は$100です。", html, StringComparison.Ordinal); // the escape of Markdown is read in a paragraph
+    }
 }

@@ -207,6 +207,7 @@ public static class PastOutputs
             Preset = Text(c, "preset"),
             VlmSeparate = Flag(c, "vlmSeparate"),
             Chunks = Flag(c, "chunks"),
+            ChunkTokenBudget = c.TryGetProperty("chunkTokenBudget", out var budget) && budget.TryGetInt32(out var tokens) ? tokens : 0,
             ExcelPerSheet = Flag(c, "excelPerSheet"),
             StructureNote = Flag(c, "structureNote"),
             Extractor = Text(c, "extractor"),
@@ -217,6 +218,16 @@ public static class PastOutputs
         if (Enum.TryParse<PageImageStyle>(Text(c, "pageImage"), ignoreCase: true, out var pageImage))
         {
             document.PageImage = pageImage;
+        }
+
+        if (Enum.TryParse<MathStyle>(Text(c, "mathStyle"), ignoreCase: true, out var mathStyle))
+        {
+            document.MathStyle = mathStyle; // a record from before this setting has text
+        }
+
+        if (Enum.TryParse<TableStyle>(Text(c, "tableStyle"), ignoreCase: true, out var tableStyle))
+        {
+            document.TableStyle = tableStyle; // a record from before this setting has the notePM style
         }
 
         if (Enum.TryParse<Step3Mode>(Text(c, "step3Mode"), ignoreCase: true, out var mode))

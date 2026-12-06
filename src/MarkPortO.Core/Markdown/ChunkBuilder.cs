@@ -48,6 +48,15 @@ public sealed class Chunk
     public string? Sheet { get; init; }
 
     public string Text { get; set; } = string.Empty;
+
+    /// <summary>The text to embed (FR-192): the headings and the text, within the token budget. Null without a budget.</summary>
+    public string? SearchText { get; init; }
+
+    /// <summary>The estimate of <see cref="SearchText"/> in tokens (<see cref="TokenEstimate"/>), not a count of a model.</summary>
+    public int? TokenEstimate { get; init; }
+
+    /// <summary>(number, of how many) when the text of one piece of the document was cut to fit the budget.</summary>
+    public (int Index, int Count)? Part { get; init; }
 }
 
 /// <summary>
@@ -61,9 +70,15 @@ public static partial class ChunkBuilder
     public const int MaxChars = 1500;
 
     /// <param name="pages">Only these pages (the pages of one sheet, FR-153); null for every page.</param>
-    public static IReadOnlyList<Chunk> Build(DocumentRecord document, IReadOnlySet<int>? pages = null)
+    /// <param name="notes">Gets what could not keep its structure inside the token budget (FR-195).</param>
+    public static IReadOnlyList<Chunk> Build(DocumentRecord document, IReadOnlySet<int>? pages = null, ISet<string>? notes = null)
     {
         var chunks = document.Extractor is null ? FromBlocks(document, pages) : FromExtractor(document);
+        if (document.ChunkTokenBudget > 0)
+        {
+            chunks = ChunkBudget.Enforce(chunks, document.ChunkTokenBudget, notes);
+        }
+
         var digits = Math.Max(4, chunks.Count.ToString(System.Globalization.CultureInfo.InvariantCulture).Length);
         for (var i = 0; i < chunks.Count; i++)
         {
@@ -80,6 +95,8 @@ public static partial class ChunkBuilder
         var texts = MarkdownRenderer.JoinTableParts(document.Blocks, effectivePages, language);
         var lastPage = LastPages(document.Blocks, effectivePages, texts);
         var figures = Figures(document);
+        var mathStyle = MarkdownRenderer.MathStyleOf(document);
+        var latex = mathStyle == MathStyle.Latex;
         var cutter = new Cutter();
         string? sheet = null;
 
@@ -108,10 +125,13 @@ public static partial class ChunkBuilder
 
                 hasText = true;
                 var pages = (page.Index, Math.Max(page.Index, lastPage[i]));
-                var text = MarkdownText.ResolveMarks(texts[i]);
+                // A chunk is for search: a plain pipe table with the values of merged cells, never an HTML table (FR-160). The notePM style
+                // stays as it was.
+                var text = MarkdownText.ResolveMarks(texts[i], document.TableStyle == TableStyle.NotePm || CodeText.IsBlock(texts[i])
+                    ? TableStyle.NotePm : TableStyle.Pipe, mathStyle);
                 switch (block.Kind)
                 {
-                    case BlockKind.Heading when Heading(text) is { } heading:
+                    case BlockKind.Heading when Heading(text, latex) is { } heading:
                         cutter.Section(heading.Level, heading.Title, sheet);
                         break;
                     case BlockKind.Table or BlockKind.SheetTable:
@@ -119,7 +139,7 @@ public static partial class ChunkBuilder
                         break;
                     case BlockKind.SlideText:
                         cutter.Break();
-                        foreach (var part in Segments(text))
+                        foreach (var part in Segments(text, latex))
                         {
                             // What the VLM read in a picture of the slide goes after the text that has the picture (FR-150).
                             var withReadings = part.Kind == ChunkKind.Text
@@ -159,6 +179,8 @@ public static partial class ChunkBuilder
         var path = Path.Combine(document.OutputFolder,
             MarkdownRenderer.MarkdownFileName(Path.GetFileNameWithoutExtension(document.SourcePath)));
         var markdown = File.Exists(path) ? File.ReadAllText(path) : string.Empty;
+        var map = PageMapOf(document, markdown, out var offset);
+        var deleted = document.Pages.Where(p => p.IsDeleted).Select(p => p.Index).ToHashSet();
         var first = true;
         foreach (var part in Segments(markdown))
         {
@@ -170,7 +192,13 @@ public static partial class ChunkBuilder
             }
 
             first = false;
-            Add(cutter, part, null, null, ChunkKind.Text);
+            var pages = map is null ? null : PagesOf(map, offset, markdown, part.Start, part.End);
+            if (pages is { } known && Enumerable.Range(known.First, known.Last - known.First + 1).All(deleted.Contains))
+            {
+                continue; // the text of a deleted page is not for retrieval
+            }
+
+            Add(cutter, part, pages, null, ChunkKind.Text);
         }
 
         // What the VLM read of a document that the extractor gave no text for.
@@ -185,6 +213,87 @@ public static partial class ChunkBuilder
         }
 
         return cutter.Finish();
+    }
+
+    /// <summary>The Markdown file of an extractor as it was written, and the pages that go with it: <c>null</c> when the extractor gave none
+    /// or the text is not the one that they are for. <paramref name="offset"/> is where the text of the extractor starts in the file (the
+    /// note that MarkPortO writes comes before it).</summary>
+    private static ExtractorPageMap? PageMapOf(DocumentRecord document, string fileText, out int offset)
+    {
+        offset = 0;
+        if (document.ExtractorPagesState != ExtractorPagesState.Used || document.ExtractorPages is not { } map)
+        {
+            return null;
+        }
+
+        // The file is the note, a blank line, the text of the extractor without the white space at its end, and one line end.
+        offset = fileText.Length - 1 - map.BodyLength;
+        return offset >= 0 && fileText.EndsWith('\n')
+            && string.Equals(Extraction.ExtractorPagesFile.Sha256(fileText.Substring(offset, map.BodyLength)), map.BodySha256,
+                StringComparison.Ordinal)
+            ? map : null;
+    }
+
+    /// <summary>Whether the pages that an extractor gave still go with the Markdown that it wrote (FR-170).</summary>
+    internal static bool ExtractorPagesFit(DocumentRecord document)
+    {
+        var path = Path.Combine(document.OutputFolder,
+            MarkdownRenderer.MarkdownFileName(Path.GetFileNameWithoutExtension(document.SourcePath)));
+        return File.Exists(path) && PageMapOf(document, File.ReadAllText(path), out _) is not null;
+    }
+
+    /// <summary>
+    /// The pages of the piece [<paramref name="start"/>, <paramref name="end"/>) of the file: from the first to the last page of the parts
+    /// it is in. <c>null</c> when some of it is in no part (only white space between parts does not count), so the page is not guessed.
+    /// </summary>
+    private static (int First, int Last)? PagesOf(ExtractorPageMap map, int offset, string text, int start, int end)
+    {
+        if (start < 0 || end <= start)
+        {
+            return null;
+        }
+
+        var cursor = start;
+        int? first = null;
+        var last = 0;
+        foreach (var span in map.Spans)
+        {
+            var from = span.Start + offset;
+            var to = span.End + offset;
+            if (to <= start)
+            {
+                continue;
+            }
+
+            if (from >= end)
+            {
+                break;
+            }
+
+            if (from > cursor && !IsBlank(text, cursor, from))
+            {
+                return null;
+            }
+
+            first = first is { } f ? Math.Min(f, span.FirstPage) : span.FirstPage;
+            last = Math.Max(last, span.LastPage);
+            cursor = Math.Max(cursor, to);
+        }
+
+        return first is { } known && (cursor >= end || IsBlank(text, cursor, end)) ? (known, last) : null;
+    }
+
+    private static bool IsBlank(string text, int from, int to)
+    {
+        for (var i = from; i < to && i < text.Length; i++)
+        {
+            if (!char.IsWhiteSpace(text[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static void Add(Cutter cutter, Segment part, (int, int)? pages, string? sheet, string textKind)
@@ -217,7 +326,7 @@ public static partial class ChunkBuilder
     private static Dictionary<string, string> Figures(DocumentRecord document)
     {
         var figures = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var page in document.Pages.Where(p => p.Step3 == PageStep3Status.Done && p.ReadAs == PageReading.Pictures
+        foreach (var page in document.Pages.Where(p => p.Step3 != PageStep3Status.Skipped && p.ReadAs == PageReading.Pictures
             && p.Figures is not null))
         {
             foreach (var figure in page.Figures!.Where(f => f.Text.Trim().Length > 0))
@@ -300,28 +409,71 @@ public static partial class ChunkBuilder
         return last;
     }
 
-    private static (int Level, string Title)? Heading(string markdown)
+    private static (int Level, string Title)? Heading(string markdown, bool latex = false)
     {
         var match = HeadingLine().Match(markdown.Trim());
-        return match.Success ? (match.Groups[1].Length, Unescape(match.Groups[2].Value.Trim())) : null;
+        return match.Success ? (match.Groups[1].Length, Unescape(match.Groups[2].Value.Trim(), latex)) : null;
     }
 
     /// <summary>The text of a heading without the backslashes that escape the signs of Markdown.</summary>
-    internal static string Unescape(string text) => EscapedSign().Replace(text, "$1").Trim();
+    internal static string Unescape(string text) => Unescape(text, latex: false);
 
-    private sealed record Segment(string Kind, string Text, int Level = 0, string Title = "");
+    /// <summary>
+    /// <see cref="Unescape(string)"/>. When the equations are LaTeX (FR-200) the text between <c>$</c> is left as it is: its backslashes
+    /// are LaTeX, not escapes of Markdown. A <c>$</c> of the text is written <c>\$</c> then, so what is between two unescaped <c>$</c> is
+    /// an equation.
+    /// </summary>
+    internal static string Unescape(string text, bool latex)
+    {
+        if (!latex || !text.Contains('$', StringComparison.Ordinal))
+        {
+            return EscapedSign().Replace(text, "$1").Trim();
+        }
+
+        var builder = new StringBuilder(text.Length);
+        var last = 0;
+        foreach (Match equation in MathSpan().Matches(text))
+        {
+            builder.Append(EscapedSign().Replace(text[last..equation.Index], "$1")).Append(equation.Value);
+            last = equation.Index + equation.Length;
+        }
+
+        return builder.Append(EscapedSign().Replace(text[last..], "$1")).ToString().Trim();
+    }
+
+    // $$...$$ and $...$ with no unescaped $ inside; a \$ inside is part of the LaTeX
+    [GeneratedRegex(@"(?<!\\)\$\$(?:[^$\\]|\\.)+\$\$|(?<!\\)\$(?:[^$\\]|\\.)+\$")]
+    private static partial Regex MathSpan();
+
+    /// <summary><c>Start</c> and <c>End</c> are the positions of the piece in the text that was cut (<c>End</c> is not in it); -1 for
+    /// none.</summary>
+    private sealed record Segment(string Kind, string Text, int Level = 0, string Title = "", int Start = -1, int End = -1);
 
     /// <summary>A piece of Markdown cut into headings, tables, code blocks and paragraphs (comments are left out).</summary>
-    private static IEnumerable<Segment> Segments(string markdown)
+    private static IEnumerable<Segment> Segments(string markdown, bool latex = false)
     {
-        var lines = markdown.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        // The lines are those of the text with its line ends (CRLF or LF) taken off; the position of each line in the text is kept.
+        var raw = markdown.Split('\n');
+        var lines = new string[raw.Length];
+        var starts = new int[raw.Length];
+        var position = 0;
+        for (var n = 0; n < raw.Length; n++)
+        {
+            starts[n] = position;
+            position += raw[n].Length + 1;
+            lines[n] = n < raw.Length - 1 && raw[n].EndsWith('\r') ? raw[n][..^1] : raw[n];
+        }
+
+        int EndOf(int n) => starts[n] + lines[n].Length;
         var paragraph = new List<string>();
+        var paragraphFirst = -1;
+        var paragraphLast = -1;
         IEnumerable<Segment> FlushParagraph()
         {
             if (paragraph.Count > 0 && string.Join('\n', paragraph).Trim() is { Length: > 0 } text)
             {
                 paragraph.Clear();
-                return [new Segment(ChunkKind.Text, text)];
+                return [new Segment(ChunkKind.Text, text, Start: starts[paragraphFirst], End: EndOf(paragraphLast))];
             }
 
             paragraph.Clear();
@@ -341,6 +493,7 @@ public static partial class ChunkBuilder
 
                 var fence = trimmed[..3];
                 var code = new List<string> { line };
+                var codeFirst = i;
                 for (i++; i < lines.Length; i++)
                 {
                     code.Add(lines[i]);
@@ -350,7 +503,7 @@ public static partial class ChunkBuilder
                     }
                 }
 
-                yield return new Segment(ChunkKind.Code, string.Join('\n', code));
+                yield return new Segment(ChunkKind.Code, string.Join('\n', code), Start: starts[codeFirst], End: EndOf(Math.Min(i, lines.Length - 1)));
             }
             else if (trimmed.StartsWith('|'))
             {
@@ -360,12 +513,13 @@ public static partial class ChunkBuilder
                 }
 
                 var table = new List<string> { line };
+                var tableFirst = i;
                 while (i + 1 < lines.Length && lines[i + 1].TrimStart().StartsWith('|'))
                 {
                     table.Add(lines[++i]);
                 }
 
-                yield return new Segment(ChunkKind.Table, string.Join('\n', table));
+                yield return new Segment(ChunkKind.Table, string.Join('\n', table), Start: starts[tableFirst], End: EndOf(i));
             }
             else if (HeadingLine().Match(line) is { Success: true } heading)
             {
@@ -374,7 +528,8 @@ public static partial class ChunkBuilder
                     yield return s;
                 }
 
-                yield return new Segment("heading", string.Empty, heading.Groups[1].Length, Unescape(heading.Groups[2].Value));
+                yield return new Segment("heading", string.Empty, heading.Groups[1].Length, Unescape(heading.Groups[2].Value, latex),
+                    starts[i], EndOf(i));
             }
             else if (CommentLine().IsMatch(line))
             {
@@ -389,6 +544,12 @@ public static partial class ChunkBuilder
             }
             else
             {
+                if (paragraph.Count == 0)
+                {
+                    paragraphFirst = i;
+                }
+
+                paragraphLast = i;
                 paragraph.Add(line);
             }
         }
@@ -431,7 +592,10 @@ public static partial class ChunkBuilder
 
         public void Text(string text, (int First, int Last)? pages, string? sheet, string kind)
         {
-            if (_text.Length > 0 && (_kind != kind || _sheet != sheet || _text.Length + 2 + text.Length > MaxChars))
+            // A piece whose pages are known is not put with one whose pages are not: the chunk would have pages that are only some of its
+            // text's (FR-170).
+            if (_text.Length > 0 && (_kind != kind || _sheet != sheet || _text.Length + 2 + text.Length > MaxChars
+                || (pages is null) != (_first is null)))
             {
                 Break();
             }

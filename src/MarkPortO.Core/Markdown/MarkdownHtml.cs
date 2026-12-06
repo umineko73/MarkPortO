@@ -36,7 +36,9 @@ public static partial class MarkdownHtml
     public const string MermaidScript = "https://" + MermaidHost + "/mermaid.min.js";
 
     // A line break in a table cell is written as <br>; the raw HTML of the text is not allowed, so it is put back after the conversion.
-    private const string BreakToken = "MPBRMARK";
+    // The words that stand for it (and for a table, below) carry a number that is new for every page and is not in the text, so that the
+    // text of the user can never be taken for them.
+    private const string BreakWord = "MPBR";
 
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
         .UseAdvancedExtensions()
@@ -46,6 +48,41 @@ public static partial class MarkdownHtml
 
     [GeneratedRegex("<!--.*?-->", RegexOptions.Singleline)]
     private static partial Regex Comment();
+
+    // An HTML table that MarkPortO writes (FR-160): <table> on a line of its own to </table> on a line of its own.
+    [GeneratedRegex(@"^<table>[ \t]*\r?\n.*?\r?\n</table>[ \t]*\r?$", RegexOptions.Multiline | RegexOptions.Singleline)]
+    private static partial Regex HtmlTable();
+
+    // The spans of the code of the text (a block of code, indented or fenced, and code in a line), as Markdig reads them: an HTML table
+    // that is an example in code is code, not a table.
+    // Code in a line counts only where it starts before the table (the table is inside it): a pair of backticks inside the table is the
+    // text of its cells.
+    private static List<(int Start, int End, bool Block)> CodeSpans(string markdown)
+    {
+        var spans = new List<(int, int, bool)>();
+        foreach (var node in Markdig.Syntax.MarkdownObjectExtensions.Descendants(Markdig.Markdown.Parse(markdown, Pipeline)))
+        {
+            if (node is Markdig.Syntax.CodeBlock or Markdig.Syntax.Inlines.CodeInline)
+            {
+                spans.Add((node.Span.Start, node.Span.End, node is Markdig.Syntax.CodeBlock));
+            }
+        }
+
+        return spans;
+    }
+
+    // A word that is not in the text: the token of this page.
+    private static string FreshWord(string markdown, string prefix)
+    {
+        while (true)
+        {
+            var word = prefix + Guid.NewGuid().ToString("N")[..12];
+            if (!markdown.Contains(word, StringComparison.OrdinalIgnoreCase))
+            {
+                return word;
+            }
+        }
+    }
 
     // A line that is only the image of the page (images/page-001.png). A picture of the document (pictures/, FR-133) on a line of its own
     // stays.
@@ -106,7 +143,26 @@ public static partial class MarkdownHtml
     /// </summary>
     public static string Render(string markdown, bool showImages = false, double zoom = 1.0)
     {
-        var text = Comment().Replace(markdown, string.Empty);
+        // The tables of MarkPortO in HTML are taken out first (the raw HTML of the text is not allowed) and put back, made safe, after the
+        // conversion; a table that is not one of MarkPortO is left in the text and is shown as text.
+        var tables = new List<string>();
+        var tableWord = FreshWord(markdown, "MPTABLE");
+        var breakToken = FreshWord(markdown, BreakWord);
+        var code = HtmlTable().IsMatch(markdown) ? CodeSpans(markdown) : [];
+        var withoutTables = HtmlTable().Replace(markdown, match =>
+        {
+            // The match is a table only where it is not (in) code.
+            if (code.Any(c => c.Block ? match.Index <= c.End && match.Index + match.Length - 1 >= c.Start
+                    : c.Start < match.Index && match.Index <= c.End)
+                || HtmlTableSanitizer.TrySanitize(match.Value) is not { } safe)
+            {
+                return match.Value;
+            }
+
+            tables.Add(safe);
+            return "\n\n" + tableWord + "x" + (tables.Count - 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + "x\n\n";
+        });
+        var text = Comment().Replace(withoutTables, string.Empty);
         if (!showImages)
         {
             text = ImageLine().Replace(text, string.Empty);
@@ -117,8 +173,13 @@ public static partial class MarkdownHtml
         text = SizedPicture().Replace(text, match =>
             "![" + WebUtility.HtmlDecode(match.Groups[2].Value).Replace("]", "\\]", StringComparison.Ordinal)
                 + "](" + match.Groups[1].Value + "){width=" + match.Groups[3].Value + "}");
-        text = KeepLeadingWideSpaces(text.Replace("<br>", BreakToken, StringComparison.OrdinalIgnoreCase));
-        var body = Markdig.Markdown.ToHtml(text, Pipeline).Replace(BreakToken, "<br>", StringComparison.Ordinal);
+        text = KeepLeadingWideSpaces(text.Replace("<br>", breakToken, StringComparison.OrdinalIgnoreCase));
+        var body = Markdig.Markdown.ToHtml(text, Pipeline).Replace(breakToken, "<br>", StringComparison.Ordinal);
+        for (var i = 0; i < tables.Count; i++)
+        {
+            body = body.Replace("<p>" + tableWord + "x" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "x</p>", tables[i],
+                StringComparison.Ordinal);
+        }
         return "<!doctype html><html><head><meta charset=\"utf-8\">"
             + "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src https://"
                 + Host + " data:; style-src 'unsafe-inline'; script-src " + MermaidScript + "\">"

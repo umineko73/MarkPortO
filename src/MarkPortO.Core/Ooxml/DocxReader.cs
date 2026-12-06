@@ -1684,7 +1684,10 @@ public static partial class DocxReader
                     Append(child, builder, markdown);
                     break;
                 case Text text:
-                    builder.Append(text.Text);
+                    // A $ of the text is marked, so that it is not read as the start of an equation where the equations are LaTeX (FR-200);
+                    // code is as it is.
+                    builder.Append(markdown is null || (text.Parent is Run codeRun && markdown.IsCodeRun(codeRun))
+                        ? text.Text : MathText.Dollar(text.Text));
                     break;
                 case TabChar:
                     // A tab between texts is the gap between the columns of a table that is made of tabs: it stays visible as one wide
@@ -1703,7 +1706,10 @@ public static partial class DocxReader
                     // An equation is written as a line of text: a fraction as a/b, a power as x^2 (FR-142). The plain text (to find the
                     // page in the PDF)
                     // has the text of its parts, as the PDF has it.
-                    builder.Append(markdown is null ? math.InnerText : OmmlText.Of(math));
+                    // With a context the equation has its LaTeX too (FR-200): both are written, the one that the style asks for is kept
+                    // where the Markdown is written. The plain text has neither.
+                    builder.Append(markdown is null ? math.InnerText
+                        : MathText.Wrap(OmmlLatex.Of(math), OmmlText.Of(math), math.Parent is DocumentFormat.OpenXml.Math.Paragraph));
                     break;
                 case Break lineBreak when !IsPageOrColumnBreak(lineBreak):
                     builder.Append('\n');

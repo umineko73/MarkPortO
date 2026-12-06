@@ -766,14 +766,17 @@ public static class PptxReader
                 case A.Field field when field.Type?.Value?.StartsWith("slidenum", StringComparison.OrdinalIgnoreCase) == true:
                     break; // a number of the slide in a text box (FR-141)
                 case A.Field field:
-                    builder.Append(field.Text?.Text);
+                    builder.Append(part is null ? field.Text?.Text : MathText.Dollar(field.Text?.Text ?? string.Empty));
                     break;
                 case { LocalName: "m" } math when math.NamespaceUri.EndsWith("office/drawing/2010/main", StringComparison.Ordinal):
                     // An equation of PowerPoint (a14:m holds an OMML equation), as a line of text like that of Word (FR-142).
                     // The SDK keeps the equation as text only, so it is read again as a tree of elements.
-                    builder.Append(OmmlText.Of(math.InnerXml.Contains("oMathPara", StringComparison.Ordinal)
+                    var display = math.InnerXml.Contains("oMathPara", StringComparison.Ordinal);
+                    OpenXmlElement equation = display
                         ? new DocumentFormat.OpenXml.Math.Paragraph(math.InnerXml)
-                        : new DocumentFormat.OpenXml.Math.OfficeMath(math.InnerXml)));
+                        : new DocumentFormat.OpenXml.Math.OfficeMath(math.InnerXml);
+                    // With a slide part the equation has its LaTeX too (FR-200); the plain text has the line of text only.
+                    builder.Append(part is null ? OmmlText.Of(equation) : MathText.Wrap(OmmlLatex.Of(equation), OmmlText.Of(equation), display));
                     break;
             }
         }
@@ -797,6 +800,8 @@ public static class PptxReader
             return run.RunProperties?.Strike?.Value is { } codeStrike && codeStrike != A.TextStrikeValues.NoStrike
                 ? Strikethrough.Wrap(text) : text;
         }
+
+        text = MathText.Dollar(text); // a $ is marked (FR-200)
 
         if (italicAllowed && IsItalic(run))
         {

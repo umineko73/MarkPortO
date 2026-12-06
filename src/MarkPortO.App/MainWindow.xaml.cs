@@ -225,6 +225,14 @@ public partial class MainWindow : Window
 
     private void OnPreviewClick(object sender, RoutedEventArgs e) => OpenPreview(null);
 
+    private void OnReviewPage(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ReviewIssueItem { PageIndex: int page } })
+        {
+            OpenPreview(page);
+        }
+    }
+
     private void OpenPreview(int? pageIndex)
     {
         if (_viewModel.Selected is not { CanPreview: true } item)
@@ -496,6 +504,14 @@ public partial class MainWindow : Window
     /// all
     /// (the results of the conversions stay).
     /// </summary>
+    private void OnExportPortableClick(object sender, RoutedEventArgs e) =>
+        new PortableExportWindow(_store.Current.Output.Folder) { Owner = this }.ShowDialog();
+
+    // The settings as they are on the screen now (the same ones that a conversion would start with).
+    private void OnSetupCheckClick(object sender, RoutedEventArgs e) =>
+        new SetupCheckWindow(() => MarkPortO.Core.Jobs.Models.JsonDefaults.Deserialize<AppSettings>(
+            MarkPortO.Core.Jobs.Models.JsonDefaults.Serialize(_store.Current))!) { Owner = this }.ShowDialog();
+
     private void OnOutputHistoryClick(object sender, RoutedEventArgs e)
     {
         var grid = new System.Windows.Controls.DataGrid

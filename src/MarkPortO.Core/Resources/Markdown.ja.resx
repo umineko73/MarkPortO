@@ -64,6 +64,12 @@
   <data name="- Merged table cells: `&lt;` is merged with the cell on its left, `^` with the cell above (the notePM style). A Markdown table cannot merge cells, so a cell that is hidden by a merged cell is written as `&lt;` or `^`. The header row cannot be merged: its value is repeated. An empty cell is left empty." xml:space="preserve">
     <value>- 表の結合セル: `&lt;` は左のセルと、`^` は上のセルと結合している（notePM方式）。Markdownの表はセルを結合できないため、結合セルに隠れたセルは `&lt;` または `^` と書く。見出し行は結合できないため、値を繰り返す。値のない通常のセルは空のまま。</value>
   </data>
+  <data name="- Merged table cells: a Markdown table cannot merge cells, so each cell that a merged cell covers has the value of the merged cell. The header row cannot be merged: its value is repeated. An empty cell is left empty." xml:space="preserve">
+    <value>- 表の結合セル: Markdownの表はセルを結合できないため、結合セルが覆う各セルに、結合セルの値を書く。見出し行は結合できないため、値を繰り返す。値のない通常のセルは空のまま。</value>
+  </data>
+  <data name="- Tables are written as HTML tables, and a merged cell is one cell with `rowspan` and `colspan`. The header row cannot be merged: its value is repeated. An empty cell is left empty." xml:space="preserve">
+    <value>- 表はHTMLの表で書き、結合セルは `rowspan` と `colspan` のある1つのセルにする。見出し行は結合できないため、値を繰り返す。値のない通常のセルは空のまま。</value>
+  </data>
   <data name="[Deleted page]" xml:space="preserve">
     <value>[削除ページ]</value>
   </data>

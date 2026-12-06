@@ -178,11 +178,33 @@ public static class CliApp
             Description = "on or off: write an xlsx as one Markdown for each sheet, <book>_<sheet>.md, in the folder of the book; "
                 + "the page images are shared (default: the settings file, off). Not for an xlsx of an extractor."
         };
+        var tableStyle = new Option<string?>("--table-style")
+        {
+            Description = "notepm, pipe or html: how the tables that MarkPortO reads are written. notepm marks a cell that a merged cell hides "
+                + "as < (merged with the left cell) or ^ (merged with the cell above); pipe is a plain Markdown table in which each such cell "
+                + "has the value of the merged cell; html is an HTML table with rowspan and colspan. The Markdown of an extractor and the "
+                + "text of the VLM are not changed, and the chunks never have an HTML table (default: the settings file, notepm)."
+        };
+        var math = new Option<string?>("--math")
+        {
+            Description = "text or latex: how the equations of Word and PowerPoint are written. text is a line of text (a/b, x^2), as "
+                + "before; latex writes LaTeX between $ (inline) or $$ (an equation on a line of its own): \\frac, scripts, roots, sums "
+                + "and integrals with limits, delimiters, matrices, accents. An equation that cannot be written as LaTeX without losing "
+                + "its structure stays a line of text, with a warning. Equations that are pictures, Excel, the VLM and the Markdown of an "
+                + "extractor are not changed. In latex a $ of the text is written \\$ (default: the settings file, text). Also with --resume."
+        };
         var chunks = new Option<string?>("--chunks")
         {
             Description = "on or off: write the chunks for retrieval (RAG) next to the Markdown, as <name>_chunks.jsonl: "
                 + "one JSON object on each line, with the headings, the pages and the page images of each chunk (default: "
                 + "the settings file, off; the preset rag turns it on)."
+        };
+        var chunkTokens = new Option<string?>("--chunk-tokens")
+        {
+            Description = "off, or a number from 64 to 8192: with --chunks, cut the chunks so that the text to embed (the headings and "
+                + "the text, written as searchText) is at most this many ESTIMATED tokens. The estimate is markporto-heuristic-v1, a "
+                + "weight for each character; it is not the count of any embedding model's tokenizer, so leave room under the limit of "
+                + "your model. It covers searchText only: a prefix that the search server adds and the model's own tokens come on top. Nothing is left out (default: the settings file, off: the chunks are as before). Also with --resume."
         };
         var dropRepeated = new Option<string?>("--drop-repeated-tables")
         {
@@ -240,8 +262,8 @@ public static class CliApp
             includeHiddenSheets, noIncludeHiddenSheets, includeHiddenSlides, noIncludeHiddenSlides,
             includeOffSlide, noIncludeOffSlide, emphasis, noEmphasis, pdfText, pictures, shapes,
             groupShapes, chartPictures, engine, dpi, excelRange, step2, step3, vlmSeparate,
-            pages, step1Tables, pageImage, dropRepeated, step3Mode, preset, structureNote, chunks,
-            folderLayout, excelPerSheet, prompt, promptDocx, promptXlsx, promptPptx, promptPdf, extractorDocx, extractorXlsx,
+            pages, step1Tables, pageImage, dropRepeated, step3Mode, preset, structureNote, chunks, chunkTokens, math,
+            folderLayout, excelPerSheet, tableStyle, prompt, promptDocx, promptXlsx, promptPptx, promptPdf, extractorDocx, extractorXlsx,
             extractorPptx, extractorPdf, connection, maxPages, maxCost, parallel, resume, job, retryFailed, changedOnly,
             sameFolder, result, quiet,
         })
@@ -283,8 +305,11 @@ public static class CliApp
                 Preset = parse.GetValue(preset),
                 StructureNote = parse.GetValue(structureNote),
                 Chunks = parse.GetValue(chunks),
+                ChunkTokens = parse.GetValue(chunkTokens),
                 FolderLayout = parse.GetValue(folderLayout),
                 ExcelPerSheet = parse.GetValue(excelPerSheet),
+                TableStyle = parse.GetValue(tableStyle),
+                Math = parse.GetValue(math),
                 Prompt = parse.GetValue(prompt),
                 PromptDocx = parse.GetValue(promptDocx),
                 PromptXlsx = parse.GetValue(promptXlsx),
@@ -349,6 +374,11 @@ public static class CliApp
         root.Subcommands.Add(listJobs);
         root.Subcommands.Add(checkConnection);
         root.Subcommands.Add(listConnections);
+        foreach (var command in PortableCommands.Build(stdout, stderr, cancellationToken))
+        {
+            root.Subcommands.Add(command);
+        }
+
         return root;
     }
 
@@ -572,7 +602,10 @@ public static class CliApp
             Step3Mode = ConvertArgsResolver.TryStep3Mode(args.Step3Mode),
             StructureNote = Step(args.StructureNote),
             Chunks = Step(args.Chunks),
+            ChunkTokenBudget = ConvertArgsResolver.TryChunkTokens(args.ChunkTokens),
             ExcelPerSheet = Step(args.ExcelPerSheet),
+            TableStyle = ConvertArgsResolver.TryTableStyle(args.TableStyle),
+            MathStyle = ConvertArgsResolver.TryMathStyle(args.Math),
             Connection = args.Connection,
         };
 

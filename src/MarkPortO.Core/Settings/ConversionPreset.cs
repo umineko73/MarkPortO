@@ -71,6 +71,15 @@ public sealed class ConversionPreset
     /// <summary>Write the chunks for retrieval (FR-152).</summary>
     public bool Chunks { get; set; }
 
+    /// <summary>The token budget of the chunks (FR-190); a preset saved before it has none (0).</summary>
+    public int ChunkTokenBudget { get; set; }
+
+    /// <summary>How the tables are written (FR-160); a preset saved before this setting has the notePM style.</summary>
+    public TableStyle TableStyle { get; set; }
+
+    /// <summary>How the equations are written (FR-200); a preset saved before this setting has the text style.</summary>
+    public MathStyle MathStyle { get; set; }
+
     /// <summary>The built-in presets, in the order the list shows them.</summary>
     public static IReadOnlyList<ConversionPreset> BuiltIn { get; } =
     [
@@ -159,6 +168,9 @@ public sealed class ConversionPreset
         },
         StructureNote = settings.Output.StructureNote,
         Chunks = settings.Output.Chunks,
+        ChunkTokenBudget = settings.Output.ChunkTokenBudget,
+        TableStyle = settings.Output.TableStyle,
+        MathStyle = settings.Output.MathStyle,
     };
 
     /// <summary>Puts the values of the preset into the settings. A prompt name that the settings do not have becomes the standard
@@ -180,6 +192,9 @@ public sealed class ConversionPreset
         settings.Steps.DropRepeatedTables = DropRepeatedTables;
         settings.Output.StructureNote = StructureNote;
         settings.Output.Chunks = Chunks;
+        settings.Output.ChunkTokenBudget = ChunkTokenBudget;
+        settings.Output.TableStyle = TableStyle;
+        settings.Output.MathStyle = MathStyle;
         foreach (var kind in new[] { DocumentKind.Docx, DocumentKind.Xlsx, DocumentKind.Pptx, DocumentKind.Pdf })
         {
             var variants = settings.Vlm.Prompts.VariantsOf(kind);
@@ -211,7 +226,8 @@ public sealed class ConversionPreset
             && Dpi == now.Dpi && Step2 == now.Step2 && PageImage == now.PageImage && Step3For(settings) == now.Step3
                 && Step3Mode == now.Step3Mode
             && VlmSeparate == now.VlmSeparate && Step1Tables == now.Step1Tables && DropRepeatedTables == now.DropRepeatedTables
-            && StructureNote == now.StructureNote && Chunks == now.Chunks
+            && StructureNote == now.StructureNote && Chunks == now.Chunks && ChunkTokenBudget == now.ChunkTokenBudget
+            && TableStyle == now.TableStyle && MathStyle == now.MathStyle
             && SamePrompt(DocumentKind.Docx) && SamePrompt(DocumentKind.Xlsx) && SamePrompt(DocumentKind.Pptx)
                 && SamePrompt(DocumentKind.Pdf);
     }

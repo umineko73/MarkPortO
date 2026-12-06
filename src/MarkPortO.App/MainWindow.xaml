@@ -25,6 +25,7 @@
     <Menu DockPanel.Dock="Top">
       <MenuItem Header="{DynamicResource Menu_File}">
         <MenuItem Header="{DynamicResource Menu_OutputHistory}" Click="OnOutputHistoryClick"><MenuItem.Icon><TextBlock Text="&#xE81C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" /></MenuItem.Icon></MenuItem>
+        <MenuItem Header="{DynamicResource Menu_ExportPortable}" Click="OnExportPortableClick" IsEnabled="{Binding CanEdit}" />
         <Separator />
         <MenuItem Header="{DynamicResource Menu_WorkSetSave}" Click="OnSaveWorkSetClick"><MenuItem.Icon><TextBlock Text="&#xE74E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" /></MenuItem.Icon></MenuItem>
         <MenuItem x:Name="WorkSetsMenu" Header="{DynamicResource Menu_WorkSetOpen}" SubmenuOpened="OnWorkSetsMenuOpened" IsEnabled="{Binding CanEdit}"><MenuItem.Icon><TextBlock Text="&#xE8E5;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" /></MenuItem.Icon>
@@ -47,6 +48,7 @@
         <MenuItem Header="{DynamicResource Menu_VlmSettings}" Command="{Binding ConnectionSettingsCommand}"><MenuItem.Icon><TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" /></MenuItem.Icon></MenuItem>
         <MenuItem Header="{DynamicResource Menu_Prompts}" Command="{Binding PromptsCommand}"><MenuItem.Icon><TextBlock Text="&#xE70F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" /></MenuItem.Icon></MenuItem>
         <MenuItem Header="{DynamicResource Menu_ExtractorSettings}" Command="{Binding ExtractorSettingsCommand}"><MenuItem.Icon><TextBlock Text="&#xE756;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" /></MenuItem.Icon></MenuItem>
+        <MenuItem Header="{DynamicResource Menu_SetupCheck}" Click="OnSetupCheckClick" />
       </MenuItem>
       <MenuItem Header="{DynamicResource Menu_Help}">
         <MenuItem Header="{DynamicResource Menu_About}" Click="OnAboutClick"><MenuItem.Icon><TextBlock Text="&#xE946;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" /></MenuItem.Icon></MenuItem>
@@ -286,14 +288,44 @@
 
             <!-- The Markdown itself (FR-151): it does not depend on the steps. -->
             <TextBlock Grid.Row="4" Text="{DynamicResource Preview_GroupMarkdown}" VerticalAlignment="Center" Margin="0,0,0,6" IsEnabled="{Binding CanEdit}" />
-            <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,6" IsEnabled="{Binding CanEdit}">
-              <CheckBox VerticalContentAlignment="Center" Padding="8,0,0,0" Content="{DynamicResource Main_Cond_StructureNote}" ToolTip="{DynamicResource Main_Cond_StructureNoteTip}" IsChecked="{Binding StructureNote}" VerticalAlignment="Center" />
-            </StackPanel>
+            <WrapPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,6" IsEnabled="{Binding CanEdit}">
+              <CheckBox VerticalContentAlignment="Center" Padding="8,0,0,0" Content="{DynamicResource Main_Cond_StructureNote}" ToolTip="{DynamicResource Main_Cond_StructureNoteTip}" IsChecked="{Binding StructureNote}" VerticalAlignment="Center" Margin="0,0,24,0" />
+              <TextBlock Text="{DynamicResource Main_Cond_TableStyle}" ToolTip="{DynamicResource Main_Cond_TableStyleTip}" VerticalAlignment="Center" Margin="0,0,8,0" />
+              <ComboBox x:Name="TableStyleBox" SelectedIndex="{Binding TableStyleIndex}" ToolTip="{DynamicResource Main_Cond_TableStyleTip}" VerticalAlignment="Center" MinWidth="250">
+                <ComboBoxItem Content="{DynamicResource Main_Cond_TableStyleNotePm}" />
+                <ComboBoxItem Content="{DynamicResource Main_Cond_TableStylePipe}" />
+                <ComboBoxItem Content="{DynamicResource Main_Cond_TableStyleHtml}" />
+              </ComboBox>
+              <TextBlock Text="{DynamicResource Main_Cond_Math}" ToolTip="{DynamicResource Main_Cond_MathTip}" VerticalAlignment="Center" Margin="24,0,8,0" />
+              <ComboBox x:Name="MathStyleBox" SelectedIndex="{Binding MathStyleIndex}" ToolTip="{DynamicResource Main_Cond_MathTip}" VerticalAlignment="Center" MinWidth="130">
+                <ComboBoxItem Content="{DynamicResource Main_Cond_MathText}" />
+                <ComboBoxItem Content="{DynamicResource Main_Cond_MathLatex}" />
+              </ComboBox>
+            </WrapPanel>
 
             <!-- Files written besides the Markdown (FR-152): on their own. -->
             <TextBlock Grid.Row="5" Text="{DynamicResource Main_Cond_ExtraOutput}" VerticalAlignment="Center" IsEnabled="{Binding CanEdit}" />
             <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" IsEnabled="{Binding CanEdit}">
-              <CheckBox VerticalContentAlignment="Center" Padding="8,0,0,0" Content="{DynamicResource Main_Cond_Chunks}" ToolTip="{DynamicResource Main_Cond_ChunksTip}" IsChecked="{Binding Chunks}" VerticalAlignment="Center" />
+              <CheckBox VerticalContentAlignment="Center" Padding="8,0,0,0" Content="{DynamicResource Main_Cond_Chunks}" ToolTip="{DynamicResource Main_Cond_ChunksTip}" IsChecked="{Binding Chunks}" VerticalAlignment="Center" Margin="0,0,16,0" />
+              <TextBlock Text="{DynamicResource Main_Cond_ChunkBudget}" ToolTip="{DynamicResource Main_Cond_ChunkBudgetTip}" VerticalAlignment="Center" Margin="0,0,8,0" IsEnabled="{Binding Chunks}" />
+              <ComboBox x:Name="ChunkBudgetBox" ItemsSource="{Binding ChunkBudgetChoices}" SelectedItem="{Binding ChunkTokenBudget}" ToolTip="{DynamicResource Main_Cond_ChunkBudgetTip}" VerticalAlignment="Center" MinWidth="130" IsEnabled="{Binding Chunks}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock>
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Text" Value="{Binding}" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding}" Value="0">
+                              <Setter Property="Text" Value="{DynamicResource Main_Cond_ChunkBudgetNone}" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
             </StackPanel>
           </Grid>
 
@@ -646,6 +678,24 @@
 
         <!-- The pages of the selected file -->
         <GroupBox Grid.Row="2" Header="{DynamicResource Main_PagesGroup}" Padding="4">
+          <DockPanel>
+            <Expander DockPanel.Dock="Top" Header="{Binding Selected.ReviewSummary}" Margin="0,0,0,4">
+              <StackPanel>
+                <TextBlock Text="{DynamicResource Review_Hint}" TextWrapping="Wrap" Margin="4" />
+                <ListBox ItemsSource="{Binding Selected.ReviewIssues}" MaxHeight="160" HorizontalContentAlignment="Stretch"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate>
+                      <DockPanel Margin="2,3">
+                        <Button Content="{Binding Location}" IsEnabled="{Binding CanNavigate}" Click="OnReviewPage"
+                                DockPanel.Dock="Left" Margin="0,0,8,0" VerticalAlignment="Top" />
+                        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                      </DockPanel>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </StackPanel>
+            </Expander>
           <DataGrid x:Name="PageGrid" ItemsSource="{Binding Selected.Pages}" AutoGenerateColumns="False" IsReadOnly="True"
                     CanUserAddRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal">
             <DataGrid.ContextMenu>
@@ -697,6 +747,7 @@
               </DataGridTextColumn>
             </DataGrid.Columns>
           </DataGrid>
+          </DockPanel>
         </GroupBox>
       </Grid>
 

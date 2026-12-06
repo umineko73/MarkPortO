@@ -133,12 +133,13 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
                     }
 
                     var outcome = await ReadPageAsync(document, page, reader, prompt, figurePrompt,
-                        context.MaxLinesPerRead, context.MaxImageSide, furniture, cancellationToken).ConfigureAwait(false);
+                        context.MaxLinesPerRead, context.MaxImageSide, furniture, context.VlmIdentity, FigureRead, cancellationToken).ConfigureAwait(false);
                     lock (gate)
                     {
                         if (outcome.Succeeded)
                         {
-                            governor.Succeeded(page.CostUsd);
+                            // The cost of a page of pictures was counted picture by picture (FR-185).
+                            governor.Succeeded(outcome.CostCounted ? null : page.CostUsd);
                         }
                         else
                         {
@@ -161,6 +162,21 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
                     }
 
                     slots.Release();
+                }
+
+                // A picture of the page was read (FR-184): what it cost is counted now and the state is saved, so that an interruption
+                // keeps it.
+                void FigureRead(double? cost)
+                {
+                    lock (gate)
+                    {
+                        governor.AddCost(cost);
+                        context.Job.Step3Totals = new Step3Totals { Pages = governor.PagesRead, CostUsd = governor.CostUsd };
+                        context.Store.SaveJob(context.Job);
+                        document.UsageTotal = Total(document);
+                        document.CostTotalUsd = CostTotal(document);
+                        context.Save(document);
+                    }
                 }
             }
         }
@@ -243,17 +259,18 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
 
         if (range.Highest > document.Pages.Count && !document.Warnings.Any(w => w.Code == "PageRangeCut"))
         {
-            document.Warnings.Add(new Warning("PageRangeCut", Loc.T("The page range '{0}' goes past the last page; it is cut at page {1}.",
+            document.AddWarning(new Warning("PageRangeCut", Loc.T("The page range '{0}' goes past the last page; it is cut at page {1}.",
                 text, document.Pages.Count)));
         }
     }
 
     /// <summary>How a page ended: read, or failed with a kind of failure.</summary>
-    private readonly record struct PageOutcome(bool Succeeded, VlmFailureKind Kind, string Message);
+    private readonly record struct PageOutcome(bool Succeeded, VlmFailureKind Kind, string Message, bool CostCounted = false);
 
     private static async Task<PageOutcome> ReadPageAsync(
         DocumentRecord document, PageRecord page, IVlmReader reader, string prompt, string figurePrompt,
-        int maxLines, int maxImageSide, IReadOnlyList<string> furniture, CancellationToken cancellationToken)
+        int maxLines, int maxImageSide, IReadOnlyList<string> furniture, string? identity, Action<double?> figureRead,
+        CancellationToken cancellationToken)
     {
         try
         {
@@ -261,10 +278,21 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
             var plan = ReadingPlanner.For(document, page, effective);
             if (plan.Reading == PageReading.Pictures)
             {
-                var (figures, figureUsage, figureCost) = await ReadPicturesAsync(document, page, plan.Pictures,
-                    effective, reader, figurePrompt, maxImageSide, cancellationToken).ConfigureAwait(false);
-                Record(document, page, PageReading.Pictures, text: null, figures, figureUsage, figureCost, bands: 0, table: null);
-                return new PageOutcome(true, VlmFailureKind.Unknown, string.Empty);
+                var read = await ReadPicturesAsync(document, page, plan.Pictures, effective, reader, figurePrompt, maxImageSide,
+                    identity, figureRead, cancellationToken).ConfigureAwait(false);
+                if (read.Error is { } error)
+                {
+                    // Some pictures were not read: the page is not done, and the pictures that were read stay (FR-181).
+                    page.Step3 = PageStep3Status.Failed;
+                    page.Error = SecretRedact(error);
+                    ReplaceFailedWarning(document, page);
+                    DocumentLog.Write(document, $"page {page.Index} ({page.SourceLabel}): Step3 failed: {page.Error}");
+                    return new PageOutcome(false, read.Kind, page.Error, CostCounted: true);
+                }
+
+                var (figureUsage, figureCost) = FigureTotals(read.Figures);
+                Record(document, page, PageReading.Pictures, text: null, read.Figures, figureUsage, figureCost, bands: 0, table: null);
+                return new PageOutcome(true, VlmFailureKind.Unknown, string.Empty, CostCounted: true);
             }
 
             if (plan.Reading == PageReading.None)
@@ -330,19 +358,28 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
             // A login or a limit: every other page would fail the same way. The page stays pending, so a resume reads it.
             page.Step3 = PageStep3Status.Pending;
             page.Error = null;
-            return new PageOutcome(false, ex.Kind, ex.Message);
+            return new PageOutcome(false, ex.Kind, ex.Message, CostCounted: true);
         }
         catch (Exception ex) when (ex is VlmException or IOException)
         {
             // This page is recorded as failed; the others are still read.
             page.Step3 = PageStep3Status.Failed;
             page.Error = SecretRedact(ex.Message);
-            document.Warnings.Add(new Warning("VlmPageFailed",
-                $"{PageLabel.Text(page.SourceLabel, CultureInfo.CurrentUICulture)}: {page.Error}", page.Index));
+            ReplaceFailedWarning(document, page);
             DocumentLog.Write(document, $"page {page.Index} ({page.SourceLabel}): Step3 failed: {page.Error}");
             return new PageOutcome(false, (ex as VlmException)?.Kind ?? VlmFailureKind.Unknown, page.Error);
         }
     }
+
+    /// <summary>The warning that the page could not be read: one for a page, the latest.</summary>
+    private static void ReplaceFailedWarning(DocumentRecord document, PageRecord page)
+    {
+        document.RemoveWarnings(w => w.Code == FailedWarningCode && w.PageIndex == page.Index);
+        document.AddWarning(new Warning(FailedWarningCode,
+            $"{PageLabel.Text(page.SourceLabel, CultureInfo.CurrentUICulture)}: {page.Error}", page.Index));
+    }
+
+    private const string FailedWarningCode = "VlmPageFailed";
 
     /// <summary>Records what was read on a page, and that it is done.</summary>
     private static void Record(
@@ -363,6 +400,8 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
         page.Step3 = PageStep3Status.Done;
         page.Error = null;
         page.RereadMark = false;
+        page.FiguresStale = false;
+        document.RemoveWarnings(w => w.Code == FailedWarningCode && w.PageIndex == page.Index); // it was read: the earlier failure is past
         page.VlmModel = document.VlmModel;
         page.VlmPrompt = document.VlmPrompt;
     }
@@ -370,53 +409,158 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
     /// <summary>The most characters of the text around a picture that are sent with it (FR-150).</summary>
     internal const int MaxFigureContextCharacters = 2000;
 
+    /// <summary>The pictures of a page after a reading, and why some of them were not read.</summary>
+    /// <param name="Figures">One entry for each picture that was read or failed, in the order of the page.</param>
+    /// <param name="Error">What went wrong, naming the pictures; <c>null</c> when every picture was read.</param>
+    private sealed record PicturesRead(List<FigureReading> Figures, string? Error, VlmFailureKind Kind);
+
     /// <summary>
     /// Reads the pictures that Step1 saved on a page, one by one (FR-150): each with its own image, at the size it was saved (the side of
-    /// the
-    /// connection is the limit), and the text around it: the block that holds it and the next block of the page. One picture that fails
-    /// fails the page.
+    /// the connection is the limit), and the text around it: the block that holds it and the next block of the page.
+    /// A picture is told apart by its file (FR-180). One that was read before, from the same image, question and model, is not sent again
+    /// (FR-182). One that fails is kept as failed and the others are still read (FR-181); a failure that stops the run, and a
+    /// cancellation, end the reading, with the pictures that were read kept (FR-184).
     /// </summary>
-    private static async Task<(List<FigureReading> Figures, UsageInfo Usage, double? Cost)> ReadPicturesAsync(
+    private static async Task<PicturesRead> ReadPicturesAsync(
         DocumentRecord document, PageRecord page, IReadOnlyList<ReadingPlanner.Picture> pictures, IReadOnlyList<int> effective,
-        IVlmReader reader, string figurePrompt, int maxImageSide, CancellationToken cancellationToken)
+        IVlmReader reader, string figurePrompt, int maxImageSide, string? identity, Action<double?> figureRead,
+        CancellationToken cancellationToken)
     {
-        var figures = new List<FigureReading>(pictures.Count);
-        var usages = new List<UsageInfo>(pictures.Count);
-        var costs = new List<double?>(pictures.Count);
-        foreach (var picture in pictures)
+        if (page.FiguresStale)
         {
-            var path = Path.Combine(document.OutputFolder, picture.File.Replace('/', Path.DirectorySeparatorChar));
-            var data = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
-            byte[] png;
-            try
-            {
-                png = BandImage.Shrink(BandImage.ToPng(data), maxImageSide);
-            }
-            catch (Exception ex) when (ex is ArgumentException or System.Runtime.InteropServices.ExternalException)
-            {
-                throw new VlmException(Loc.T("The picture {0} could not be read.", picture.File));
-            }
-
-            // For the drawn shapes of a page, the whole text of the page goes with the image, so that what is already written is not
-            // written again.
-            var context = picture.Drawing ? PageContext(document, page, effective)
-                : FigureContext(document, page, picture.Block, effective);
-            var prompt = picture.Drawing
-                ? PromptSupplement.WithSupplement(figurePrompt,
-                    Loc.M(
-                        "This image is a whole page, not one figure. The text and the tables of the page are already written (they are the text around below). Read only the drawn shapes of the page (boxes, circles, arrows, lines, and how they are placed and connected), and write what they show.",
-                        document.MarkdownLanguage))
-                : figurePrompt;
-            var question = prompt.Contains(PromptSupplement.PageTextPlaceholder, StringComparison.Ordinal)
-                ? prompt.Replace(PromptSupplement.PageTextPlaceholder, context, StringComparison.Ordinal)
-                : prompt;
-            var answer = await ReadOnceAsync(reader, question, png, cancellationToken).ConfigureAwait(false);
-            figures.Add(new FigureReading(picture.File, FigureAnswer(answer.Text)));
-            usages.Add(answer.Usage);
-            costs.Add(answer.CostUsd);
+            // Read again on purpose (FR-183): what was read is kept to be shown until it is replaced, but it is not used again.
+            page.Figures = page.Figures?.Select(f => f with { Key = null }).ToList();
+            page.FiguresStale = false;
         }
 
-        return (figures, Sum(usages), costs.Any(c => c.HasValue) ? costs.Sum(c => c ?? 0) : null);
+        var prior = page.Figures ?? [];
+        var current = new Dictionary<string, FigureReading>(StringComparer.Ordinal);
+        var failures = new List<string>();
+        VlmFailureKind? kind = null;
+
+        // A picture that fails keeps what an earlier reading of it wrote, until it is read (as a page does); it is not used again.
+        FigureReading Failed(string file, string message)
+        {
+            // What the last successful reading wrote (and used) stays through any number of failed attempts (FR-188); it is not reused.
+            var old = prior.FirstOrDefault(f => f.File == file);
+            return new FigureReading(file, old?.Text ?? string.Empty) { Error = message, Usage = old?.Usage, CostUsd = old?.CostUsd };
+        }
+
+        List<FigureReading> Snapshot() =>
+        [
+            .. pictures.Select(p => current.TryGetValue(p.File, out var now) ? now
+                : prior.FirstOrDefault(f => f.File == p.File)).OfType<FigureReading>(),
+        ];
+
+        foreach (var picture in pictures)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            FigureReading figure;
+            double? newCost = null; // what this call spent: not what a kept answer of an earlier reading cost
+            try
+            {
+                var path = Path.Combine(document.OutputFolder, picture.File.Replace('/', Path.DirectorySeparatorChar));
+                var data = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
+                byte[] png;
+                try
+                {
+                    png = BandImage.Shrink(BandImage.ToPng(data), maxImageSide);
+                }
+                catch (Exception ex) when (ex is ArgumentException or System.Runtime.InteropServices.ExternalException)
+                {
+                    throw new VlmException(Loc.T("The picture {0} could not be read.", picture.File));
+                }
+
+                // For the drawn shapes of a page, the whole text of the page goes with the image, so that what is already written is not
+                // written again.
+                var context = picture.Drawing ? PageContext(document, page, effective)
+                    : FigureContext(document, page, picture.Block, effective);
+                var prompt = picture.Drawing
+                    ? PromptSupplement.WithSupplement(figurePrompt,
+                        Loc.M(
+                            "This image is a whole page, not one figure. The text and the tables of the page are already written (they are the text around below). Read only the drawn shapes of the page (boxes, circles, arrows, lines, and how they are placed and connected), and write what they show.",
+                            document.MarkdownLanguage))
+                    : figurePrompt;
+                var question = prompt.Contains(PromptSupplement.PageTextPlaceholder, StringComparison.Ordinal)
+                    ? prompt.Replace(PromptSupplement.PageTextPlaceholder, context, StringComparison.Ordinal)
+                    : prompt;
+                var key = FigureKey(png, question, document, identity);
+                if (key is not null && prior.FirstOrDefault(f => f.File == picture.File && f.IsRead && f.Key == key) is { } reused)
+                {
+                    current[picture.File] = reused; // read before, from the same: not sent again
+                    continue;
+                }
+
+                var answer = await ReadOnceAsync(reader, question, png, cancellationToken).ConfigureAwait(false);
+                figure = new FigureReading(picture.File, FigureAnswer(answer.Text))
+                {
+                    Usage = answer.Usage,
+                    CostUsd = answer.CostUsd,
+                    Key = key,
+                };
+                newCost = answer.CostUsd;
+            }
+            catch (VlmException ex) when (!ex.Kind.StopsTheRun())
+            {
+                var message = SecretRedact(ex.Message);
+                figure = Failed(picture.File, message);
+                failures.Add(Loc.T("The picture {0} could not be read: {1}", picture.File, message));
+                kind ??= ex.Kind;
+            }
+            catch (IOException ex)
+            {
+                var message = SecretRedact(ex.Message);
+                figure = Failed(picture.File, message);
+                failures.Add(Loc.T("The picture {0} could not be read: {1}", picture.File, message));
+                kind ??= VlmFailureKind.Unknown;
+            }
+
+            current[picture.File] = figure;
+            ApplyFigures(document, page, Snapshot());
+            figureRead(newCost);
+        }
+
+        var figures = Snapshot();
+        ApplyFigures(document, page, figures);
+        return new PicturesRead(figures, failures.Count == 0 ? null : string.Join("; ", failures), kind ?? VlmFailureKind.Unknown);
+    }
+
+    /// <summary>What a reading of a picture was made from (FR-182): the same image, question, model and use of Step3 give the same
+    /// key.</summary>
+    /// <remarks>
+    /// <paramref name="identity"/> says which connection read it (see <see cref="Vlm.VlmSetup.Identity"/>). When it is not known, or the
+    /// model is not named, nothing can be said about who answered, so there is no key and the reading is never used again (FR-189).
+    /// </remarks>
+    private static string? FigureKey(byte[] png, string question, DocumentRecord document, string? identity)
+    {
+        if (string.IsNullOrEmpty(identity) || string.IsNullOrEmpty(document.VlmModel))
+        {
+            return null;
+        }
+
+        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+        hash.AppendData(System.Text.Encoding.UTF8.GetBytes(question + "\n" + document.VlmModel + "\n" + identity + "\n" + document.Step3Mode + "\n"));
+        hash.AppendData(png);
+        return System.Convert.ToHexStringLower(hash.GetHashAndReset());
+    }
+
+    /// <summary>Puts what has been read of the pictures on the page, so that the state saved after each picture has it (FR-184).</summary>
+    private static void ApplyFigures(DocumentRecord document, PageRecord page, List<FigureReading> figures)
+    {
+        page.ReadAs = PageReading.Pictures;
+        page.ReadMode = document.Step3Mode;
+        page.VlmModel = document.VlmModel;
+        page.VlmPrompt = document.VlmPrompt;
+        page.Figures = figures;
+        (page.Usage, page.CostUsd) = FigureTotals(figures);
+    }
+
+    /// <summary>The use and the cost of the pictures that were read; each was counted once, when it was read (FR-185).</summary>
+    private static (UsageInfo? Usage, double? Cost) FigureTotals(IReadOnlyList<FigureReading> figures)
+    {
+        var read = figures.Where(f => f.Usage is not null || f.CostUsd is not null).ToList();
+        return (read.Count == 0 ? null : Sum([.. read.Select(f => f.Usage ?? UsageInfo.Unavailable)]),
+            read.Any(f => f.CostUsd.HasValue) ? read.Sum(f => f.CostUsd ?? 0) : null);
     }
 
     /// <summary>The text around a picture: the block that holds it and the next block of the same page, without the files of the pictures
@@ -597,7 +741,7 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
         }
 
         var cut = char.IsHighSurrogate(joined[limit - 1]) ? limit - 1 : limit;
-        document.Warnings.Add(new Warning(
+        document.AddWarning(new Warning(
             "PageTextCut",
             Loc.T("{0}: the text of the page was cut at {1} characters for the prompt.",
                 PageLabel.Text(page.SourceLabel, CultureInfo.CurrentUICulture), limit),

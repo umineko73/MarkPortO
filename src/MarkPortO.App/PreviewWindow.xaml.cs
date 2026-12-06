@@ -159,6 +159,8 @@ public partial class PreviewWindow : Window
         _items.Clear();
         PageList.Items.Refresh();
         PageList.SelectedItem = null;
+        ReviewList.ItemsSource = null; // the buttons of the earlier file must not move this file to a page
+        ReviewExpander.Header = string.Empty;
         ShowVlmBox.IsChecked = _item.Source is { Step3: not StepStatus.NotApplicable };
         FollowBox.IsChecked = _item.Source is { Step3: StepStatus.Running or StepStatus.Pending };
         _viewModel.Selected = next;
@@ -237,6 +239,12 @@ public partial class PreviewWindow : Window
 
         var selected = (PageList.SelectedItem as PreviewItem)?.Page.Index;
         var vlmOn = document.Step3 != StepStatus.NotApplicable;
+        if (!ReferenceEquals(ReviewList.ItemsSource, _item.ReviewIssues))
+        {
+            ReviewList.ItemsSource = _item.ReviewIssues; // only when the content changed: the list keeps its scroll position
+        }
+
+        ReviewExpander.Header = _item.ReviewSummary;
         UpdateControls();
         for (var i = 0; i < pages.Count; i++)
         {
@@ -292,6 +300,14 @@ public partial class PreviewWindow : Window
         }
 
         _ = ShowAsync();
+    }
+
+    private void OnReviewPage(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ReviewIssueItem { PageIndex: int page } })
+        {
+            GoToPage(page);
+        }
     }
 
     private async Task ShowAsync()

@@ -45,5 +45,30 @@ public enum PageReading
 
 /// <summary>What the VLM read in a picture that Step1 saved (FR-150).</summary>
 /// <param name="File">The path of the picture, from the document folder (<c>pictures/page-005-1.png</c>).</param>
-/// <param name="Text">What the VLM wrote; empty when it had nothing to add.</param>
-public sealed record FigureReading(string File, string Text);
+/// <param name="Text">What the VLM wrote; empty when it had nothing to add, and when the reading failed.</param>
+public sealed record FigureReading(string File, string Text)
+{
+    /// <summary>Why this picture could not be read (FR-181); <c>null</c> when it was read. The picture is told apart by its
+    /// <see cref="File"/>, not by its place in the reading order (FR-180).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Error { get; init; }
+
+    /// <summary>What reading this picture used and cost; <c>null</c> when it is not known (a state written before this was
+    /// recorded).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public UsageInfo? Usage { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? CostUsd { get; init; }
+
+    /// <summary>
+    /// A fingerprint of what the reading was made from: the image, the question (the prompt and the text around the picture), the model
+    /// and the use of Step3 (FR-182). A reading is used again only when it is the same. <c>null</c>: not known, never used again.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Key { get; init; }
+
+    /// <summary>The picture was read.</summary>
+    [JsonIgnore]
+    public bool IsRead => Error is null;
+}

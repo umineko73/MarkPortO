@@ -16,6 +16,7 @@ You can check the result side by side with the original page images, and make ch
 
 - **Markdown conversion**: headings, tables, lists, code, equations and pictures are read straight from the Office files.
 - **Preview**: the original page image and the result side by side.
+- **Review items**: inspect the recorded warnings and failures and open the affected page.
 - **Diagram extraction**: diagrams drawn with shapes are saved as pictures. With nearby shape grouping enabled, shapes overlaid on a Word picture are saved together with the picture.
 - **Charts**: a chart of Word, Excel or PowerPoint is written as a table of the values saved in the file. A chart of Word can also be cut out as a picture, before the table (off in the RAG preset).
 - **VLM integration** (optional): a VLM (vision-language model) describes figures and charts. Scanned pages are read whole.
@@ -23,6 +24,7 @@ You can check the result side by side with the original page images, and make ch
 - **Batch conversion**: convert a folder at once, and resume a conversion that stopped.
 - **Work management**: the past history, work sets, reconverting only updated files, and converting single files or pages again.
 - **External tool integration**: MarkItDown, Docling and other commands can do the conversion too.
+- **Setup check and taking it away**: see what the chosen conditions need on this PC, and copy a finished output (Markdown, pictures, chunks) to a new folder or ZIP for another PC.
 
 MarkPortO is still in development. Check the results in the preview.
 

@@ -178,7 +178,10 @@ public sealed class ConvertService
         var repeatedBefore = job.Options.DropRepeatedTables;
         var noteBefore = job.Options.StructureNote;
         var chunksBefore = job.Options.Chunks;
+        var budgetBefore = job.Options.ChunkTokenBudget;
         var perSheetBefore = job.Options.ExcelPerSheet;
+        var tableStyleBefore = job.Options.TableStyle;
+        var mathStyleBefore = job.Options.MathStyle;
         job.Options.Step2 = request.Step2 ?? job.Options.Step2;
         job.Options.Step3 = reread || (request.Step3 ?? job.Options.Step3);
         if (reread && request.PromptNames is { } promptNames)
@@ -192,7 +195,10 @@ public sealed class ConvertService
         job.Options.Step3Mode = request.Step3Mode ?? job.Options.Step3Mode;
         job.Options.StructureNote = request.StructureNote ?? job.Options.StructureNote;
         job.Options.Chunks = request.Chunks ?? job.Options.Chunks;
+        job.Options.ChunkTokenBudget = request.ChunkTokenBudget ?? job.Options.ChunkTokenBudget;
         job.Options.ExcelPerSheet = request.ExcelPerSheet ?? job.Options.ExcelPerSheet;
+        job.Options.TableStyle = request.TableStyle ?? job.Options.TableStyle;
+        job.Options.MathStyle = request.MathStyle ?? job.Options.MathStyle;
         foreach (var document in documents)
         {
             document.VlmSeparate = job.Options.VlmSeparate;
@@ -202,7 +208,10 @@ public sealed class ConvertService
             document.Step3Mode = job.Options.Step3Mode;
             document.StructureNote = job.Options.StructureNote;
             document.Chunks = job.Options.Chunks;
+            document.ChunkTokenBudget = job.Options.ChunkTokenBudget;
             document.ExcelPerSheet = job.Options.ExcelPerSheet;
+            document.TableStyle = job.Options.TableStyle;
+            document.MathStyle = job.Options.MathStyle;
         }
 
         job.Options.Connection = request.Connection ?? job.Options.Connection;
@@ -239,12 +248,16 @@ public sealed class ConvertService
             || repeatedBefore != job.Options.DropRepeatedTables
             || noteBefore != job.Options.StructureNote
             || chunksBefore != job.Options.Chunks
-            || perSheetBefore != job.Options.ExcelPerSheet)
+            || budgetBefore != job.Options.ChunkTokenBudget
+            || perSheetBefore != job.Options.ExcelPerSheet
+            || tableStyleBefore != job.Options.TableStyle
+            || mathStyleBefore != job.Options.MathStyle)
         {
             foreach (var document in documents.Where(d => d.Step1 == StepStatus.Done && !toRun.Contains(d)))
             {
                 Markdown.MarkdownRenderer.Write(document);
                 Markdown.ConversionRecord.Write(job, document); // its conditions changed (FR-155)
+                store.SaveDocument(job.JobId, document); // the warnings of writing (FR-200) are kept
             }
         }
 
@@ -273,7 +286,10 @@ public sealed class ConvertService
             document.DropRepeatedTables = request.DropRepeatedTables ?? document.DropRepeatedTables;
             document.StructureNote = request.StructureNote ?? document.StructureNote;
             document.Chunks = request.Chunks ?? document.Chunks;
+            document.ChunkTokenBudget = request.ChunkTokenBudget ?? document.ChunkTokenBudget;
             document.ExcelPerSheet = request.ExcelPerSheet ?? document.ExcelPerSheet;
+            document.TableStyle = request.TableStyle ?? document.TableStyle;
+            document.MathStyle = request.MathStyle ?? document.MathStyle;
             if (request.Step3 == true && document.Step3 == StepStatus.NotApplicable)
             {
                 document.Step3Mode = request.Step3Mode ?? document.Step3Mode; // the step added takes the way of the screen
@@ -354,6 +370,7 @@ public sealed class ConvertService
             // Every saved change of a document is reported, so a screen or a log can follow each step.
             Changed = document => DocumentChanged?.Invoke(document),
             Vlm = _vlm?.Reader,
+            VlmIdentity = _vlm?.Identity,
             Prompts = _vlm?.Prompts,
             MaxLinesPerRead = _vlm?.MaxLinesPerRead ?? 0,
             MaxImageSide = _vlm?.MaxImageSide ?? 0,
@@ -587,7 +604,10 @@ public sealed class ConvertService
                 Step3Mode = options.Step3Mode,
                 StructureNote = options.StructureNote,
                 Chunks = options.Chunks,
+                ChunkTokenBudget = options.ChunkTokenBudget,
                 ExcelPerSheet = options.ExcelPerSheet,
+                TableStyle = options.TableStyle,
+                MathStyle = options.MathStyle,
                 Preset = options.Preset,
             };
 

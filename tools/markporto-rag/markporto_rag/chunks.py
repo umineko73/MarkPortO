@@ -39,7 +39,7 @@ def is_str_list(v) -> bool:
 def usable(c: dict) -> bool:
     """A line has what the server reads, of the right types: an id, a source, a Markdown, headings, a kind and a text; pages, page images,
     prev / next, path and sheet when they are there. A line that does not is skipped (with a warning), so that it cannot stop a search."""
-    optional_str = ("prev", "next", "path", "sheet")
+    optional_str = ("prev", "next", "path", "sheet", "searchText")
     return (isinstance(c.get("id"), str) and c["id"] != "" and isinstance(c.get("source"), str) and isinstance(c.get("markdown"), str)
             and is_str_list(c.get("headings")) and isinstance(c.get("kind"), str) and isinstance(c.get("text"), str)
             and (c.get("pages") is None

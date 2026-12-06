@@ -613,6 +613,21 @@
   <data name="The arguments of the extractor '{0}' have no {{output}} or {{outdir}}, but the command is to write a file." xml:space="preserve">
     <value>抽出コマンド「{0}」の引数に {{output}} も {{outdir}} もありませんが、コマンドはファイルに書く設定です。</value>
   </data>
+  <data name="The page file of the extractor '{0}' {1}." xml:space="preserve">
+    <value>抽出コマンド「{0}」のページ情報ファイルの名前は、{1}。</value>
+  </data>
+  <data name="The arguments of the extractor '{0}' have no {{pages}} or {{outdir}}, but the command is to write a page file." xml:space="preserve">
+    <value>抽出コマンド「{0}」の引数に {{pages}} も {{outdir}} もありませんが、コマンドはページ情報ファイルに書く設定です。</value>
+  </data>
+  <data name="The extractor '{0}' did not write the page file '{1}'. The chunks have no pages." xml:space="preserve">
+    <value>抽出コマンド「{0}」は、ページ情報ファイル「{1}」を書きませんでした。チャンクにページは付きません。</value>
+  </data>
+  <data name="The page file '{1}' of the extractor '{0}' was not used: {2}. The chunks have no pages." xml:space="preserve">
+    <value>抽出コマンド「{0}」のページ情報ファイル「{1}」は使いませんでした（{2}）。チャンクにページは付きません。</value>
+  </data>
+  <data name="The Markdown of the extractor was changed after it was written, so its pages are not used in the chunks." xml:space="preserve">
+    <value>抽出コマンドの Markdown が書かれたあとで変えられたため、そのページ情報はチャンクに使いません。</value>
+  </data>
   <data name="The time-out of the extractor '{0}' must be 1 second or more." xml:space="preserve">
     <value>抽出コマンド「{0}」のタイムアウトは、1秒以上にしてください。</value>
   </data>
@@ -639,6 +654,9 @@
   </data>
   <data name="The picture {0} could not be read." xml:space="preserve">
     <value>図 {0} を読み込めませんでした。</value>
+  </data>
+  <data name="The picture {0} could not be read: {1}" xml:space="preserve">
+    <value>図 {0} を読み込めませんでした: {1}</value>
   </data>
   <data name="Not sent (the text is enough)" xml:space="preserve">
     <value>送らず（本文で足りる）</value>
@@ -688,6 +706,18 @@
   <data name="presets: the DPI of '{0}' must be between {1} and {2} (was {3})." xml:space="preserve">
     <value>presets: 「{0}」の DPI は {1} から {2} にしてください（{3}）。</value>
   </data>
+  <data name="Chunks for RAG (up to about {0} tokens)" xml:space="preserve">
+    <value>RAG用チャンク（約 {0} トークンまで）</value>
+  </data>
+  <data name="Chunk token budget {0}" xml:space="preserve">
+    <value>チャンクの上限 {0} トークン</value>
+  </data>
+  <data name="Some chunks could not keep their structure inside the token budget ({0}); nothing was left out." xml:space="preserve">
+    <value>上限に収めるため、構造を保てないチャンクがありました（{0}）。内容は削っていません。</value>
+  </data>
+  <data name="output.chunkTokenBudget: must be 0 (no limit) or between {0} and {1} (was {2})." xml:space="preserve">
+    <value>output.chunkTokenBudget: 0（上限なし）か {0}〜{1} の範囲で指定してください(現在の値: {2})。</value>
+  </data>
   <data name="Chunks for RAG" xml:space="preserve">
     <value>RAG用チャンク</value>
   </data>
@@ -700,7 +730,100 @@
   <data name="Folder: contents only" xml:space="preserve">
     <value>フォルダは中身だけ</value>
   </data>
+  <data name="Table style {0}" xml:space="preserve">
+    <value>表の書き方 {0}</value>
+  </data>
+  <data name="This document was converted before equations could be written as LaTeX, so its equations and its $ are written as text. Convert it again to get LaTeX." xml:space="preserve">
+    <value>この文書は、数式を LaTeX で書けるようになる前に変換したので、数式と $ は文字で書いています。LaTeX にするには、変換し直してください。</value>
+  </data>
+  <data name="{0} equation(s) could not be written as LaTeX without losing their structure, and are written as text." xml:space="preserve">
+    <value>{0} 件の数式は、構造を失わずに LaTeX にできなかったので、文字で書いています。</value>
+  </data>
+  <data name="Equations {0}" xml:space="preserve">
+    <value>数式 {0}</value>
+  </data>
+  <data name="Equations: LaTeX" xml:space="preserve">
+    <value>数式: LaTeX</value>
+  </data>
+  <data name="Tables: plain pipe" xml:space="preserve">
+    <value>表: 通常のパイプ表</value>
+  </data>
+  <data name="Tables: HTML" xml:space="preserve">
+    <value>表: HTML表</value>
+  </data>
   <data name="Excel: a file for each sheet" xml:space="preserve">
     <value>Excel はシートごとに別ファイル</value>
   </data>
+  <data name="This page could not be read." xml:space="preserve"><value>このページを読み取れませんでした。</value></data>
+  <data name="Engine: Microsoft Office" xml:space="preserve"><value>エンジン: Microsoft Office</value></data>
+  <data name="Engine: LibreOffice" xml:space="preserve"><value>エンジン: LibreOffice</value></data>
+  <data name="Found." xml:space="preserve"><value>見つかりました。</value></data>
+  <data name="Found: {0}" xml:space="preserve"><value>見つかりました: {0}</value></data>
+  <data name="Install Microsoft Office, or choose LibreOffice as the engine ({0})." xml:space="preserve"><value>Microsoft Office をインストールするか、エンジンに LibreOffice を選んでください（{0}）。</value></data>
+  <data name="Install LibreOffice ({0}), or set the path of soffice.exe in the settings (engine.libreOfficePath), or choose Microsoft Office." xml:space="preserve"><value>LibreOffice をインストール（{0}）するか、設定で soffice.exe の場所（engine.libreOfficePath）を指定するか、Microsoft Office を選んでください。</value></data>
+  <data name="Not found." xml:space="preserve"><value>見つかりません。</value></data>
+  <data name="Extractor for {0}: {1}" xml:space="preserve"><value>{0} の抽出器: {1}</value></data>
+  <data name="There is no extractor with this name in the settings." xml:space="preserve"><value>この名前の抽出器は設定にありません。</value></data>
+  <data name="Add it in Settings &gt; Extractor settings, or choose the built-in reader." xml:space="preserve"><value>「設定 &gt; 抽出器の設定」で追加するか、組み込みの読み取りを選んでください。</value></data>
+  <data name="Correct the command and its arguments in Settings &gt; Extractor settings, then press Try." xml:space="preserve"><value>「設定 &gt; 抽出器の設定」でコマンドと引数を直し、「試す」を押してください。</value></data>
+  <data name="Install the tool by its own instructions, or give the full path of its program in Settings &gt; Extractor settings, then press Try." xml:space="preserve"><value>そのツールの案内に従ってインストールするか、「設定 &gt; 抽出器の設定」でプログラムのフルパスを指定し、「試す」を押してください。</value></data>
+  <data name="This extractor sends the documents outside the PC, and your consent is not given." xml:space="preserve"><value>この抽出器は文書をPCの外へ送りますが、同意がありません。</value></data>
+  <data name="Agree in Settings &gt; Extractor settings, or run: markporto-cli consent {0}" xml:space="preserve"><value>「設定 &gt; 抽出器の設定」で同意するか、次を実行してください: markporto-cli consent {0}</value></data>
+  <data name="The working folder of the extractor does not exist." xml:space="preserve"><value>抽出器の作業フォルダがありません。</value></data>
+  <data name="Correct the working folder in Settings &gt; Extractor settings, or leave it empty." xml:space="preserve"><value>「設定 &gt; 抽出器の設定」で作業フォルダを直すか、空にしてください。</value></data>
+  <data name="The command is there. It has not been run: press Try in Settings &gt; Extractor settings to run it on a file." xml:space="preserve"><value>コマンドはあります。まだ実行していません。「設定 &gt; 抽出器の設定」の「試す」で、ファイルに対して実行できます。</value></data>
+  <data name="VLM connection (Step 3)" xml:space="preserve"><value>VLM接続（ステップ3）</value></data>
+  <data name="No VLM connection is selected." xml:space="preserve"><value>VLM接続が選ばれていません。</value></data>
+  <data name="Choose or add one in Settings &gt; VLM connections, or turn Step 3 off." xml:space="preserve"><value>「設定 &gt; VLM接続」で選ぶか追加するか、ステップ3をオフにしてください。</value></data>
+  <data name="VLM connection (Step 3): {0}" xml:space="preserve"><value>VLM接続（ステップ3）: {0}</value></data>
+  <data name="Install the tool by its own instructions, or give the full path of its program in the connection settings." xml:space="preserve"><value>そのツールの案内に従ってインストールするか、接続の設定でプログラムのフルパスを指定してください。</value></data>
+  <data name="The address (URL) of the server is not valid." xml:space="preserve"><value>サーバーのアドレス（URL）が正しくありません。</value></data>
+  <data name="Correct it in Settings &gt; VLM connections." xml:space="preserve"><value>「設定 &gt; VLM接続」で直してください。</value></data>
+  <data name="The model is not set." xml:space="preserve"><value>モデルが設定されていません。</value></data>
+  <data name="Set the model in Settings &gt; VLM connections." xml:space="preserve"><value>「設定 &gt; VLM接続」でモデルを設定してください。</value></data>
+  <data name="The environment variable {0} for the access key is not set." xml:space="preserve"><value>アクセスキーの環境変数 {0} が設定されていません。</value></data>
+  <data name="Set the variable, then start MarkPortO again." xml:space="preserve"><value>変数を設定してから、MarkPortO を起動し直してください。</value></data>
+  <data name="This connection sends page images outside the local network, and your consent is not given." xml:space="preserve"><value>この接続はページ画像をローカルネットワークの外へ送りますが、同意がありません。</value></data>
+  <data name="Agree in Settings &gt; VLM connections, or run: markporto-cli consent {0}" xml:space="preserve"><value>「設定 &gt; VLM接続」で同意するか、次を実行してください: markporto-cli consent {0}</value></data>
+  <data name="The settings are complete. Nothing was sent: use check-connection (or Test in the connection settings) to reach the server." xml:space="preserve"><value>設定はそろっています。何も送っていません。サーバーへの接続は check-connection（または接続設定の「テスト」）で確かめてください。</value></data>
+  <data name="The output folder is not a valid path." xml:space="preserve"><value>出力フォルダが正しいパスではありません。</value></data>
+  <data name="The output folder does not exist." xml:space="preserve"><value>出力フォルダがありません。</value></data>
+  <data name="No converted document was found in this folder." xml:space="preserve"><value>このフォルダに、変換した文書が見つかりません。</value></data>
+  <data name="The destination is not a valid path." xml:space="preserve"><value>書き出し先が正しいパスではありません。</value></data>
+  <data name="The folder that is to hold the export does not exist." xml:space="preserve"><value>書き出しを入れるフォルダがありません。</value></data>
+  <data name="The destination is the output folder, inside it, or a folder that holds it. Choose another place." xml:space="preserve"><value>書き出し先が出力フォルダそのもの、その中、またはそれを含むフォルダです。別の場所を選んでください。</value></data>
+  <data name="A conversion into this folder is running. Wait until it finishes, then export." xml:space="preserve"><value>このフォルダへの変換が実行中です。終わってから書き出してください。</value></data>
+  <data name="It could not be checked whether a conversion is running here." xml:space="preserve"><value>このフォルダで変換が実行中かどうかを確かめられませんでした。</value></data>
+  <data name="A folder could not be read." xml:space="preserve"><value>フォルダを読めませんでした。</value></data>
+  <data name="A link to a folder was not followed." xml:space="preserve"><value>フォルダへのリンクはたどりませんでした。</value></data>
+  <data name="This document is not finished ({0})." xml:space="preserve"><value>この文書は終わっていません（{0}）。</value></data>
+  <data name="A file of the document is missing." xml:space="preserve"><value>文書のファイルが欠けています。</value></data>
+  <data name="The record names a file that is not in the folder of the document; it was not used." xml:space="preserve"><value>記録が、文書のフォルダにないファイルを挙げていたので、使いませんでした。</value></data>
+  <data name="A file could not be read." xml:space="preserve"><value>ファイルを読めませんでした。</value></data>
+  <data name="The Markdown refers to a file by a full path or a file: address; it will not be found on another PC." xml:space="preserve"><value>Markdown がフルパスまたは file: アドレスでファイルを参照しています。別のPCでは見つかりません。</value></data>
+  <data name="A reference is not a valid path." xml:space="preserve"><value>参照が正しいパスではありません。</value></data>
+  <data name="The Markdown refers to a file outside the folder of the document; it is not copied." xml:space="preserve"><value>Markdown が文書のフォルダの外のファイルを参照しています。コピーしません。</value></data>
+  <data name="The Markdown refers to a file that is not there: {0}" xml:space="preserve"><value>Markdown が参照しているファイルがありません: {0}</value></data>
+  <data name="The Markdown refers to a file through a link, which is not followed: {0}" xml:space="preserve"><value>Markdown がリンク経由でファイルを参照しています。リンクはたどりません: {0}</value></data>
+  <data name="A link to a file that is not copied (only the Markdown, its pictures and the chunks are): {0}" xml:space="preserve"><value>コピーしないファイルへのリンクです（コピーするのは Markdown、その画像、チャンクだけです）: {0}</value></data>
+  <data name="A chunk names a Markdown file that is not in the export." xml:space="preserve"><value>チャンクが、書き出しにない Markdown ファイルを指しています。</value></data>
+  <data name="A chunk holds a path that is not relative." xml:space="preserve"><value>チャンクに、相対でないパスがあります。</value></data>
+  <data name="A line of the chunks is not valid JSON (line {0})." xml:space="preserve"><value>チャンクの行が正しい JSON ではありません（{0} 行目）。</value></data>
+  <data name="The text holds a path of this PC. The text is copied as it is." xml:space="preserve"><value>本文にこのPCのパスがあります。本文はそのままコピーします。</value></data>
+  <data name="The record of the conversion is from a newer version, or is not a record; the files were found by their names." xml:space="preserve"><value>変換の記録が新しい版のものか、記録ではないので、ファイルは名前から探しました。</value></data>
+  <data name="The record of the conversion could not be read; the files were found by their names." xml:space="preserve"><value>変換の記録を読めなかったので、ファイルは名前から探しました。</value></data>
+  <data name="The export cannot run: see the problems of the plan." xml:space="preserve"><value>書き出しを実行できません。計画の問題を見てください。</value></data>
+  <data name="The export would be incomplete. Allow it, or correct the problems first." xml:space="preserve"><value>書き出しが不完全になります。許可するか、先に問題を直してください。</value></data>
+  <data name="A file changed while it was exported: {0}" xml:space="preserve"><value>書き出しの途中でファイルが変わりました: {0}</value></data>
+  <data name="A copied file does not match the original: {0}" xml:space="preserve"><value>コピーしたファイルが元と一致しません: {0}</value></data>
+  <data name="A copied file is missing: {0}" xml:space="preserve"><value>コピーしたファイルがありません: {0}</value></data>
+  <data name="A file is too large to check what it refers to." xml:space="preserve"><value>ファイルが大きすぎて、何を参照しているかを調べられませんでした。</value></data>
+  <data name="The destination has been taken since the check. Check again." xml:space="preserve"><value>確認のあとで、書き出し先の名前が使われました。もう一度確認してください。</value></data>
+  <data name="The output changed after it was checked. Check again." xml:space="preserve"><value>確認のあとで、出力が変わりました。もう一度確認してください。</value></data>
+  <data name="The export was stopped." xml:space="preserve"><value>書き出しを中止しました。</value></data>
+  <data name="The export failed: {0}" xml:space="preserve"><value>書き出しに失敗しました: {0}</value></data>
+  <data name="A temporary item could not be removed and remains; it can be deleted by hand: {0}" xml:space="preserve"><value>一時的なものを消せず、残っています。手で削除できます: {0}</value></data>
+  <data name="Nothing was left." xml:space="preserve"><value>何も残していません。</value></data>
+  <data name="A file changed after it was checked: {0}" xml:space="preserve"><value>確認のあとで、ファイルが変わりました: {0}</value></data>
+  <data name="The files written are not the files that the manifest lists." xml:space="preserve"><value>書き込んだファイルが、記録（manifest）の一覧と一致しません。</value></data>
 </root>

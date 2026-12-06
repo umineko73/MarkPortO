@@ -61,9 +61,41 @@ public class PptxMathTests
             writer.Write(xml);
         }
 
-        var markdown = Assert.Single(PptxReader.Read(path, includeHidden: false)).Markdown;
+        var markdown = MarkPortO.Core.Markdown.MarkdownText.ResolveMarks(Assert.Single(PptxReader.Read(path, includeHidden: false)).Markdown);
 
         Assert.Contains("y=a/bx^2", markdown, StringComparison.Ordinal);
         Assert.DoesNotContain("fallback-picture", markdown, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnEquationOnASlide_HasItsLaTeX_WhenTheStyleAsksForIt_AndAnEquationOfTheTextStyleIsAsBefore()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("d.pptx");
+        PptxFactory.Create(path, new SlideSpec("Equations", ["cost $5"]));
+        using (var document = PresentationDocument.Open(path, true))
+        {
+            var part = document.PresentationPart!.SlideParts.Single();
+            string xml;
+            using (var reader = new StreamReader(part.GetStream()))
+            {
+                xml = reader.ReadToEnd();
+            }
+
+            xml = xml.Replace("</p:spTree>", Equation + "</p:spTree>", StringComparison.Ordinal);
+            using var writer = new StreamWriter(part.GetStream(FileMode.Create));
+            writer.Write(xml);
+        }
+
+        var markdown = Assert.Single(PptxReader.Read(path, includeHidden: false)).Markdown;
+        var text = MarkPortO.Core.Markdown.MarkdownText.ResolveMarks(markdown);
+        var latex = MarkPortO.Core.Markdown.MarkdownText.ResolveMarks(markdown, MarkPortO.Core.Jobs.Models.TableStyle.NotePm,
+            MarkPortO.Core.Jobs.Models.MathStyle.Latex);
+
+        Assert.Contains("cost $5", text, StringComparison.Ordinal);
+        Assert.Contains("y=a/bx^2", text, StringComparison.Ordinal);
+        Assert.Contains("cost \\$5", latex, StringComparison.Ordinal);
+        Assert.Contains("$$y=\\frac{a}{b}x^{2}$$", latex, StringComparison.Ordinal); // an equation paragraph is display
+        Assert.DoesNotContain("fallback-picture", latex, StringComparison.Ordinal);
     }
 }

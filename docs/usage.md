@@ -44,7 +44,7 @@ The **Conditions** have a part that folds (**Kinds of file and options**: set on
 | Kinds of file and options | Kinds of file | The kinds of file, sub-folders, the output of a folder |
 | 〃 | Extractor | Built-in, or an external command (shown when one is registered) |
 | 〃 | Extraction options | The range of an Excel sheet, a file for each sheet, and so on |
-| 〃 | Details of the steps | Step1: engine, DPI, bold and italic. Step2: how the page image is written. Step3: separate file, tables, repeated tables. Markdown: "About this Markdown", chunks for RAG |
+| 〃 | Details of the steps | Step1: engine, DPI, bold and italic. Step2: how the page image is written. Step3: separate file, tables, repeated tables. Markdown: "About this Markdown", how tables are written, chunks for RAG |
 | Rows of the steps | Step1 | Save the pictures, cut out the shapes, group nearby shapes, charts as pictures |
 | 〃 | Step2 | Put the page images in the Markdown |
 | 〃 | Step3 | Read with the VLM (a model that reads images), its use, the connection, the prompts, the page range |
@@ -113,6 +113,8 @@ The VLM is sent the images and the text of Step1. With a connection to a service
 | Has a picture that could not be saved | The whole page is written out | Done |
 | A PDF, or a document of an external command | The whole page is written out | Done |
 
+**When a figure fails.** The other figures of the page are still read and kept, and the page is shown as failed with the name of the figure (for example `pictures/page-003-2.png`). Retrying the failed pages (**Resume**, or **Mark pages that could not be read** in the preview and read them again; `--resume --retry-failed`) sends only the figures that failed. The others are not sent again, and their usage and cost are counted once. A figure is read again when its image, the text around it, the prompt, the model or the use of the VLM changed, and when you mark the page to be read again after it was done. If the login or a limit stops the run, the figures that were read stay and the rest is read at the next run.
+
 With either use, these pages are never sent: deleted pages (an X over the page), blank pages, pages outside the page range, and pages with only the rest of a table (joined table).
 
 In **VLM usage**:
@@ -173,6 +175,14 @@ After the use of the VLM, the connection (the model) or a prompt is changed, **M
 
 ### Checking the results
 
+Expand **Review: N** above the page list in the main window or in the preview.
+It lists the warnings and failures that the conversion recorded.
+Choose **Page N** to open that page; following the conversion stops in the preview.
+**Page N (deleted)** is a warning about a page that you deleted afterwards; it is kept.
+Items labeled **Document / page unknown** do not guess a page number.
+**No review items** means there are no recorded items, not that the content is accurate or has been reviewed.
+Before the conversion has finished, the heading says that nothing has been checked yet.
+
 Double-click a file to open the preview.
 
 To start from a specific page:
@@ -218,6 +228,27 @@ The **Output** column of the file list shows where each document went. The right
 - Ctrl+click and Shift+click select several documents (the newest result of each is used).
 - Opening an output does not change its files.
 - When moving an output, move `.markporto` with it. Without it, `conversion.json` is read: preview and **Open** work, resuming does not.
+
+### Taking an output to another PC
+
+**File > Export to take away…** (or `markporto-cli export --from <output> --to <folder>`) copies a finished output to a **new** folder or ZIP.
+
+| Goes in | Does not go in |
+|---|---|
+| The Markdown, `_vlm.md` and `_chunks.jsonl` (each can be left out) | `.markporto` (the state to resume), logs, `conversion.json` |
+| The pictures that the Markdown and the chunks refer to (`images/`, `pictures/`) | The original Office or PDF files, pictures that nothing refers to, any other file |
+| `markporto-export.json`: a list of the files with their sizes and SHA-256, the conditions and the problems | Your settings, access keys, prompts |
+
+- The output and its `.markporto` are only read. They are not changed.
+- The destination must be new. If the name is taken, `name (2)` is used. The destination cannot be the output folder, inside it, or a folder that holds it.
+- Check first: **Check what is copied** (or `--plan`) shows what goes in, how many files are left out, and the problems.
+- A problem makes the export *incomplete*, and nothing is written unless you allow it (`--allow-incomplete`): a picture that is missing, a file reference by a full path, or outside the folder of the document, a document that is not finished, a line of the chunks that does not fit. Then `markporto-export.json` says `"complete": false` and lists the problems, and the exit code is 1.
+- Links to web pages are not followed and not copied. A link to the original file stays as it is, and is not copied.
+- The copy is made in a name of its own beside the destination, checked file by file, and then moved to the destination. A stop, a failure or a file that cannot be read leaves nothing behind.
+- While a conversion into the folder is running, the export does not run.
+- A folder from an older version (without `conversion.json`) can be exported; its files are found by their names.
+- `markporto-export.json` is written from a list of allowed items. It has no path of this PC, no job ID, no error message and no connection. **The text of the documents is copied as it is. It is not anonymized**, and it may hold a path. The export tells you when it finds the path of this PC in the text.
+- A copy cannot be resumed (it has no `.markporto`). Convert again from the originals.
 
 ### Resuming an interrupted conversion
 
@@ -293,6 +324,23 @@ They are in the **Settings** menu.
 
 ![VLM connection settings](images/connections.png)
 
+### Checking the setup
+
+Before the first conversion, see what the chosen conditions need on this PC: **Settings > Check setup…**, or `markporto-cli check-setup`.
+
+- It looks at the engine (Microsoft Office or LibreOffice), the extractors chosen for the kinds you convert, and (with Step 3 on) the VLM connection.
+- It only looks. It starts no program, connects to nothing, sends nothing, installs nothing and changes no setting. It never shows an access key, the value of an environment variable or a prompt.
+- A line that is missing says what to do. The command exits with 3 when something is missing.
+- To reach a server, use **Test** in the VLM connection settings (or `check-connection`). To run an extractor, use **Try** in its settings.
+- `--engine office|libreoffice` and `--step3 on|off` try other conditions without changing `settings.json`.
+
+#### Preparing an extractor
+
+1. Install the tool by its own instructions (see the tool's own page; commands change with versions).
+2. Settings > Extractor settings: add the command and its arguments (`{input}`, `{output}` or `{outdir}`).
+3. Press **Try** on a file to run it once.
+4. Choose it for the kind of file, then run **Check setup…** to see that it is found.
+
 ### Command line
 
 ```powershell
@@ -310,6 +358,8 @@ markporto-cli check-connection --settings settings.json
 | `list-jobs --out <folder>` | Lists the jobs in an output folder (for `--resume --job`) |
 | `check-connection [--connection <name>] [--image]` | Checks that the VLM connection answers and has the model (`--image`: that it reads an image) |
 | `list-connections` | Lists the VLM connections (no access key is shown) |
+| `check-setup [--engine <office\|libreoffice>] [--step3 <on\|off>]` | Looks at what the conditions need on this PC (nothing is run or sent; exit 3 when something is missing) |
+| `export --from <output> --to <folder> [--zip] [--no-chunks] [--no-vlm] [--allow-incomplete] [--plan]` | Copies a finished output to a new folder or ZIP to take away (see above) |
 | `consent <name> [--revoke]` | Agrees that a connection or extractor sends documents outside (`--revoke` withdraws it) |
 
 - `--settings <file>` works with every command (the default is `%APPDATA%\MarkPortO\settings.json`).
@@ -354,6 +404,9 @@ markporto-cli check-connection --settings settings.json
 | `--preset human\|rag\|<name>` | Use a preset |
 | `--structure-note on\|off` | Write "About this Markdown" at the top (default on) |
 | `--chunks on\|off` | Write the chunks for RAG (default off; on with `rag`) |
+| `--chunk-tokens off\|64..8192` | With the chunks: cut them so that the text to embed is at most this many **estimated** tokens (default off: as before). Also with `--resume` |
+| `--math text\|latex` | How the equations of Word and PowerPoint are written: a line of text (default) / LaTeX between `$`. Also with `--resume` |
+| `--table-style notepm\|pipe\|html` | How tables are written: notePM `<` `^` for merged cells (default) / plain pipe table / HTML table. Also with `--resume` |
 | `--step3 on\|off` | Read with the VLM |
 | `--step3-mode supplement\|transcribe` | Add to the text (default) / read every page |
 | `--connection <name>` | The VLM connection |
@@ -452,16 +505,23 @@ On the command line: `--extractor-docx|xlsx|pptx|pdf <name>` (`builtin` for the 
 | `{input}` | The input file |
 | `{output}` | The Markdown file to write |
 | `{outdir}` | A folder for the command (the `.md` written there is read) |
+| `{pages}` | The page file in that folder (only with `"pagesFile"`) |
 
 - `"output": "stdout"` reads the standard output.
 - The command is found in the `PATH` (or give the full path). No shell is used.
 - Arguments differ between versions of a tool: try the command by hand first.
 
-```powershell
-uv tool install "markitdown[all]"
-uv tool install docling
-winget install JohnMacFarlane.Pandoc
-```
+Installing (checked against each tool's own page on 2026-12-06; the tools change, so read their pages again before you install):
+
+| Tool | Needs | Install | Command line |
+|---|---|---|---|
+| MarkItDown | Python 3.10 to 3.14 | `pip install 'markitdown[all]'` (in a virtual environment, as its page advises) | `markitdown <file> -o <out.md>` |
+| Docling | Python 3.10 or later | `pip install docling` | `docling <file> --to md --output <folder>` (`--image-export-mode placeholder` leaves the pictures out; the default embeds them as text) |
+| Pandoc | none | `winget install --source winget --exact --id JohnMacFarlane.Pandoc` (see its install page for other ways) | `pandoc <file> -t gfm -o <out.md>` |
+
+- MarkPortO installs none of them and does not change your settings. Install a tool yourself, then **Try…** it, then run **Check setup…** to see that it is found.
+- Docling uses models that are downloaded to a folder of its own (see its command-line page), so the first run can be slow.
+- A tool installed in a virtual environment is found only if its program is in the `PATH`, or if you give the full path of its program.
 
 #### How it differs from the built-in extraction
 
@@ -472,8 +532,35 @@ winget install JohnMacFarlane.Pandoc
 | Step3 | The page images are read, and the results go to `name_vlm.md` |
 
 - The Markdown is what the command wrote. **It has no page marks and no page image references.**
+- The chunks (`name_chunks.jsonl`) have no pages, unless the command also writes a page file (see below).
 - When the command gives no text (a scanned PDF, for example), the VLM reads the pages if Step3 is on; otherwise the file fails.
 - The built-in features and options (joined tables, bold, hidden sheets, and so on) do not apply.
+
+#### Pages in the chunks (optional)
+
+A command that knows which page each part of its Markdown came from can write that to a **page file**. MarkPortO then gives the chunks their `pages` and `pageImages`. It never guesses a page from the text.
+
+1. Set `"pagesFile": "pages.json"` (the **Page file** field of the settings) and put `{pages}` (or `{outdir}`) in the arguments. The command writes the file in its output folder.
+2. The file is JSON of version 1: the SHA-256 of the Markdown, and the parts of it, each with the page.
+
+```json
+{
+  "version": 1,
+  "markdownSha256": "<SHA-256 of the Markdown file, in UTF-8, as 64 hex digits>",
+  "spans": [
+    { "start": 0, "end": 120, "page": 1 },
+    { "start": 120, "end": 340, "firstPage": 2, "lastPage": 3 }
+  ]
+}
+```
+
+- `start` and `end` count Unicode characters (code points) from the beginning of the Markdown that the command wrote. `end` is not in the part. The parts are in order and do not overlap. A page is a number from 1 to the pages of the document, the same as the page images.
+- All of the file is used, or none of it. If it is missing, not JSON, of another version, for another text (the hash differs) or has a wrong part, the Markdown is kept, the chunks have no pages, and a warning says why (`ExtractorPagesMissing`, `ExtractorPagesInvalid`). The file may be 8 MiB at most, and is read from the output folder of the command only.
+- A chunk has the first to the last page of the parts it is made of. Text in no part has no page, and is not put in a chunk with text that has one.
+- If you change the `.md` after the conversion, its pages are no longer used when the chunks are written again (the warning `ExtractorPagesStale`).
+- A command without this setting works as before. `conversion.json` has `conditions.extractorPages` (`used`, `missing` or `rejected`) only when a page file was asked for.
+- "Try…" in the settings shows whether the page file was written and usable (its form only; the pages are checked against the document when it is converted).
+- No command that writes this file is known to be available yet; it is for a command or a small script of your own.
 
 #### Sending documents outside
 
@@ -506,8 +593,24 @@ out/report/
 ```
 
 - A `<!-- page: N -->` line starts each page.
-- Merged cells are written in the notePM style (`<` joins the cell on the left, `^` the cell above).
+- Merged cells are written in the notePM style by default (`<` joins the cell on the left, `^` the cell above). **Tables** (`--table-style`) changes this:
+  - `notepm`: as above.
+  - `pipe`: a plain Markdown table. There is no mark; each cell that a merged cell covers has the value of the merged cell. An empty cell stays empty.
+  - `html`: an HTML table; a merged cell is one cell with `rowspan` and `colspan`. Where the file had already lost the shape of a merge, no cell is merged and the cells stay empty.
+  - Only the tables that MarkPortO reads from the file change. The Markdown of an extractor, the text of the VLM, and `<` or `^` that really are in a cell do not. The chunks for RAG never have an HTML table (a plain pipe table, or notePM when that is chosen).
+  - In the HTML style the preview shows the tables as tables; other HTML in a Markdown file is still shown as text.
+  - A merge cannot go over a page break: the part of a table on the next page starts with the value of its header row.
 - Strikethrough text is written as `~~text~~`.
+- **Equations** of Word and PowerPoint are written as a line of text by default (`a/b`, `x^2`). **Equations** (`--math latex`) writes them as LaTeX:
+  - Between `$` in a line, or between `$$` when the equation is alone in its paragraph (a display equation in Word).
+  - Kept: fractions, subscripts and superscripts (also together and nested), roots, sums and integrals with limits, delimiters (`\left` `\right`), matrices, accents, bars, functions such as `\sin` and `\lim`, and equation arrays.
+  - A character that LaTeX reads as something else is escaped (`\%`, `\_`, `\{`, `\$`), and Japanese text is `\text{…}`. A `$` in the text around the equation is written `\$`, so that it is not read as an equation.
+  - An equation that cannot be written without losing its structure stays a line of text in the same place, and a warning gives the number of them. No equation is dropped, and no character is replaced to make a guess.
+  - Not changed: equations that are pictures, Excel, the VLM and the Markdown of an extractor. The text used to find the page of a paragraph is the same as before.
+  - A document that was converted by an earlier version has no LaTeX to write: with `--resume --math latex` it stays text and a warning says so. Convert it again.
+  - In an HTML table, a plain pipe table and the cells of any table the LaTeX is written as it is: its backslashes are not read as the escapes of Markdown. A `$` of the text stays `\$` there too (a viewer without math shows the backslash in an HTML cell).
+  - Where two pieces meet (a symbol and the letter after it) a space ends the command, so that `\alpha` and `x` do not become `\alphax`. A `^` of the text is written `\hat{}`.
+  - The chunks for RAG have the same style. The preview shows the LaTeX as it is written; it does not typeset it (it needs no network for that). `$` and `$$` are what Markdown viewers with math support (Obsidian and others) typeset.
 - **Deleted pages**: a page that a drawn "×" covers nearly whole (70% each way, 60% in Word) is written only as `> **[Deleted page]**`.
   - The "×" is one multiply shape, or two crossing diagonal lines.
   - A "×" of text, a small one or a freehand one is not taken.
@@ -544,6 +647,7 @@ Each document folder tells what was converted, with which conditions, and how fa
 - It is written when a conversion starts, when each step ends, and when it ends or is interrupted.
 - It has no API key, no path of an external command and no text of a prompt.
 - A resume uses `.markporto`; `conversion.json` is a copy.
+- To give the output to someone, use [Taking an output to another PC](#taking-an-output-to-another-pc): it writes `markporto-export.json` instead.
 - **Giving the output to someone gives them the path of the source files (your folder names) too.**
 
 ```json
@@ -582,6 +686,25 @@ With "Write the chunks for RAG (_chunks.jsonl)" on (on in For RAG; `--chunks on`
 | `text` | The text (Markdown) |
 
 Give the source of an answer from `source` and `pages`, not from the model (a small model can write pages that do not exist).
+
+#### Limit of the text to embed (optional)
+
+An embedding model reads only so much at once. With **Chunk limit (tokens)** (`--chunk-tokens 512`, `output.chunkTokenBudget`; default none) the chunks are cut so that the text to embed is within the limit. Without it the file is exactly as before.
+
+| Item | Content |
+|---|---|
+| `searchText` | The text to embed: the headings (`A > B`), a line break and `text`. `text` is not changed, so the display and the sources stay as they were |
+| `tokenEstimate`, `tokenEstimator`, `tokenBudget` | The estimate for `searchText`, the name of the method (`markporto-heuristic-v1`) and the limit |
+| `part` | `[2, 5]`: the second of 5 parts of one long paragraph, table row or code |
+
+- **The tokens are an estimate.** MarkPortO gives each character a weight (English letters 0.3, Japanese 1.0, emoji 2.0 and so on). It is not the count of the tokenizer of any model, and no count is right for every model. Choose a limit with room under the limit of your model (for example 512 for a model that reads 512 tokens). MarkPortO does not read a model or send anything to count.
+- The headings count too. If they are longer than half of the limit, `searchText` has only the nearest ones (`headings` keeps all of them).
+- A paragraph is cut at lines, then sentences, then characters (not inside an emoji or a letter with its accent). A table is cut between rows, each part with the header row. Code is cut between lines, each part a closed block. Nothing is left out: the parts joined are the original.
+- **What the limit covers:** only `searchText` (the headings and the text). The `markporto-rag` server adds the `passagePrefix` of its settings (for example `passage: `) before it, and a model adds its own special tokens, so the text that is really sent is longer than the estimate. Leave room for them. The server sends `searchText` whole and never cuts it.
+- If the structure and the limit cannot both be kept, the chunk is cut or kept as it is, nothing is left out, and the warning `ChunksBudgetCompromised` says why: a row of a table or a line of code longer than the limit is cut inside (`row`, `line`); the opening line of a code block (its info string) is too long to repeat, so the block is cut as plain text (`fence`); the header row of a table is too long to repeat (`tableHeader`); the headings are shortened in `searchText` (`heading`); one text element (a letter with hundreds of combining marks, say) is longer than the limit alone and is kept whole, so its chunk is over the limit (`element`). In those cases `tokenEstimate` is above `tokenBudget`. The limit is kept in every other case.
+- `pages`, `pageImages`, `sheet` and `headings` of the parts are those of the original. Unknown pages stay unknown.
+- The `markporto-rag` server embeds `searchText` as it is. A file without it is embedded as before. When `searchText` changes, the vectors are made again.
+- Whether the search gets better has not been measured.
 
 ```python
 import json

@@ -116,6 +116,13 @@ public sealed class ExtractorEditorViewModel : ObservableObject
         set => Change(string.IsNullOrWhiteSpace(value) ? null : value.Trim(), Profile.WorkingDirectory, v => Profile.WorkingDirectory = v);
     }
 
+    /// <summary>The file in which the command writes the pages of its Markdown (FR-170); empty: the pages are not asked for.</summary>
+    public string PagesFile
+    {
+        get => Profile.PagesFile ?? string.Empty;
+        set => Change(string.IsNullOrWhiteSpace(value) ? null : value.Trim(), Profile.PagesFile, v => Profile.PagesFile = v);
+    }
+
     /// <summary>One <c>NAME=value</c> for each line. The values are shown masked, and are kept encrypted (FR-023).</summary>
     public string EnvText
     {
@@ -265,6 +272,7 @@ public sealed class ExtractorEditorViewModel : ObservableObject
             var head = string.Join(Environment.NewLine, lines.Take(30).Select(l => l.TrimEnd('\r')));
             TryResult = UiText.Get("Ext_TryDone", result.Seconds.ToString("0.0", CultureInfo.InvariantCulture),
                 result.Markdown.Length, lines.Length)
+                + PagesStatus(result)
                 + Environment.NewLine + head + (lines.Length > 30 ? Environment.NewLine + "…" : string.Empty);
         }
         catch (ExtractorException ex)
@@ -286,6 +294,36 @@ public sealed class ExtractorEditorViewModel : ObservableObject
                 // a temporary folder that cannot be removed now is left for the system
             }
         }
+    }
+
+    /// <summary>
+    /// One line on the page file (FR-170) for "Try": nothing when none is asked for; otherwise what became of it, so that a missing or wrong
+    /// one is not taken for a good result. The pages cannot be checked against a document here, so only its form is.
+    /// </summary>
+    internal static string PagesStatus(ExtractorResult result)
+    {
+        if (result.PagesFile is null)
+        {
+            return string.Empty;
+        }
+
+        string line;
+        if (result.PagesMissing)
+        {
+            line = UiText.Get("Ext_TryPagesMissing");
+        }
+        else if (result.PagesProblem is { } problem)
+        {
+            line = UiText.Get("Ext_TryPagesRejected", problem);
+        }
+        else
+        {
+            var (map, reason) = ExtractorPagesFile.Parse(result.PagesJson ?? string.Empty, result.Markdown, int.MaxValue);
+            line = map is null ? UiText.Get("Ext_TryPagesRejected", reason ?? string.Empty)
+                : UiText.Get("Ext_TryPagesUsed", map.Spans.Count);
+        }
+
+        return Environment.NewLine + line;
     }
 
     private void RaiseConsent()

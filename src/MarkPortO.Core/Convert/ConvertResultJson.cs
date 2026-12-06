@@ -71,7 +71,7 @@ public static class ConvertResultJson
         State = StateOf(document),
         Pages = document.Pages.Count,
         DeletedPages = [.. document.Pages.Where(p => p.IsDeleted).Select(p => p.Index)],
-        Warnings = [.. document.Warnings],
+        Warnings = [.. document.WarningsSnapshot()],
         Usage = document.Step3 == StepStatus.NotApplicable ? null : document.UsageTotal ?? UsageInfo.Unavailable,
         Error = document.Error is { } e ? new ErrorDto { Step = e.Step, Message = e.Message } : null,
     };

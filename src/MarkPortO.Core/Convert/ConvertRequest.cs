@@ -96,8 +96,11 @@ public sealed class ConvertRequest
         Step3Mode = settings.Steps.Step3Mode,
         StructureNote = settings.Output.StructureNote,
         Chunks = settings.Output.Chunks,
+        ChunkTokenBudget = settings.Output.ChunkTokenBudget,
         FolderLayout = settings.Output.FolderLayout,
         ExcelPerSheet = settings.Output.ExcelPerSheet,
+        TableStyle = settings.Output.TableStyle,
+        MathStyle = settings.Output.MathStyle,
         Preset = ConversionPreset.RecordText(settings),
         Connection = settings.Steps.Step3 ? settings.Vlm.Selected : null,
         PromptNames = new Settings.PromptNames

@@ -61,15 +61,12 @@ public static class ConversionRecord
         {
             Directory.CreateDirectory(document.OutputFolder);
             AtomicFile.WriteAllText(Path.Combine(document.OutputFolder, FileName), Render(job, document));
-            document.Warnings.RemoveAll(w => w.Code == FailedWarning);
+            document.RemoveWarnings(FailedWarning);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (!document.Warnings.Any(w => w.Code == FailedWarning))
-            {
-                document.Warnings.Add(new Warning(FailedWarning,
-                    Loc.T("The record of the conversion (conversion.json) could not be written: {0}", ex.Message)));
-            }
+            document.AddWarningOnce(new Warning(FailedWarning,
+                Loc.T("The record of the conversion (conversion.json) could not be written: {0}", ex.Message)));
         }
     }
 
@@ -130,7 +127,7 @@ public static class ConversionRecord
                 w.WriteNull("error");
             }
 
-            w.WriteNumber("warnings", document.Warnings.Count(x => x.Code != FailedWarning));
+            w.WriteNumber("warnings", document.WarningsSnapshot().Count(x => x.Code != FailedWarning));
             WriteFiles(w, document);
             WriteConditions(w, job, document, o);
             w.WriteEndObject();
@@ -245,7 +242,16 @@ public static class ConversionRecord
         w.WriteBoolean("dropRepeatedTables", document.DropRepeatedTables);
         w.WriteBoolean("structureNote", document.StructureNote);
         w.WriteBoolean("chunks", document.Chunks);
+        if (document.ChunkTokenBudget > 0)
+        {
+            w.WriteNumber("chunkTokenBudget", document.ChunkTokenBudget); // absent: no budget, as before
+        }
         w.WriteBoolean("excelPerSheet", document.ExcelPerSheet);
+        w.WriteString("tableStyle", Lower(document.TableStyle));
+        if (document.MathStyle != MathStyle.Text)
+        {
+            w.WriteString("mathStyle", Lower(document.MathStyle)); // absent: text, as before
+        }
         w.WriteString("excelRange", Lower(o.ExcelRange));
         w.WriteBoolean("includeHiddenSheets", o.IncludeHiddenSheets);
         w.WriteBoolean("includeHiddenSlides", o.IncludeHiddenSlides);
@@ -258,6 +264,11 @@ public static class ConversionRecord
         w.WriteBoolean("emphasis", o.Emphasis);
         w.WriteBoolean("usePdfText", o.UsePdfText);
         WriteNameOrNull(w, "extractor", document.Extractor); // the name only, not its command
+        if (document.ExtractorPagesState != ExtractorPagesState.Off)
+        {
+            w.WriteString("extractorPages", Lower(document.ExtractorPagesState)); // only where a page file was asked for (FR-170)
+        }
+
         w.WriteString("folderLayout", Lower(o.FolderLayout));
         w.WriteString("markdownLanguage", document.MarkdownLanguage);
         w.WriteEndObject();

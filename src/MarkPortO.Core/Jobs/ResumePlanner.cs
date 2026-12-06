@@ -187,6 +187,9 @@ public static class ResumePlanner
 
         foreach (var page in marked)
         {
+            // A page that failed is read again for what failed (the pictures that were read are kept, FR-183); a page that was read is read
+            // again whole, and nothing of the earlier reading is used.
+            page.FiguresStale = page.Step3 != PageStep3Status.Failed;
             page.Step3 = PageStep3Status.Pending;
             page.Error = null;
         }

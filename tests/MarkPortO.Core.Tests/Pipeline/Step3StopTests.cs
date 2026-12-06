@@ -155,6 +155,59 @@ public class Step3StopTests
     private static VlmResponse Ok(int height, double? cost = null) => new($"h{height}", new UsageInfo(10, 5, 15), CostUsd: cost);
 
     [Fact]
+    public async Task PagesThatFailTogether_CanBeProjectedForReviewWhileTheyAreRecorded()
+    {
+        using var dir = new TempDir();
+        var document = Document(dir, 40);
+        // Every other call fails, so the run goes on (three failures in a row would stop it) while warnings are added from several pages.
+        var reader = new Reader((call, height) => call % 2 == 1 ? throw new VlmException("bad answer " + call) : Ok(height), delayMilliseconds: 1);
+        var context = Context(dir, document, reader, NewJob(), new Step3Governor(), parallel: 6);
+        var projectionErrors = new List<Exception>();
+        context.Changed = changed =>
+        {
+            try
+            {
+                FileStatusProjector.Project(changed);
+            }
+            catch (Exception ex)
+            {
+                lock (projectionErrors)
+                {
+                    projectionErrors.Add(ex);
+                }
+            }
+        };
+        using var stop = new CancellationTokenSource();
+        var reviewing = Task.Run(() =>
+        {
+            // The window also projects on its own thread (a change of language), while pages are being read.
+            while (!stop.IsCancellationRequested)
+            {
+                try
+                {
+                    DocumentReview.Build(document);
+                }
+                catch (Exception ex)
+                {
+                    lock (projectionErrors)
+                    {
+                        projectionErrors.Add(ex);
+                    }
+                }
+            }
+        });
+
+        await new Step3Worker().ProcessAsync(new DocumentWork(document, context), CancellationToken.None);
+        stop.Cancel();
+        await reviewing;
+
+        Assert.Empty(projectionErrors);
+        var failed = document.Pages.Count(p => p.Step3 == PageStep3Status.Failed);
+        Assert.InRange(failed, 5, 40);
+        Assert.Equal(failed, DocumentReview.Build(document).Count(i => i.Code == "VlmPageFailed"));
+    }
+
+    [Fact]
     public async Task WithSeveralReadingsAtOnce_ThePagesGetTheirOwnAnswers_AndNoMoreThanTheSettingRunAtOnce()
     {
         using var dir = new TempDir();

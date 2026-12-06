@@ -38,6 +38,32 @@ public class CliParsingTests
         return settings!;
     }
 
+    [Theory]
+    [InlineData("notepm", TableStyle.NotePm)]
+    [InlineData("pipe", TableStyle.Pipe)]
+    [InlineData("HTML", TableStyle.Html)]
+    public void TheTableStyle_IsReadByItsName_AndTheOptionWinsOverTheSettingsFileAndThePreset(string text, TableStyle expected)
+    {
+        Assert.Equal(expected, Resolved(new ConvertArgs { TableStyle = text }, FromFile()).Output.TableStyle); // FR-160
+        Assert.Equal(expected, Resolved(new ConvertArgs { TableStyle = text, Preset = "rag" }, FromFile()).Output.TableStyle);
+        Assert.Equal(expected, ConvertArgsResolver.TryTableStyle(text));
+        Assert.Equal(expected, Resolved(new ConvertArgs { TableStyle = text }, FromFile(s => s.Output.TableStyle = TableStyle.Html)).Output.TableStyle);
+    }
+
+    [Fact]
+    public void TheTableStyle_IsTheOneOfTheSettingsFile_WhenTheOptionIsNotGiven_AndAnUnknownNameIsAnError()
+    {
+        Assert.Equal(TableStyle.NotePm, Resolved(new ConvertArgs(), FromFile()).Output.TableStyle);
+        Assert.Equal(TableStyle.Pipe, Resolved(new ConvertArgs(), FromFile(s => s.Output.TableStyle = TableStyle.Pipe)).Output.TableStyle);
+        Assert.Null(ConvertArgsResolver.TryTableStyle("markdown"));
+        Assert.Null(ConvertArgsResolver.TryTableStyle(null));
+
+        var (settings, errors) = ConvertArgsResolver.Resolve(new ConvertArgs { TableStyle = "markdown" }, FromFile());
+
+        Assert.Null(settings);
+        Assert.Contains(errors, e => e.StartsWith("--table-style", StringComparison.Ordinal) && e.Contains("notepm, pipe, html"));
+    }
+
     [Fact]
     public void WhenNothingIsGiven_TheSettingsFileDecides()
     {
@@ -432,5 +458,28 @@ public class CliParsingTests
 
         var (_, kindErrors) = ConvertArgsResolver.Resolve(new ConvertArgs { PromptPdf = "nothing" }, FromFile());
         Assert.Contains(kindErrors, e => e.Contains("--prompt-pdf", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("text", MathStyle.Text)]
+    [InlineData("LaTeX", MathStyle.Latex)]
+    public void TheMathStyle_IsReadByItsName_AndTheOptionWinsOverTheSettingsFileAndThePreset(string text, MathStyle expected)
+    {
+        Assert.Equal(expected, Resolved(new ConvertArgs { Math = text }, FromFile()).Output.MathStyle); // FR-200
+        Assert.Equal(expected, Resolved(new ConvertArgs { Math = text, Preset = "rag" }, FromFile()).Output.MathStyle);
+        Assert.Equal(expected, ConvertArgsResolver.TryMathStyle(text));
+        Assert.Equal(expected, Resolved(new ConvertArgs { Math = text }, FromFile(s => s.Output.MathStyle = MathStyle.Latex)).Output.MathStyle);
+    }
+
+    [Fact]
+    public void TheMathStyle_IsTheOneOfTheSettingsFile_WhenTheOptionIsNotGiven_AndAnUnknownNameIsAnError()
+    {
+        Assert.Equal(MathStyle.Text, Resolved(new ConvertArgs(), FromFile()).Output.MathStyle);
+        Assert.Equal(MathStyle.Latex, Resolved(new ConvertArgs(), FromFile(s => s.Output.MathStyle = MathStyle.Latex)).Output.MathStyle);
+        Assert.Null(ConvertArgsResolver.TryMathStyle("tex"));
+        Assert.Null(ConvertArgsResolver.TryMathStyle(null));
+
+        var (_, errors) = ConvertArgsResolver.Resolve(new ConvertArgs { Math = "tex" }, FromFile());
+        Assert.Contains(errors, e => e.StartsWith("--math", StringComparison.Ordinal) && e.Contains("text, latex"));
     }
 }

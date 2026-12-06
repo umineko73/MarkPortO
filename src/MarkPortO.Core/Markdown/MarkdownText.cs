@@ -37,10 +37,64 @@ public static partial class MarkdownText
         var lines = neutral.Split('\n');
         for (var i = 0; i < lines.Length; i++)
         {
-            lines[i] = OrderedStart().Replace(BlockStart().Replace(lines[i], "$1\\$2"), "$1\\$2");
+            lines[i] = MathText.HasMarks(lines[i]) ? EscapeWithEquations(lines[i])
+                : OrderedStart().Replace(BlockStart().Replace(lines[i], "$1\\$2"), "$1\\$2");
         }
 
         return string.Join('\n', lines);
+    }
+
+    // A line with equations is escaped as the line of text that it is in the text style (what every earlier version wrote), so that the
+    // text style is as before. The backslash goes where it went there; when that is the start of an equation it is a guard that is a
+    // backslash in the text style and nothing in the LaTeX style (where the line starts with $).
+    private static string EscapeWithEquations(string line)
+    {
+        var probe = MathText.Resolve(line, Jobs.Models.MathStyle.Text);
+        var escaped = OrderedStart().Replace(BlockStart().Replace(probe, "$1\\$2"), "$1\\$2");
+        if (escaped.Length == probe.Length)
+        {
+            return line;
+        }
+
+        // One backslash was added, at k of the probe (the escaping works at the start of a line). Where that is in the line is found by
+        // walking it: the LaTeX of an equation and the marks have no place in the probe. The backslash is a guard, which is a
+        // backslash in every style that writes the text there.
+        if (escaped.Length != probe.Length + 1)
+        {
+            return line;
+        }
+
+        var k = 0;
+        while (k < probe.Length && escaped[k] == probe[k])
+        {
+            k++;
+        }
+
+        var place = 0;
+        var inLatex = false;
+        for (var i = 0; i < line.Length; i++)
+        {
+            var c = line[i];
+            if (c is MathText.InlineOpen or MathText.DisplayOpen)
+            {
+                inLatex = true;
+            }
+            else if (c == MathText.Separator)
+            {
+                inLatex = false;
+            }
+            else if (c != MathText.Close && !inLatex)
+            {
+                if (place == k)
+                {
+                    return line.Insert(i, MathText.Guard.ToString());
+                }
+
+                place++;
+            }
+        }
+
+        return line + MathText.Guard;
     }
 
     /// <summary>
@@ -76,7 +130,7 @@ public static partial class MarkdownText
 
     public static bool HasMarks(string markdown) =>
         markdown.Contains(MergedLeft, StringComparison.Ordinal) || markdown.Contains(MergedUp, StringComparison.Ordinal)
-            || TextEmphasis.HasMarks(markdown) || CodeText.HasMarks(markdown);
+            || TextEmphasis.HasMarks(markdown) || CodeText.HasMarks(markdown) || MathText.HasMarks(markdown);
 
     /// <summary>
     /// Writes the marks of merged cells as <c>&lt;</c> and <c>^</c>, and the marks of bold and italic as <c>**</c> and <c>*</c> (FR-101).
@@ -84,9 +138,32 @@ public static partial class MarkdownText
     /// </summary>
     public static string ResolveMarks(string markdown) =>
         HasMarks(markdown)
-            ? CodeText.Resolve(TextEmphasis.Resolve(markdown.Replace(MergedLeft, "<", StringComparison.Ordinal).Replace(MergedUp,
-                "^", StringComparison.Ordinal)))
+            ? CodeText.Resolve(TextEmphasis.Resolve(MathText.Resolve(markdown, Jobs.Models.MathStyle.Text)
+                .Replace(MergedLeft, "<", StringComparison.Ordinal).Replace(MergedUp, "^", StringComparison.Ordinal)))
             : markdown;
+
+    /// <summary>
+    /// <see cref="ResolveMarks(string)"/> for the tables of MarkPortO written in <paramref name="style"/> (FR-160). The notePM style is
+    /// the plain call, and is what every earlier version wrote. Text that has no mark of a merged cell is not touched by the other styles
+    /// either, except that an HTML table is written for each table of MarkPortO.
+    /// </summary>
+    public static string ResolveMarks(string markdown, Jobs.Models.TableStyle style) =>
+        ResolveMarks(markdown, style, Jobs.Models.MathStyle.Text);
+
+    /// <summary>
+    /// <see cref="ResolveMarks(string, Jobs.Models.TableStyle)"/> with the equations written in <paramref name="math"/> (FR-200): they
+    /// are resolved first, so that the tables of every style see the text that they will have. The text style is the plain call.
+    /// </summary>
+    public static string ResolveMarks(string markdown, Jobs.Models.TableStyle style, Jobs.Models.MathStyle math)
+    {
+        var notePm = style == Jobs.Models.TableStyle.NotePm || markdown.Length == 0;
+        // The equations are written first, in both styles: a table of the other styles reads the text of its cells as Markdown (the cells
+        // of an HTML table, the escapes), and has no business with the marks. The LaTeX is protected from that reading, and the
+        // protection is taken away at the end.
+        markdown = MathText.Resolve(markdown, math, protect: math == Jobs.Models.MathStyle.Latex && !notePm);
+
+        return notePm ? ResolveMarks(markdown) : MathText.Unprotect(TableText.Resolve(markdown, style));
+    }
 
     /// <summary>
     /// Builds a Markdown pipe table. A Markdown table needs a header row: with <paramref name="hasHeader"/> false the

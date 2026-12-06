@@ -90,11 +90,20 @@ public sealed record ConvertArgs
     /// <summary>Write the chunks for retrieval next to the Markdown (FR-152): on or off.</summary>
     public string? Chunks { get; init; }
 
+    /// <summary>The token budget of the chunks (FR-190): a number, or 0 / off for none.</summary>
+    public string? ChunkTokens { get; init; }
+
     /// <summary>Where the output of a folder goes (FR-154): folder or contents.</summary>
     public string? FolderLayout { get; init; }
 
     /// <summary>Write an xlsx as one Markdown for each sheet (FR-153): on or off.</summary>
     public string? ExcelPerSheet { get; init; }
+
+    /// <summary>How the tables are written (FR-160): notepm, pipe or html.</summary>
+    public string? TableStyle { get; init; }
+
+    /// <summary>How the equations of Word and PowerPoint are written (FR-200): text or latex.</summary>
+    public string? Math { get; init; }
 
     /// <summary>The name of the prompt for each kind that has it (FR-115).</summary>
     public string? Prompt { get; init; }
@@ -283,6 +292,19 @@ public static class ConvertArgsResolver
         ApplyOnOff("--drop-repeated-tables", args.DropRepeatedTables, value => settings.Steps.DropRepeatedTables = value, errors);
         ApplyOnOff("--structure-note", args.StructureNote, value => settings.Output.StructureNote = value, errors);
         ApplyOnOff("--chunks", args.Chunks, value => settings.Output.Chunks = value, errors);
+        if (args.ChunkTokens is not null)
+        {
+            if (TryChunkTokens(args.ChunkTokens) is { } tokens)
+            {
+                settings.Output.ChunkTokenBudget = tokens;
+            }
+            else
+            {
+                errors.Add($"--chunk-tokens: '{args.ChunkTokens}' is not off, 0, or a number from "
+                    + $"{SettingsLimits.MinChunkTokens} to {SettingsLimits.MaxChunkTokens}.");
+            }
+        }
+
         ApplyOnOff("--excel-per-sheet", args.ExcelPerSheet, value => settings.Output.ExcelPerSheet = value, errors);
         ApplyOnOff("--same-folder", args.SameFolder, value => settings.Output.SameFolder = value, errors);
         foreach (var (kind, value) in new[]
@@ -330,6 +352,30 @@ public static class ConvertArgsResolver
             else
             {
                 errors.Add($"--folder-layout: '{args.FolderLayout}' is not one of folder, contents.");
+            }
+        }
+
+        if (args.Math is not null)
+        {
+            if (TryMathStyle(args.Math) is { } mathStyle)
+            {
+                settings.Output.MathStyle = mathStyle;
+            }
+            else
+            {
+                errors.Add($"--math: '{args.Math}' is not one of text, latex.");
+            }
+        }
+
+        if (args.TableStyle is not null)
+        {
+            if (TryTableStyle(args.TableStyle) is { } tableStyle)
+            {
+                settings.Output.TableStyle = tableStyle;
+            }
+            else
+            {
+                errors.Add($"--table-style: '{args.TableStyle}' is not one of notepm, pipe, html.");
             }
         }
 
@@ -459,6 +505,35 @@ public static class ConvertArgsResolver
     {
         "supplement" => MarkPortO.Core.Jobs.Models.Step3Mode.Supplement,
         "transcribe" => MarkPortO.Core.Jobs.Models.Step3Mode.Transcribe,
+        _ => null,
+    };
+
+    /// <summary><c>notepm</c>, <c>pipe</c> or <c>html</c>; <c>null</c> for anything else.</summary>
+    /// <summary>The budget that <c>--chunk-tokens</c> gave (0 for off), or null when it is not one.</summary>
+    internal static int? TryChunkTokens(string? value)
+    {
+        if (string.Equals(value?.Trim(), "off", StringComparison.OrdinalIgnoreCase))
+        {
+            return 0;
+        }
+
+        return int.TryParse(value?.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n)
+            && (n == 0 || n is >= SettingsLimits.MinChunkTokens and <= SettingsLimits.MaxChunkTokens) ? n : null;
+    }
+
+    /// <summary><c>text</c> or <c>latex</c>; <c>null</c> for anything else (FR-200).</summary>
+    internal static MathStyle? TryMathStyle(string? value) => value?.ToLowerInvariant() switch
+    {
+        "text" => MathStyle.Text,
+        "latex" => MathStyle.Latex,
+        _ => null,
+    };
+
+    internal static TableStyle? TryTableStyle(string? value) => value?.ToLowerInvariant() switch
+    {
+        "notepm" => TableStyle.NotePm,
+        "pipe" => TableStyle.Pipe,
+        "html" => TableStyle.Html,
         _ => null,
     };
 

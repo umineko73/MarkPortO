@@ -196,6 +196,8 @@ def find_kept(entry) -> tuple | None:
     kept = read_cache(entry.cache_key, entry.digest, entry.count)
     if kept is not None:
         return kept
+    if entry.has_search_text:
+        return None  # the vectors of an earlier version were made from other texts
     now = (entry.cache_key, entry.digest)
     kept = read_cache(entry.path, hashlib.sha1(entry.read_hash.encode() + embedding_signature()).hexdigest(), entry.count, keep_as=now)
     if kept is not None or entry.count != len(entry.chunks) or EMB["passageParams"]:

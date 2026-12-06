@@ -35,7 +35,21 @@ public sealed class ExtractorException(string message, bool gaveNoText = false) 
 /// <param name="OutputFolder">The folder of the command (<c>{outdir}</c>); the files it wrote besides the Markdown are in it.</param>
 /// <param name="MarkdownFile">The file that the Markdown was read from; <c>null</c> when it came from the standard output.</param>
 public sealed record ExtractorResult(string Markdown, double Seconds, int ExitCode, string ErrorTail,
-    string OutputFolder, string? MarkdownFile);
+    string OutputFolder, string? MarkdownFile)
+{
+    /// <summary>The text of the page file (FR-170); <c>null</c> when none was asked for, or it is not there (see
+    /// <see cref="PagesMissing"/>) or cannot be read (see <see cref="PagesProblem"/>).</summary>
+    public string? PagesJson { get; init; }
+
+    /// <summary>The path of the page file that was asked for (also when it is not there); <c>null</c> when none was asked for.</summary>
+    public string? PagesFile { get; init; }
+
+    /// <summary>A page file was asked for and the command did not write it.</summary>
+    public bool PagesMissing { get; init; }
+
+    /// <summary>Why the page file that is there was not read (a link, too large); <c>null</c> when it was read or is not there.</summary>
+    public string? PagesProblem { get; init; }
+}
 
 /// <summary>
 /// Runs an extractor on one file (FR-110, FR-112): no shell, each argument on its own, no window; the whole process tree is stopped at a
@@ -50,12 +64,18 @@ public static class ExtractorRunner
 
     private const int ErrorTailLength = 2000;
 
-    /// <summary>The arguments after the placeholders <c>{input}</c>, <c>{outdir}</c> and <c>{output}</c> are replaced.</summary>
+    /// <summary>The arguments after the placeholders <c>{input}</c>, <c>{outdir}</c>, <c>{output}</c> and <c>{pages}</c> are
+    /// replaced.</summary>
     public static IReadOnlyList<string> ExpandArguments(ExtractorProfile profile, string input, string outputFolder, string outputFile) =>
         [.. profile.Args.Select(a => a
             .Replace("{input}", input, StringComparison.Ordinal)
             .Replace("{outdir}", outputFolder, StringComparison.Ordinal)
-            .Replace("{output}", outputFile, StringComparison.Ordinal))];
+            .Replace("{output}", outputFile, StringComparison.Ordinal)
+            .Replace("{pages}", PagesPath(profile, outputFolder) ?? string.Empty, StringComparison.Ordinal))];
+
+    /// <summary>The page file of the command in its output folder (FR-170); <c>null</c> when the profile has none.</summary>
+    internal static string? PagesPath(ExtractorProfile profile, string outputFolder) =>
+        string.IsNullOrWhiteSpace(profile.PagesFile) ? null : Path.Combine(outputFolder, profile.PagesFile);
 
     /// <summary>What is wrong with the profile; <c>null</c> when it can be used (not whether the program exists).</summary>
     public static string? Validate(ExtractorProfile profile)
@@ -85,6 +105,20 @@ public static class ExtractorRunner
         if (profile.TimeoutSeconds < 1)
         {
             return Loc.T("The time-out of the extractor '{0}' must be 1 second or more.", profile.Name);
+        }
+
+        if (!string.IsNullOrEmpty(profile.PagesFile))
+        {
+            if (ExtractorPagesFile.NameProblem(profile.PagesFile) is { } nameProblem)
+            {
+                return Loc.T("The page file of the extractor '{0}' {1}.", profile.Name, nameProblem);
+            }
+
+            if (!profile.Args.Any(a => a.Contains("{pages}", StringComparison.Ordinal) || a.Contains("{outdir}", StringComparison.Ordinal)))
+            {
+                return Loc.T("The arguments of the extractor '{0}' have no {{pages}} or {{outdir}}, but the command is to write a page file.",
+                    profile.Name);
+            }
         }
 
         return null;
@@ -142,7 +176,9 @@ public static class ExtractorRunner
 
         var program = FindProgram(profile.Command)
             ?? throw new ExtractorException($"The command '{profile.Command}' of the extractor '{profile.Name}' was not found.");
-        var outputFolder = Path.Combine(workFolder, "out");
+        // Each run has an output folder of its own, so that what an earlier run left (a Markdown, a page file) is neither taken for the
+        // result of this one nor deleted.
+        var outputFolder = Path.Combine(workFolder, "out-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(outputFolder);
         var outputFile = Path.Combine(outputFolder, "out.md");
 
@@ -234,7 +270,47 @@ public static class ExtractorRunner
             throw new ExtractorException($"The extractor '{profile.Name}' gave no text. {tail}".Trim(), gaveNoText: true);
         }
 
-        return new ExtractorResult(markdown, Math.Round(started.Elapsed.TotalSeconds, 1), process.ExitCode, tail, outputFolder, file);
+        var result = new ExtractorResult(markdown, Math.Round(started.Elapsed.TotalSeconds, 1), process.ExitCode, tail, outputFolder, file);
+        return PagesPath(profile, outputFolder) is { } pagesPath ? await ReadPagesAsync(result, pagesPath, cancellationToken).ConfigureAwait(false)
+            : result;
+    }
+
+    // The page file (FR-170): it is read from the output folder of the command only, never through a link, and only up to its limit.
+    private static async Task<ExtractorResult> ReadPagesAsync(ExtractorResult result, string path, CancellationToken cancellationToken)
+    {
+        // The page file only adds to the Markdown: whatever goes wrong in reading it (a lock, no right to read) leaves the Markdown as it is.
+        try
+        {
+            var info = new FileInfo(path);
+            var folder = Path.GetFullPath(result.OutputFolder);
+            if (!Path.GetFullPath(path).StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                return result with { PagesFile = path, PagesProblem = "it is not in the output folder" };
+            }
+
+            if (!info.Exists)
+            {
+                return result with { PagesFile = path, PagesMissing = true };
+            }
+
+            if (info.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                return result with { PagesFile = path, PagesProblem = "it is a link" };
+            }
+
+            if (info.Length > ExtractorPagesFile.MaximumBytes)
+            {
+                return result with { PagesFile = path, PagesProblem = "it is larger than 8 MiB" };
+            }
+
+            var text = await File.ReadAllTextAsync(path, new UTF8Encoding(false), cancellationToken).ConfigureAwait(false);
+            return result with { PagesFile = path, PagesJson = text.TrimStart('﻿') };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or NotSupportedException
+            or ArgumentException)
+        {
+            return result with { PagesFile = path, PagesProblem = "it cannot be read (" + ex.GetType().Name + ")" };
+        }
     }
 
     /// <summary>

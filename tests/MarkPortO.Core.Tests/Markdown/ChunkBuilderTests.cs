@@ -381,4 +381,34 @@ public class ChunkBuilderTests
     [InlineData("A\\_B \\| C", "A_B | C")]
     public void TheHeadings_AreWithoutTheEscapesOfMarkdown(string heading, string expected) =>
         Assert.Equal(expected, ChunkBuilder.Unescape(heading));
+
+    // FR-200: a chunk is for search; it has the equations as the document is written (LaTeX when it was asked for), and never a mark.
+    [Fact]
+    public void TheChunks_HaveTheEquationsInTheStyleOfTheDocument_AndNoMark()
+    {
+        var text = "式 " + MathText.Wrap("\\frac{a}{b}", "a/b", display: false) + " 価格 " + MathText.Dollar("$5");
+        var doc = Doc(DocumentKind.Docx, 1, H("# 題", 1), P(text));
+
+        Assert.Equal("式 a/b 価格 $5", Assert.Single(ChunkBuilder.Build(doc)).Text);
+
+        doc.MathStyle = MathStyle.Latex;
+        doc.MathRead = true;
+        var latex = Assert.Single(ChunkBuilder.Build(doc)).Text;
+        Assert.Equal("式 $\\frac{a}{b}$ 価格 \\$5", latex);
+        Assert.False(MathText.HasMarks(latex));
+    }
+
+    // FR-200: the backslashes of LaTeX in a heading are LaTeX, not the escapes of Markdown that a heading is cleaned of.
+    [Fact]
+    public void AHeadingWithAnEquation_KeepsTheBackslashesOfTheLaTeX_AndCleansTheTextAround()
+    {
+        var heading = "# " + "1\\. 集合 " + MathText.Wrap("\\{x\\}", "{x}", display: false) + " と \\* " + MathText.Dollar("$5");
+        var doc = Doc(DocumentKind.Docx, 1, H(heading, 1), P("本文"));
+
+        Assert.Equal(["1. 集合 {x} と * $5"], Assert.Single(ChunkBuilder.Build(doc)).Headings);
+
+        doc.MathStyle = MathStyle.Latex;
+        doc.MathRead = true;
+        Assert.Equal(["1. 集合 $\\{x\\}$ と * \\$5"], Assert.Single(ChunkBuilder.Build(doc)).Headings);
+    }
 }

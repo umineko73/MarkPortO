@@ -247,6 +247,31 @@ public sealed class PresetViewModelTests
     });
 
     [Fact]
+    public void TheTableStyle_IsASettingOfTheScreen_SavedInTheFile_AndAChangeOfThePreset() => Sta.Run(screen =>
+    {
+        Assert.Equal(0, screen.Model.TableStyleIndex); // the notePM style as before
+        screen.Combo.SelectedIndex = Human;
+        screen.Pump();
+        Assert.Equal(string.Empty, screen.Model.PresetStateText);
+
+        screen.Model.TableStyleIndex = 2; // FR-160
+        Assert.Equal(TableStyle.Html, screen.Settings.Output.TableStyle);
+        Assert.NotEqual(string.Empty, screen.Model.PresetStateText); // not the values of the preset any more
+        Assert.Contains("HTML", screen.Model.ConditionSummaryText, StringComparison.Ordinal);
+        screen.Model.TableStyleIndex = 7; // not a style: nothing changes
+        Assert.Equal(TableStyle.Html, screen.Settings.Output.TableStyle);
+
+        screen.Model.TableStyleIndex = 1;
+        screen.Store.Flush();
+        var read = new SettingsStore(screen.Store.FilePath);
+        read.Load();
+        Assert.Equal(TableStyle.Pipe, read.Current.Output.TableStyle);
+        read.Dispose();
+        screen.Model.TableStyleIndex = 0;
+        Assert.Equal(string.Empty, screen.Model.PresetStateText);
+    });
+
+    [Fact]
     public void TheRagPreset_TurnsTheChunksOn_AndChangingThemIsAChangeOfThePreset() => Sta.Run(screen =>
     {
         screen.Combo.SelectedIndex = Rag;
@@ -452,4 +477,28 @@ public sealed class PresetViewModelTests
             }
         }
     }
+
+    [Fact]
+    public void TheMathStyle_IsASettingOfTheScreen_SavedInTheFile_AndAChangeOfThePreset() => Sta.Run(screen =>
+    {
+        Assert.Equal(0, screen.Model.MathStyleIndex); // text, as before
+        screen.Combo.SelectedIndex = Human;
+        screen.Pump();
+        Assert.Equal(string.Empty, screen.Model.PresetStateText);
+
+        screen.Model.MathStyleIndex = 1; // FR-200
+        Assert.Equal(MathStyle.Latex, screen.Settings.Output.MathStyle);
+        Assert.NotEqual(string.Empty, screen.Model.PresetStateText);
+        Assert.Contains("LaTeX", screen.Model.ConditionSummaryText, StringComparison.Ordinal);
+        screen.Model.MathStyleIndex = 7; // not a style: nothing changes
+        Assert.Equal(MathStyle.Latex, screen.Settings.Output.MathStyle);
+
+        screen.Store.Flush();
+        var read = new SettingsStore(screen.Store.FilePath);
+        read.Load();
+        Assert.Equal(MathStyle.Latex, read.Current.Output.MathStyle);
+        read.Dispose();
+        screen.Model.MathStyleIndex = 0;
+        Assert.Equal(string.Empty, screen.Model.PresetStateText);
+    });
 }

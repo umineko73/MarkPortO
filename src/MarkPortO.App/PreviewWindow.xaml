@@ -29,7 +29,24 @@
     </Grid.ColumnDefinitions>
 
     <!-- The pages -->
-    <ListBox x:Name="PageList" Grid.Column="0" SelectionChanged="OnPageChanged" HorizontalContentAlignment="Stretch">
+    <DockPanel Grid.Column="0">
+      <Expander x:Name="ReviewExpander" DockPanel.Dock="Top" Margin="0,0,0,6">
+        <StackPanel>
+          <TextBlock Text="{DynamicResource Review_Hint}" TextWrapping="Wrap" Margin="4" />
+          <ListBox x:Name="ReviewList" MaxHeight="220" HorizontalContentAlignment="Stretch"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Margin="2,4">
+                  <Button Content="{Binding Location}" IsEnabled="{Binding CanNavigate}" Click="OnReviewPage" HorizontalAlignment="Left" />
+                  <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </StackPanel>
+      </Expander>
+    <ListBox x:Name="PageList" SelectionChanged="OnPageChanged" HorizontalContentAlignment="Stretch">
       <ListBox.ItemTemplate>
         <DataTemplate>
           <DockPanel LastChildFill="True">
@@ -40,6 +57,7 @@
         </DataTemplate>
       </ListBox.ItemTemplate>
     </ListBox>
+    </DockPanel>
     <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch" ResizeBehavior="PreviousAndNext" />
 
     <Grid Grid.Column="2">

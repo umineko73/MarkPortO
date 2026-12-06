@@ -18,6 +18,7 @@ using MarkPortO.Core.Convert;
 using MarkPortO.Core.Engines;
 using MarkPortO.Core.Jobs;
 using MarkPortO.Core.Jobs.Models;
+using MarkPortO.Core.Markdown;
 using MarkPortO.Core.Settings;
 using MarkPortO.Core.Tests.Fixtures;
 using MarkPortO.Core.Vlm;
@@ -87,5 +88,116 @@ public class ReviewResumeTests
         await new ConvertService(engine).ResumeAsync(new ResumeRequest { OutputFolder = store.OutRoot, JobId = job.JobId });
         Assert.True(checkedLock);
         Assert.False(store.IsLocked(job.JobId));
+    }
+
+    // FR-160: a job from before the setting is resumed as it was written; the style chosen again rewrites the Markdown.
+    private static (StateStore Store, JobState Job, string Markdown) SavedWithMergedTable(TempDir dir)
+    {
+        var (store, job) = Saved(dir, DocumentKind.Pdf);
+        var document = store.LoadDocument(job.JobId, "d1")!;
+        document.MarkdownLanguage = "en";
+        document.Pages = [new PageRecord { Index = 1, SourceLabel = "page 1" }];
+        document.Blocks =
+        [
+            new Block
+            {
+                Kind = BlockKind.Table,
+                PageIndex = 1,
+                Markdown = MarkdownText.Table([["H1", "H2"], ["a", MarkdownText.MergedLeft], [MarkdownText.MergedUp, MarkdownText.MergedUp]]),
+            },
+        ];
+        store.SaveDocument(job.JobId, document);
+        return (store, job, Path.Combine(document.OutputFolder, "source.md"));
+    }
+
+    [Fact]
+    public async Task Resume_KeepsTheStyleOfTheEarlierRun_AndAnotherStyleRewritesTheMarkdown()
+    {
+        using var dir = new TempDir();
+        var (store, job, _) = SavedWithMergedTable(dir);
+        var service = new ConvertService(new UnavailableEngine(EngineKind.Office, "not installed"));
+        string Markdown() => Assert.Single(Directory.GetFiles(dir.Path, "*.md", SearchOption.AllDirectories));
+        Task Resume(TableStyle? style = null)
+        {
+            var saved = store.LoadJob(job.JobId)!;
+            saved.Status = JobStatus.Interrupted; // a finished job cannot be resumed: as if the run had been stopped
+            store.SaveJob(saved);
+            return service.ResumeAsync(new ResumeRequest { OutputFolder = store.OutRoot, JobId = job.JobId, TableStyle = style });
+        }
+
+        await Resume(); // nothing is asked: the job as it was (the notePM style, nothing to write again)
+        Assert.Empty(Directory.GetFiles(dir.Path, "*.md", SearchOption.AllDirectories));
+        Assert.Equal(TableStyle.NotePm, store.LoadJob(job.JobId)!.Options.TableStyle);
+        Assert.Equal(TableStyle.NotePm, store.LoadDocument(job.JobId, "d1")!.TableStyle);
+
+        await Resume(TableStyle.Html);
+        Assert.Contains("<td rowspan=\"2\" colspan=\"2\">a</td>", File.ReadAllText(Markdown()));
+        Assert.Equal(TableStyle.Html, store.LoadJob(job.JobId)!.Options.TableStyle);
+        Assert.Equal(TableStyle.Html, store.LoadDocument(job.JobId, "d1")!.TableStyle);
+
+        await Resume(); // no choice: the last one stays
+        Assert.Contains("<table>", File.ReadAllText(Markdown()));
+        Assert.Equal(TableStyle.Html, store.LoadJob(job.JobId)!.Options.TableStyle);
+
+        await Resume(TableStyle.Pipe);
+        Assert.Contains("| a | a |" + (char)10 + "| a | a |", File.ReadAllText(Markdown()));
+        using (var record = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(Markdown())!, "conversion.json"))))
+        {
+            Assert.Equal("pipe", record.RootElement.GetProperty("conditions").GetProperty("tableStyle").GetString());
+        }
+
+        await Resume(TableStyle.NotePm); // back to the default: the text as every earlier version wrote it
+        Assert.Contains("| a | < |" + (char)10 + "| ^ | ^ |", File.ReadAllText(Markdown()));
+    }
+
+    // FR-200: the equations are written as the style says; a document read with the marks changes style without being read again, and one
+    // read before them says so.
+    [Fact]
+    public async Task Resume_WritesTheEquationsInTheStyleChosen_AndAnOldDocumentSaysItMustBeReadAgain()
+    {
+        using var dir = new TempDir();
+        var (store, job) = Saved(dir, DocumentKind.Docx);
+        var document = store.LoadDocument(job.JobId, "d1")!;
+        document.MarkdownLanguage = "en";
+        document.MathRead = true;
+        document.Pages = [new PageRecord { Index = 1, SourceLabel = "page 1" }];
+        document.Blocks =
+        [
+            new Block { Kind = BlockKind.Paragraph, PageIndex = 1,
+                Markdown = "cost " + MathText.Dollar("$5") + " " + MathText.Wrap("\\frac{a}{b}", "a/b", display: false) + " and "
+                    + MathText.Wrap(null, "x?y", display: false) },
+        ];
+        store.SaveDocument(job.JobId, document);
+        var service = new ConvertService(new Engine());
+        string Markdown() => File.ReadAllText(Assert.Single(Directory.GetFiles(dir.Path, "*.md", SearchOption.AllDirectories)));
+        Task Resume(MathStyle? style)
+        {
+            var saved = store.LoadJob(job.JobId)!;
+            saved.Status = JobStatus.Interrupted;
+            store.SaveJob(saved);
+            return service.ResumeAsync(new ResumeRequest { OutputFolder = store.OutRoot, JobId = job.JobId, MathStyle = style });
+        }
+
+        await Resume(MathStyle.Latex);
+        Assert.Contains("cost \\$5 $\\frac{a}{b}$ and x?y", Markdown());
+        Assert.Equal(MathStyle.Latex, store.LoadJob(job.JobId)!.Options.MathStyle);
+        Assert.Equal(MathStyle.Latex, store.LoadDocument(job.JobId, "d1")!.MathStyle);
+        Assert.Contains(store.LoadDocument(job.JobId, "d1")!.Warnings, w => w.Code == MarkdownRenderer.MathFallbackWarning);
+
+        await Resume(null); // no choice: the last one stays
+        Assert.Contains("$\\frac{a}{b}$", Markdown());
+
+        await Resume(MathStyle.Text); // back: what every earlier version wrote
+        Assert.Contains("cost $5 a/b and x?y", Markdown());
+        Assert.DoesNotContain(store.LoadDocument(job.JobId, "d1")!.Warnings, w => w.Code == MarkdownRenderer.MathFallbackWarning);
+
+        // a document read before the marks cannot be written as LaTeX: the text, and a warning that says why
+        var old = store.LoadDocument(job.JobId, "d1")!;
+        old.MathRead = false;
+        old.Blocks[0].Markdown = "cost $5 a/b";
+        store.SaveDocument(job.JobId, old);
+        await Resume(MathStyle.Latex);
+        Assert.Contains("cost $5 a/b", Markdown());
+        Assert.Contains(store.LoadDocument(job.JobId, "d1")!.Warnings, w => w.Code == MarkdownRenderer.MathNeedsReadWarning);
     }
 }
