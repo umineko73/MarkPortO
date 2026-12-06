@@ -285,6 +285,7 @@
   <sys:String x:Key="Preview_Stacked">縦並び</sys:String>
   <sys:String x:Key="Preview_Show">表示</sys:String>
   <sys:String x:Key="Preview_PaneImage">ページ画像</sys:String>
+  <sys:String x:Key="Preview_PaneImageAt">ページ画像({0}/{1})</sys:String>
   <sys:String x:Key="Preview_PaneText">抽出テキスト</sys:String>
   <sys:String x:Key="Preview_PaneVlm">VLMの結果</sys:String>
   <sys:String x:Key="Main_PreviewTip">ファイルを選ぶと押せます(変換でページができたあと)。</sys:String>

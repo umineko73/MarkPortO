@@ -298,6 +298,7 @@ public partial class PreviewWindow : Window
     {
         if (PageList.SelectedItem is not PreviewItem item)
         {
+            ImageHeader.Text = UiText.Get("Preview_PaneImage");
             PageImage.Source = null;
             NoImageText.Visibility = Visibility.Visible;
             TextPane.Show(string.Empty, string.Empty, false);
@@ -307,6 +308,7 @@ public partial class PreviewWindow : Window
 
         var page = item.Page;
         ShowImage(page.ImagePath);
+        ImageHeader.Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, UiText.Get("Preview_PaneImageAt"), page.Index, PageList.Items.Count);
 
         var folder = _item.Source?.OutputFolder ?? string.Empty;
         var rendered = RenderedRadio.IsChecked == true;
