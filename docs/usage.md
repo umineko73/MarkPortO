@@ -57,15 +57,15 @@ For one file, a **page range** (like `3-5,8`) limits the pages that Step3 reads.
   - "Make the folder" (the default): a folder of its name is made in the output folder.
   - "Contents only": its files and sub-folders go straight into the output folder.
   - Names that clash are numbered, like `name (2)`. Files added one by one always go straight into the output folder.
-- **A file for each sheet** (`--excel-per-sheet on`): one `<book>_<sheet>.md` for each sheet, and no `<book>.md`.
+- **A file for each sheet** (`--excel-per-sheet on`): one `<sheet>.md` for each sheet, and no `<book>.md`.
   - The page images and pictures are shared; the page numbers run through the whole book.
   - The separate VLM file and the chunks for RAG are split by sheet too.
   - Not for an xlsx that an external command converts.
 
 ```text
 out/report/              # with "A file for each sheet"
-├── report_Sales.md
-├── report_Costs.md
+├── Sales.md
+├── Costs.md
 └── images/              # page-001.png (Sales), page-002.png (Costs) ...
 ```
 

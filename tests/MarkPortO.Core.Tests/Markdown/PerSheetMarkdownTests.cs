@@ -59,11 +59,11 @@ public class PerSheetMarkdownTests
     }
 
     [Fact]
-    public void EachSheetGetsAFile_NamedAfterTheBookAndTheSheet_AndTwoSheetsOfTheSameFileNameAreNumbered()
+    public void EachSheetGetsAFile_NamedAfterTheSheet_AndTwoSheetsOfTheSameFileNameAreNumbered()
     {
         var sheets = MarkdownRenderer.SheetOutputs(Book(@"D:\out\報告書"));
 
-        Assert.Equal(["報告書_売上", "報告書_費用", "報告書_売上 (2)"], sheets.Select(s => s.BaseName));
+        Assert.Equal(["売上", "費用", "売上 (2)"], sheets.Select(s => s.BaseName));
         Assert.Equal([1, 2], sheets[0].Pages.Order());
         Assert.Equal([3], sheets[1].Pages);
         Assert.Equal("売上.", sheets[2].Sheet); // a name with a dot at the end gives the same file name (Windows drops it)
@@ -79,22 +79,22 @@ public class PerSheetMarkdownTests
 
         Assert.False(File.Exists(dir.Combine("報告書.md")));
         Assert.False(File.Exists(dir.Combine("報告書_chunks.jsonl")));
-        var sales = File.ReadAllText(dir.Combine("報告書_売上.md"));
+        var sales = File.ReadAllText(dir.Combine("売上.md"));
         Assert.StartsWith("# 報告書.xlsx - 売上\n", sales, StringComparison.Ordinal);
         Assert.Contains("<!-- page: 1 -->", sales, StringComparison.Ordinal);
         Assert.Contains("<!-- page: 2 -->", sales, StringComparison.Ordinal); // the page numbers of the book
         Assert.Contains("<!-- page-image: images/page-002.png -->", sales, StringComparison.Ordinal);
         Assert.DoesNotContain("<!-- page: 3 -->", sales, StringComparison.Ordinal);
         Assert.DoesNotContain("紙", sales, StringComparison.Ordinal);
-        var costs = File.ReadAllText(dir.Combine("報告書_費用.md"));
+        var costs = File.ReadAllText(dir.Combine("費用.md"));
         Assert.Contains("<!-- page: 3 -->", costs, StringComparison.Ordinal);
         Assert.DoesNotContain("<!-- page: 1 -->", costs, StringComparison.Ordinal);
-        Assert.Equal(["報告書_売上", "報告書_費用", "報告書_売上 (2)"], doc.SheetFiles);
+        Assert.Equal(["売上", "費用", "売上 (2)"], doc.SheetFiles);
 
         // The chunks of a sheet are of its file and its pages.
-        var line = Assert.Single(File.ReadAllLines(dir.Combine("報告書_費用_chunks.jsonl")));
+        var line = Assert.Single(File.ReadAllLines(dir.Combine("費用_chunks.jsonl")));
         using var chunk = JsonDocument.Parse(line);
-        Assert.Equal("報告書_費用.md", chunk.RootElement.GetProperty("markdown").GetString());
+        Assert.Equal("費用.md", chunk.RootElement.GetProperty("markdown").GetString());
         Assert.Equal(3, chunk.RootElement.GetProperty("pages")[0].GetInt32());
     }
 
@@ -103,15 +103,15 @@ public class PerSheetMarkdownTests
     {
         using var dir = new TempDir();
         var doc = Book(dir.Path);
-        Directory.CreateDirectory(dir.Combine("報告書_売上_chunks.jsonl")); // the first sheet's file cannot be written: a folder is in its place
+        Directory.CreateDirectory(dir.Combine("売上_chunks.jsonl")); // the first sheet's file cannot be written: a folder is in its place
 
         MarkdownRenderer.Write(doc);
 
-        Assert.True(File.Exists(dir.Combine("報告書_費用_chunks.jsonl"))); // the sheets after it are written
+        Assert.True(File.Exists(dir.Combine("費用_chunks.jsonl"))); // the sheets after it are written
         Assert.Single(doc.Warnings, w => w.Code == ChunksWriter.FailedWarning);
 
         // Written again when it can be: the warning of the run before goes.
-        Directory.Delete(dir.Combine("報告書_売上_chunks.jsonl"));
+        Directory.Delete(dir.Combine("売上_chunks.jsonl"));
         MarkdownRenderer.Write(doc);
         Assert.DoesNotContain(doc.Warnings, w => w.Code == ChunksWriter.FailedWarning);
     }
@@ -122,23 +122,39 @@ public class PerSheetMarkdownTests
         using var dir = new TempDir();
         var doc = Book(dir.Path);
         MarkdownRenderer.Write(doc);
-        File.WriteAllText(dir.Combine("報告書_メモ.md"), "the user's own file");
+        File.WriteAllText(dir.Combine("メモ.md"), "the user's own file");
 
         doc.ExcelPerSheet = false;
         MarkdownRenderer.Write(doc);
 
         Assert.True(File.Exists(dir.Combine("報告書.md")));
         Assert.True(File.Exists(dir.Combine("報告書_chunks.jsonl")));
-        Assert.False(File.Exists(dir.Combine("報告書_売上.md")));
-        Assert.False(File.Exists(dir.Combine("報告書_売上_chunks.jsonl")));
-        Assert.True(File.Exists(dir.Combine("報告書_メモ.md")));
+        Assert.False(File.Exists(dir.Combine("売上.md")));
+        Assert.False(File.Exists(dir.Combine("売上_chunks.jsonl")));
+        Assert.True(File.Exists(dir.Combine("メモ.md")));
         Assert.Null(doc.SheetFiles);
 
         doc.ExcelPerSheet = true;
         MarkdownRenderer.Write(doc);
         Assert.False(File.Exists(dir.Combine("報告書.md")));
         Assert.False(File.Exists(dir.Combine("報告書_chunks.jsonl")));
-        Assert.True(File.Exists(dir.Combine("報告書_売上.md")));
+        Assert.True(File.Exists(dir.Combine("売上.md")));
+    }
+
+    [Fact]
+    public void TheFilesOfAnOlderVersion_NamedAfterTheBookAndTheSheet_GoWhenTheSheetsAreWrittenAgain()
+    {
+        using var dir = new TempDir();
+        var doc = Book(dir.Path);
+        File.WriteAllText(dir.Combine("報告書_売上.md"), "old");
+        File.WriteAllText(dir.Combine("報告書_売上_chunks.jsonl"), "old");
+        doc.SheetFiles = ["報告書_売上"];
+
+        MarkdownRenderer.Write(doc);
+
+        Assert.False(File.Exists(dir.Combine("報告書_売上.md")));
+        Assert.False(File.Exists(dir.Combine("報告書_売上_chunks.jsonl")));
+        Assert.True(File.Exists(dir.Combine("売上.md")));
     }
 
     [Fact]
@@ -157,10 +173,10 @@ public class PerSheetMarkdownTests
 
         MarkdownRenderer.Write(doc);
 
-        var vlm = File.ReadAllText(dir.Combine("報告書_費用_vlm.md"));
+        var vlm = File.ReadAllText(dir.Combine("費用_vlm.md"));
         Assert.Contains("VLM のページ 3", vlm, StringComparison.Ordinal);
         Assert.DoesNotContain("VLM のページ 1", vlm, StringComparison.Ordinal);
-        Assert.Contains("報告書_費用.md", vlm, StringComparison.Ordinal); // it says where the text is
+        Assert.Contains("費用.md", vlm, StringComparison.Ordinal); // it says where the text is
         Assert.False(File.Exists(dir.Combine("報告書_vlm.md")));
     }
 
@@ -186,8 +202,8 @@ public class PerSheetMarkdownTests
 
         MarkdownRenderer.Write(doc);
 
-        Assert.StartsWith("# 報告書.xlsx - 費用\n", File.ReadAllText(dir.Combine("報告書_費用.md")), StringComparison.Ordinal);
-        using var chunk = JsonDocument.Parse(Assert.Single(File.ReadAllLines(dir.Combine("報告書_費用_chunks.jsonl"))));
+        Assert.StartsWith("# 報告書.xlsx - 費用\n", File.ReadAllText(dir.Combine("費用.md")), StringComparison.Ordinal);
+        using var chunk = JsonDocument.Parse(Assert.Single(File.ReadAllLines(dir.Combine("費用_chunks.jsonl"))));
         Assert.Equal(["費用"], chunk.RootElement.GetProperty("headings").EnumerateArray().Select(e => e.GetString()));
         Assert.Equal("  費用  ", chunk.RootElement.GetProperty("sheet").GetString());
     }
@@ -215,8 +231,8 @@ public class PerSheetMarkdownTests
 
         using var result = JsonDocument.Parse(json);
         var entry = result.RootElement.GetProperty("documents")[0];
-        Assert.Equal("報告書_売上.md", entry.GetProperty("markdown").GetString());
-        Assert.Equal(["報告書_売上.md", "報告書_費用.md", "報告書_売上 (2).md"], entry.GetProperty("markdownFiles").EnumerateArray().Select(e => e.GetString()));
-        Assert.Equal("報告書_売上_chunks.jsonl", entry.GetProperty("chunks").GetString());
+        Assert.Equal("売上.md", entry.GetProperty("markdown").GetString());
+        Assert.Equal(["売上.md", "費用.md", "売上 (2).md"], entry.GetProperty("markdownFiles").EnumerateArray().Select(e => e.GetString()));
+        Assert.Equal("売上_chunks.jsonl", entry.GetProperty("chunks").GetString());
     }
 }

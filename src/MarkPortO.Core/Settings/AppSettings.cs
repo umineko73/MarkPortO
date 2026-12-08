@@ -440,7 +440,7 @@ public sealed class OutputSettings
     /// output folder.</summary>
     public FolderLayout FolderLayout { get; set; }
 
-    /// <summary>An xlsx is written as one Markdown for each sheet, <c>&lt;book&gt;_&lt;sheet&gt;.md</c>, in the folder of the book
+    /// <summary>An xlsx is written as one Markdown for each sheet, <c>&lt;sheet&gt;.md</c>, in the folder of the book
     /// (FR-153).</summary>
     public bool ExcelPerSheet { get; set; }
 

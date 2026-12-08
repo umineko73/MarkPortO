@@ -45,7 +45,7 @@ public static partial class MarkdownRenderer
 
     /// <summary>One file of a sheet of an xlsx written sheet by sheet (FR-153).</summary>
     /// <param name="Sheet">The name of the sheet.</param>
-    /// <param name="BaseName">The name of its files without extension: <c>&lt;book&gt;_&lt;sheet&gt;</c>, numbered when two sheets give the
+    /// <param name="BaseName">The name of its files without extension: <c>&lt;sheet&gt;</c>, numbered when two sheets give the
     /// same name.</param>
     /// <param name="Pages">The pages of the sheet (its parts and the pages it runs over).</param>
     public sealed record SheetOutput(string Sheet, string BaseName, IReadOnlySet<int> Pages);
@@ -63,7 +63,6 @@ public static partial class MarkdownRenderer
             return [];
         }
 
-        var book = Jobs.OutputNamer.Sanitize(Path.GetFileNameWithoutExtension(document.SourcePath));
         var groups = new List<(string Sheet, HashSet<int> Pages)>();
         foreach (var page in document.Pages.OrderBy(p => p.Index))
         {
@@ -81,7 +80,8 @@ public static partial class MarkdownRenderer
         var result = new List<SheetOutput>();
         foreach (var (sheet, pages) in groups)
         {
-            var baseName = book + "_" + Jobs.OutputNamer.Sanitize(sheet.Length > 0 ? sheet : "Sheet");
+            // The name of the sheet alone: the folder of the book already says which book it is.
+            var baseName = Jobs.OutputNamer.Sanitize(sheet.Length > 0 ? sheet : "Sheet");
             var name = baseName;
             for (var n = 2; !used.Add(name); n++)
             {

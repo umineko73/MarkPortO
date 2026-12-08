@@ -53,7 +53,7 @@ public class PastRecordsTests
         Assert.Equal(JobStatus.Completed, report.Job.Status);
         Assert.Empty(PreviousRunFinder.Resumable(out1)); // nothing to resume without the state
         var book = records.Single(r => r.Document.Kind == DocumentKind.Xlsx);
-        Assert.Equal(["売上_東", "売上_西"], book.Document.SheetFiles);
+        Assert.Equal(["東", "西"], book.Document.SheetFiles);
         Assert.Equal(["東", "西"], book.Document.Pages.Select(p => p.Sheet?.Name).Distinct());
     }
 

@@ -68,7 +68,7 @@ public class ConversionRecordConvertTests
         Assert.Single(Directory.GetFiles(document.OutputFolder, ConversionRecord.FileName));
         using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(document.OutputFolder, ConversionRecord.FileName)));
         var files = json.RootElement.GetProperty("files");
-        Assert.Equal(["売上_東.md", "売上_西.md"], files.GetProperty("markdown").EnumerateArray().Select(e => e.GetString()));
+        Assert.Equal(["東.md", "西.md"], files.GetProperty("markdown").EnumerateArray().Select(e => e.GetString()));
         var sheets = files.GetProperty("sheets").EnumerateArray().ToList();
         Assert.Equal(["東", "西"], sheets.Select(s => s.GetProperty("sheet").GetString()));
         Assert.All(sheets, s => Assert.NotEmpty(s.GetProperty("pages").EnumerateArray()));

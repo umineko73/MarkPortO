@@ -244,10 +244,17 @@ public static class PastOutputs
 
         // The pages are known by their images; the sheets of a book written per sheet, by the record (contracts/conversion-json.md).
         var sheetOf = new Dictionary<int, string>();
+        var sheetFiles = new List<string>();
         if (files.TryGetProperty("sheets", out var sheets) && sheets.ValueKind == JsonValueKind.Array)
         {
             foreach (var sheet in sheets.EnumerateArray())
             {
+                // The names the files were written with: a record of an older version has the name of the book before that of the sheet.
+                if (Text(sheet, "markdown") is { } markdown && markdown.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+                {
+                    sheetFiles.Add(markdown[..^".md".Length]);
+                }
+
                 foreach (var page in sheet.GetProperty("pages").EnumerateArray())
                 {
                     sheetOf[page.GetInt32()] = Text(sheet, "sheet") ?? string.Empty;
@@ -275,7 +282,7 @@ public static class PastOutputs
 
         if (document.ExcelPerSheet && sheetOf.Count > 0)
         {
-            document.SheetFiles = [.. Markdown.MarkdownRenderer.SheetOutputs(document).Select(o => o.BaseName)];
+            document.SheetFiles = sheetFiles.Count > 0 ? sheetFiles : [.. Markdown.MarkdownRenderer.SheetOutputs(document).Select(o => o.BaseName)];
         }
 
         return new PastDocument(job, document, FolderFound: true, FromRecordOnly: true);

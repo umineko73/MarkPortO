@@ -175,7 +175,7 @@ public static class CliApp
         };
         var excelPerSheet = new Option<string?>("--excel-per-sheet")
         {
-            Description = "on or off: write an xlsx as one Markdown for each sheet, <book>_<sheet>.md, in the folder of the book; "
+            Description = "on or off: write an xlsx as one Markdown for each sheet, <sheet>.md, in the folder of the book; "
                 + "the page images are shared (default: the settings file, off). Not for an xlsx of an extractor."
         };
         var tableStyle = new Option<string?>("--table-style")
