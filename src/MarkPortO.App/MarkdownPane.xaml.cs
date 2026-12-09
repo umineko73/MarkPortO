@@ -30,6 +30,7 @@ public partial class MarkdownPane : UserControl
     private double _zoom = 0.7;
     private bool _navigating;
     private long _renderVersion;
+    private ulong _pageNavigationId;
 
     // What is shown now. A refresh that brings the same text does nothing; one that brings other text for the same page (its result came
     // in)
@@ -170,6 +171,14 @@ public partial class MarkdownPane : UserControl
                         }
 
                         break;
+                    // A turn of the wheel over the page before, while the new one loads, does not change the page now chosen; it is
+                    // still a turn of the wheel, so that a wheel that goes on does not step again when the page has loaded.
+                    case "fit-next" or "fit-previous" when _navigating:
+                        WheelGesture.StepsWhenFits();
+                        break;
+                    case "wheel-next" or "wheel-previous" when _navigating:
+                        WheelGesture.StartsAtEnd();
+                        break;
                     case "fit-next" when WheelGesture.StepsWhenFits():
                         PageStepRequested?.Invoke(1);
                         break;
@@ -190,7 +199,10 @@ public partial class MarkdownPane : UserControl
                 if (!(args.Uri.StartsWith("data:", StringComparison.Ordinal) || args.Uri.StartsWith("about:", StringComparison.Ordinal)))
                 {
                     args.Cancel = true;
+                    return;
                 }
+
+                _pageNavigationId = args.NavigationId; // the page of the program, the only one let through
             };
             Web.CoreWebView2.NewWindowRequested += (_, args) => args.Handled = true;
             // The library of the diagrams is in the folder of the program; the pages may load that one file (see MarkdownHtml).
@@ -215,14 +227,20 @@ public partial class MarkdownPane : UserControl
             };
             Web.NavigationCompleted += (_, navigation) =>
             {
+                if (!navigation.IsSuccess && navigation.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled && _navigating
+                    && navigation.NavigationId == _pageNavigationId)
+                {
+                    // The page could not be drawn (a page cancelled by the next one is not this): its text is shown as written.
+                    ShowRawAfterFailure();
+                    return;
+                }
+
                 if (!navigation.IsSuccess || !_shownRendered ||
                     Web.CoreWebView2.DocumentTitle != _renderVersion.ToString(System.Globalization.CultureInfo.InvariantCulture))
                 {
                     return;
                 }
 
-                Web.Visibility = Visibility.Visible;
-                RawBox.Visibility = Visibility.Collapsed;
                 _navigating = false;
                 if (Math.Abs(Web.ZoomFactor - _zoom) > 0.001)
                 {
@@ -305,10 +323,29 @@ public partial class MarkdownPane : UserControl
         _navigating = true;
         _restoreScroll = samePage;
         var title = (++_renderVersion).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        Web.Visibility = Visibility.Hidden;
+        // The WebView2 stays shown while it loads the new page: it shows the page before until then. Hiding it for each page and
+        // showing it again when the page has loaded left it undrawn now and then, when the pages were changed quickly, until the
+        // size of the pane changed.
+        try
+        {
+            Web.NavigateToString(MarkdownHtml.Render(markdown, zoom: _zoom)
+                .Replace("<head>", "<head><title>" + title + "</title>", StringComparison.Ordinal));
+        }
+        catch (ArgumentException)
+        {
+            // The page is too large for WebView2 (2 MB): its text is shown as written.
+            ShowRawAfterFailure();
+        }
+    }
+
+    /// <summary>The page now chosen could not be drawn: its text is shown as written, and the next call draws it again.</summary>
+    private void ShowRawAfterFailure()
+    {
+        _navigating = false;
+        _restoreScroll = false;
+        _shownMarkdown = null;
         RawBox.Visibility = Visibility.Visible;
-        Web.NavigateToString(MarkdownHtml.Render(markdown, zoom: _zoom)
-            .Replace("<head>", "<head><title>" + title + "</title>", StringComparison.Ordinal));
+        Web.Visibility = Visibility.Collapsed;
     }
 
     public void Release() => Web.Dispose();
