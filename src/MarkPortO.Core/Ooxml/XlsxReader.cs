@@ -110,7 +110,10 @@ public sealed class SheetContent
 
     public bool Hidden { get; init; }
 
-    /// <summary>1-based first and last column and row of the used range (cells with a value or a format).</summary>
+    /// <summary>
+    /// 1-based first and last column and row of the used range: the cells with a value or a format, and the cells that the printed
+    /// pictures, shapes and charts lie on (Excel prints them too).
+    /// </summary>
     public int FirstColumn { get; init; }
 
     public int LastColumn { get; init; }
@@ -118,6 +121,12 @@ public sealed class SheetContent
     public int FirstRow { get; init; }
 
     public int LastRow { get; init; }
+
+    /// <summary>
+    /// The rows and columns (0-based, in <see cref="Rows"/>) of the cells with a value or a format, without those that only the drawing
+    /// adds: the table of a sheet without tables of its own is written for them alone. Null when they are all of the used range.
+    /// </summary>
+    public (int FirstRow, int LastRow, int From, int To)? CellArea { get; init; }
 
     /// <summary>Cell texts of the used range: <c>Rows[r][c]</c> is row <c>FirstRow + r</c>, column <c>FirstColumn + c</c>.</summary>
     public required string[][] Rows { get; init; }
@@ -340,7 +349,14 @@ public sealed class SheetContent
         }
         else
         {
-            AddTable(0, Rows.Length - 1, fromIndex, toIndex, HasHeaderRow, skipEmptyRows: false, heading: null);
+            // The empty rows and columns that only a picture or a shape adds are not part of the table.
+            var (firstRow, lastRow, from, to) = CellArea ?? (0, Rows.Length - 1, 0, ColumnCount - 1);
+            from = Math.Max(fromIndex, from);
+            to = Math.Min(toIndex, to);
+            if (from <= to)
+            {
+                AddTable(firstRow, lastRow, from, to, HasHeaderRow, skipEmptyRows: false, heading: null);
+            }
         }
 
         IndentParagraphs(parts, paragraphs);
@@ -1225,6 +1241,18 @@ public static partial class XlsxReader
             }
         }
 
+        // A picture, a shape or a chart outside the cells is printed by Excel too: it extends the used range, so that the page image shows
+        // it (a sheet whose cells are all empty stays empty).
+        var (cellMinRow, cellMaxRow, cellMinColumn, cellMaxColumn) = (minRow, maxRow, minColumn, maxColumn);
+        if (maxRow > 0)
+        {
+            foreach (var (fromRow, fromColumn, toRow, toColumn) in DrawingCells(part))
+            {
+                Extend(fromRow, fromColumn);
+                Extend(toRow, toColumn);
+            }
+        }
+
         if (maxRow == 0)
         {
             return new SheetContent
@@ -1263,7 +1291,7 @@ public static partial class XlsxReader
             tablePart.Table is { } definition
             && definition.HeaderRowCount?.Value != 0
             && definition.Reference?.Value?.Split(':') is { Length: 2 } corners
-            && ExcelColumn.ParseReference(corners[0]).Row == minRow);
+            && ExcelColumn.ParseReference(corners[0]).Row == cellMinRow);
 
         var columnWidths = ColumnWidths(worksheet, minColumn, maxColumn);
         var rowHeights = RowHeights(worksheet, minRow, maxRow);
@@ -1313,6 +1341,8 @@ public static partial class XlsxReader
             HiddenRows = HiddenRowSet(worksheet, minRow, maxRow),
             HiddenColumns = HiddenColumnSet(worksheet, minColumn, maxColumn),
             HasHeaderRow = hasHeaderRow,
+            CellArea = (minRow, maxRow, minColumn, maxColumn) == (cellMinRow, cellMaxRow, cellMinColumn, cellMaxColumn) ? null
+                : (cellMinRow - minRow, cellMaxRow - minRow, cellMinColumn - minColumn, cellMaxColumn - minColumn),
             ColumnWidthsPoints = columnWidths,
         };
     }
@@ -1488,6 +1518,51 @@ public static partial class XlsxReader
     /// fill of a shape. The cell is the one that the top-left corner is fixed to (the top-left cell for an absolute place), kept inside the
     /// used range.
     /// </summary>
+    /// <summary>
+    /// The cells (1-based, first and last) that the printed objects of the drawing of a sheet lie on: those anchored to two cells, and
+    /// the top-left cell of those anchored to one. A hidden object and one that is not printed with the sheet are left out.
+    /// </summary>
+    private static IEnumerable<(int FromRow, int FromColumn, int ToRow, int ToColumn)> DrawingCells(WorksheetPart part)
+    {
+        if (part.DrawingsPart is not { WorksheetDrawing: { } drawing })
+        {
+            yield break;
+        }
+
+        static int Number(DocumentFormat.OpenXml.OpenXmlElement? element) =>
+            int.TryParse(element?.InnerText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? Math.Max(0, value) : 0;
+
+        foreach (var anchor in drawing.ChildElements)
+        {
+            var from = anchor switch
+            {
+                Xdr.TwoCellAnchor two => two.FromMarker,
+                Xdr.OneCellAnchor one => one.FromMarker,
+                _ => null,
+            };
+            var shown = anchor.ChildElements.Any(e => e.LocalName is "sp" or "pic" or "grpSp" or "graphicFrame" or "cxnSp"
+                && !HiddenObjects.IsHidden(e));
+            var printed = anchor.ChildElements.FirstOrDefault(e => e.LocalName == "clientData")?.GetAttributes()
+                .FirstOrDefault(a => a.LocalName == "fPrintsWithSheet").Value is not ("0" or "false");
+            if (from is null || !shown || !printed || HiddenObjects.IsHidden(anchor))
+            {
+                continue;
+            }
+
+            // The marker counts from 0; the rows and columns of the sheet from 1.
+            int fromRow = Number(from.RowId) + 1, fromColumn = Number(from.ColumnId) + 1;
+            int toRow = fromRow, toColumn = fromColumn;
+            if (anchor is Xdr.TwoCellAnchor { ToMarker: { } to })
+            {
+                // The object ends in the cell of the marker, or at its left (top) edge when the offset is 0.
+                toRow = Math.Max(fromRow, Number(to.RowId) + (Number(to.RowOffset) > 0 ? 1 : 0));
+                toColumn = Math.Max(fromColumn, Number(to.ColumnId) + (Number(to.ColumnOffset) > 0 ? 1 : 0));
+            }
+
+            yield return (fromRow, fromColumn, Math.Min(toRow, 1048576), Math.Min(toColumn, 16384));
+        }
+    }
+
     private static List<SheetPicture> ReadPictures(WorksheetPart part, int minRow, int maxRow, int minColumn,
         int maxColumn, PictureCollector pictures)
     {

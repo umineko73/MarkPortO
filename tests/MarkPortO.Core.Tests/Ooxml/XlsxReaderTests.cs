@@ -22,6 +22,35 @@ namespace MarkPortO.Core.Tests.Ooxml;
 public class XlsxReaderTests
 {
     [Fact]
+    public void Read_AShapeOutsideTheCells_ExtendsTheUsedRange_SoThatItIsPrinted()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("f.xlsx");
+        // The cells are A1:B2; a shape lies above and right of them, from B1 to the top left of G9 (so up to F8).
+        XlsxFactory.Create(path, new SheetSpec("Data", [["a", "b"], ["c", "d"]],
+            Shapes: [new CellShapeSpec("rect", 1, 0, 6, 8)]));
+
+        var sheet = XlsxReader.Read(path, false).Single();
+
+        Assert.Equal((1, 8, 1, 6), (sheet.FirstRow, sheet.LastRow, sheet.FirstColumn, sheet.LastColumn));
+        Assert.Equal(["a", "b", "", "", "", ""], sheet.Rows[0]);
+        // The empty rows and columns of the shape are not in the table.
+        Assert.Equal(["|  |  |", "|---|---|", "| a | b |", "| c | d |"], sheet.ToMarkdown().Split('\n').Where(l => l.StartsWith('|')));
+    }
+
+    [Fact]
+    public void Read_AShapeOnASheetWithoutCells_LeavesItEmpty()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("f.xlsx");
+        XlsxFactory.Create(path, new SheetSpec("Data", [], Shapes: [new CellShapeSpec("rect", 1, 0, 6, 8)]));
+
+        var sheet = XlsxReader.Read(path, false).Single();
+
+        Assert.Empty(sheet.Rows);
+    }
+
+    [Fact]
     public void Read_Numbers_AreWrittenAsTheCellsShowThem()
     {
         using var dir = new TempDir();

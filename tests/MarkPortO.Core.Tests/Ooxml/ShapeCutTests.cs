@@ -56,7 +56,8 @@ public class ShapeCutTests
         var shape = Assert.Single(sheet.Shapes);
         Assert.Equal(4 * sheet.ShapeColumnWidthsPoints[0], shape.Width, 6);
         Assert.Equal(5 * sheet.RowHeightsPoints[0], shape.Height, 6);
-        Assert.Single(sheet.Rows); // the drawing dimensions do not extend the text's used range
+        Assert.Equal(5, sheet.Rows.Length); // the shape is printed, so it extends the used range
+        Assert.Equal(["|  |", "|---|", "| a |"], sheet.ToMarkdown().Split('\n').Where(l => l.StartsWith('|'))); // but not the table
     }
 
     [Theory]
