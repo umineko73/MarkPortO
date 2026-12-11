@@ -124,7 +124,7 @@ public sealed class SheetContent
 
     /// <summary>
     /// The rows and columns (0-based, in <see cref="Rows"/>) of the cells with a value or a format, without those that only the drawing
-    /// adds: the table of a sheet without tables of its own is written for them alone. Null when they are all of the used range.
+    /// or a text spilling over the empty cells adds: the tables are written within them. Null when they are all of the used range.
     /// </summary>
     public (int FirstRow, int LastRow, int From, int To)? CellArea { get; init; }
 
@@ -228,6 +228,17 @@ public sealed class SheetContent
         // One table of the sheet, as one piece for each page that its rows are on.
         void AddTable(int firstRow, int lastRow, int from, int to, bool hasHeader, bool skipEmptyRows, string? heading)
         {
+            // The empty rows and columns that only a picture, a shape or a text spilling over them adds are not part of a table.
+            if (CellArea is { } area)
+            {
+                (firstRow, lastRow) = (Math.Max(firstRow, area.FirstRow), Math.Min(lastRow, area.LastRow));
+                (from, to) = (Math.Max(from, area.From), Math.Min(to, area.To));
+                if (firstRow > lastRow || from > to)
+                {
+                    return;
+                }
+            }
+
             hasHeader = hasHeader || HasFormattedHeader(firstRow, lastRow, from, to);
             var groups = new List<(int First, int Last, int Page)>();
             var previous = 0;
@@ -349,14 +360,7 @@ public sealed class SheetContent
         }
         else
         {
-            // The empty rows and columns that only a picture or a shape adds are not part of the table.
-            var (firstRow, lastRow, from, to) = CellArea ?? (0, Rows.Length - 1, 0, ColumnCount - 1);
-            from = Math.Max(fromIndex, from);
-            to = Math.Min(toIndex, to);
-            if (from <= to)
-            {
-                AddTable(firstRow, lastRow, from, to, HasHeaderRow, skipEmptyRows: false, heading: null);
-            }
+            AddTable(0, Rows.Length - 1, fromIndex, toIndex, HasHeaderRow, skipEmptyRows: false, heading: null);
         }
 
         IndentParagraphs(parts, paragraphs);
@@ -1080,6 +1084,8 @@ public static partial class XlsxReader
             var borderedStyles = ReadBorderedStyles(workbookPart);
             var (filledStyles, boldStyles) = ReadHeaderStyles(workbookPart);
             var indentedStyles = ReadIndentedStyles(workbookPart);
+            var spillingStyles = ReadSpillingStyles(workbookPart);
+            var textDigitWidth = DigitWidthOf(workbookPart);
             var dateStyles = ReadDateStyles(workbookPart);
             var numberFormats = ReadNumberFormats(workbookPart, dateStyles);
 
@@ -1100,7 +1106,7 @@ public static partial class XlsxReader
 
                 result.Add(ReadSheet(sheet.Name?.Value ?? "Sheet", hidden, worksheetPart, sharedStrings,
                     dateStyles, numberFormats, struckStyles, borderedStyles, indentedStyles, filledStyles,
-                    boldStyles, pictures, digitWidth));
+                    boldStyles, pictures, digitWidth, spillingStyles, textDigitWidth));
             }
 
             return result;
@@ -1139,10 +1145,13 @@ public static partial class XlsxReader
         IReadOnlySet<uint> filledStyles,
         IReadOnlySet<uint> boldStyles,
         PictureCollector? pictures,
-        double digitWidth)
+        double digitWidth,
+        IReadOnlyDictionary<uint, double>? spillingStyles = null,
+        double textDigitWidth = MaxDigitWidthPixels)
     {
         var worksheet = part.Worksheet ?? throw new InvalidDocumentException(Loc.T("The sheet '{0}' has no content.", name));
         var cells = new Dictionary<(int Row, int Column), string>();
+        var spilling = new List<(int Row, int Column, string Text, double FontSize)>();
         var bordered = new HashSet<(int Row, int Column)>();
         var filled = new HashSet<(int Row, int Column)>();
         var bold = new HashSet<(int Row, int Column)>();
@@ -1176,6 +1185,12 @@ public static partial class XlsxReader
             if (text.Length > 0)
             {
                 cells[(row, column)] = text;
+                if (cell.DataType?.Value is { } kind && (kind == CellValues.SharedString || kind == CellValues.InlineString
+                    || kind == CellValues.String)
+                    && spillingStyles is not null && spillingStyles.TryGetValue(cell.StyleIndex?.Value ?? 0, out var fontSize))
+                {
+                    spilling.Add((row, column, text, fontSize));
+                }
             }
 
             if (cell.StyleIndex?.Value is { } styleIndex && borderedStyles.Contains(styleIndex))
@@ -1246,6 +1261,11 @@ public static partial class XlsxReader
         var (cellMinRow, cellMaxRow, cellMinColumn, cellMaxColumn) = (minRow, maxRow, minColumn, maxColumn);
         if (maxRow > 0)
         {
+            foreach (var (row, column) in SpilledCells(worksheet, spilling, cells, textDigitWidth))
+            {
+                Extend(row, column);
+            }
+
             foreach (var (fromRow, fromColumn, toRow, toColumn) in DrawingCells(part))
             {
                 Extend(fromRow, fromColumn);
@@ -1518,6 +1538,103 @@ public static partial class XlsxReader
     /// fill of a shape. The cell is the one that the top-left corner is fixed to (the top-left cell for an absolute place), kept inside the
     /// used range.
     /// </summary>
+    /// <summary>
+    /// The last cell (1-based) that the text of each cell spills into on its right: Excel shows a text that is wider than its cell over
+    /// the empty cells beside it, and prints it so. The width of the text is worked out from its characters: a text about as wide as its
+    /// cell is taken to fit, and one that spills is given a little more room than it seems to need, so that it is not cut.
+    /// </summary>
+    private static IEnumerable<(int Row, int Column)> SpilledCells(Worksheet worksheet,
+        List<(int Row, int Column, string Text, double FontSize)> spilling, Dictionary<(int Row, int Column), string> cells, double digitWidth)
+    {
+        const int MostColumns = 256;
+        if (spilling.Count == 0)
+        {
+            yield break;
+        }
+
+        var hiddenRows = worksheet.Descendants<Row>().Where(r => r.Hidden?.Value == true && r.RowIndex?.Value is not null)
+            .Select(r => (int)r.RowIndex!.Value).ToHashSet();
+        var merged = new List<(int Row1, int Column1, int Row2, int Column2)>();
+        foreach (var merge in worksheet.Descendants<MergeCell>())
+        {
+            if (merge.Reference?.Value is { } range && range.Split(':') is { Length: 2 } ends)
+            {
+                var (c1, r1) = ExcelColumn.ParseReference(ends[0]);
+                var (c2, r2) = ExcelColumn.ParseReference(ends[1]);
+                merged.Add((r1, c1, r2, c2));
+            }
+        }
+
+        bool InMerge(int row, int column) => merged.Any(m => row >= m.Row1 && row <= m.Row2 && column >= m.Column1 && column <= m.Column2);
+        // The width of a character in ems: a full-width one is as wide as the size of the font, the others are about half of it.
+        static double Em(char ch) => (ch >= 0x2E80 && ch < 0xFF61) || ch >= 0xFFE0 || (ch >= 0x1100 && ch < 0x1200) ? 1.0
+            : ch is 'i' or 'l' or 'j' or 'I' or '.' or ',' or ':' or ';' or '\'' or '|' or '!' or ' ' ? 0.25
+            : ch is 'f' or 'r' or 't' or '-' or '(' or ')' or '[' or ']' ? 0.35
+            : char.IsUpper(ch) || char.IsDigit(ch) || ch is 'm' or 'w' ? 0.6 : 0.5;
+
+        foreach (var (row, column, text, fontSize) in spilling)
+        {
+            if (hiddenRows.Contains(row) || InMerge(row, column))
+            {
+                continue;
+            }
+
+            // The marks of the struck, bold and italic parts are not shown.
+            var shown = text.Replace("~~", string.Empty, StringComparison.Ordinal).Replace("**", string.Empty, StringComparison.Ordinal);
+            var width = shown.Where(ch => ch is not ('\r' or '\n')).Sum(Em) * fontSize;
+            var widths = ColumnWidths(worksheet, column, Math.Min(16384, column + MostColumns), digitWidth);
+            if (width * 0.9 <= widths[0])
+            {
+                continue; // about as wide as its cell: it may well fit
+            }
+
+            var needed = width * 1.1;
+            var room = widths[0];
+            var last = column;
+            while (room < needed && last + 1 - column < widths.Length
+                && !cells.ContainsKey((row, last + 1)) && !InMerge(row, last + 1))
+            {
+                last++;
+                room += widths[last - column];
+            }
+
+            if (last > column)
+            {
+                yield return (row, last);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The size of the font of the cell formats whose text spills into the empty cells on its right when it is too wide: aligned to the
+    /// left (or by its kind), not wrapped, not shrunk to fit.
+    /// </summary>
+    private static IReadOnlyDictionary<uint, double> ReadSpillingStyles(WorkbookPart workbookPart)
+    {
+        var result = new Dictionary<uint, double>();
+        var stylesheet = workbookPart.WorkbookStylesPart?.Stylesheet;
+        var fonts = stylesheet?.Fonts?.Elements<Font>().ToList() ?? [];
+        double SizeOf(uint fontId) => fontId < fonts.Count && fonts[(int)fontId].FontSize?.Val?.Value is { } size and > 0 ? size : 11;
+        var formats = stylesheet?.CellFormats?.Elements<CellFormat>().ToList() ?? [];
+        if (formats.Count == 0)
+        {
+            result[0] = SizeOf(0);
+        }
+
+        for (var i = 0; i < formats.Count; i++)
+        {
+            var alignment = formats[i].Alignment;
+            var horizontal = alignment?.Horizontal?.Value;
+            if ((horizontal is null || horizontal == HorizontalAlignmentValues.General || horizontal == HorizontalAlignmentValues.Left)
+                && alignment?.WrapText?.Value != true && alignment?.ShrinkToFit?.Value != true)
+            {
+                result[(uint)i] = SizeOf(formats[i].FontId?.Value ?? 0);
+            }
+        }
+
+        return result;
+    }
+
     /// <summary>
     /// The cells (1-based, first and last) that the printed objects of the drawing of a sheet lie on: those anchored to two cells, and
     /// the top-left cell of those anchored to one. A hidden object and one that is not printed with the sheet are left out.

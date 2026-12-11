@@ -39,6 +39,39 @@ public class XlsxReaderTests
     }
 
     [Fact]
+    public void Read_ALongTextThatSpillsIntoTheEmptyCellsOnItsRight_ExtendsTheUsedRange_ButNotTheTable()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("f.xlsx");
+        // 40 full-width characters of 11 points (about 480 points) in A2 spill over the empty cells of about 48 points each; the
+        // text of A3 stops at B3, which is not empty.
+        var text = new string('あ', 40);
+        XlsxFactory.Create(path, new SheetSpec("Data", [["title"], [text], [text, "x"]]));
+
+        var sheet = XlsxReader.Read(path, false).Single();
+
+        Assert.InRange(sheet.LastColumn, 10, 13);
+        Assert.Equal(1, sheet.CellArea?.To); // the table is A:B
+        Assert.Equal(["|  |  |", "|---|---|", "| title |  |", $"| {text} |  |", $"| {text} | x |"],
+            sheet.ToMarkdown().Split('\n').Where(l => l.StartsWith('|')));
+    }
+
+    [Fact]
+    public void Read_ALongTextInABorderedTable_SpillsIntoTheUsedRange_ButTheTableKeepsItsColumns()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("f.xlsx");
+        var text = new string('あ', 40);
+        XlsxFactory.Create(path, new SheetSpec("Data", [["title"], [text], [], ["note"]], BorderedRanges: ["A1:A2"]));
+
+        var sheet = XlsxReader.Read(path, false).Single();
+
+        Assert.True(sheet.LastColumn > 5);
+        Assert.Contains($"| {text} |\n", sheet.ToMarkdown());
+        Assert.DoesNotContain($"| {text} |  |", sheet.ToMarkdown());
+    }
+
+    [Fact]
     public void Read_AShapeOnASheetWithoutCells_LeavesItEmpty()
     {
         using var dir = new TempDir();
