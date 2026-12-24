@@ -137,6 +137,22 @@ public sealed class Step3Governor
         }
     }
 
+    /// <summary>Clear a document-specific repeated failure so the next document can be attempted.</summary>
+    public bool FinishDocument()
+    {
+        lock (_gate)
+        {
+            var failed = Stop == Step3Stop.RepeatedFailures;
+            if (failed)
+            {
+                Stop = Step3Stop.None;
+            }
+
+            _failuresInARow = 0;
+            return failed;
+        }
+    }
+
     /// <summary>The sentence that tells the user why the job stopped; <c>null</c> when it did not.</summary>
     public string? Reason
     {

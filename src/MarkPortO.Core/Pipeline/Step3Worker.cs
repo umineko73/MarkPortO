@@ -26,7 +26,8 @@ namespace MarkPortO.Core.Pipeline;
 /// Step 3: read every page image with the VLM and add the text to the Markdown, page by page. A page that fails is
 /// recorded and the others go on (FR-029). The state is saved after each page, so a resume continues with the next one.
 /// Several pages may be read at the same time (FR-044); the governor of the job stops the reading when a limit is reached
-/// or the same failure repeats (FR-049, FR-057), and the pages not yet read stay pending for a resume.
+/// or the same failure repeats (FR-049, FR-057). Repeated failures stop only the current document;
+/// pages not yet read stay pending for a resume.
 /// </summary>
 public sealed class Step3Worker : IPipelineStep<DocumentWork>
 {
@@ -111,7 +112,8 @@ public sealed class Step3Worker : IPipelineStep<DocumentWork>
             }
 
             var unfinished = document.Pages.Any(p => p.ReadsInStep3 && p.Step3 is PageStep3Status.Pending or PageStep3Status.Running);
-            document.Step3 = unfinished ? StepStatus.Interrupted : StepStatus.Done;
+            var failedDocument = governor.FinishDocument();
+            document.Step3 = failedDocument ? StepStatus.Failed : unfinished ? StepStatus.Interrupted : StepStatus.Done;
             if (!unfinished)
             {
                 document.RereadTotal = 0; // an interrupted reading again goes on counting from where it was when it is resumed

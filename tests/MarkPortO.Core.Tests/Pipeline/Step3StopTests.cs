@@ -289,10 +289,16 @@ public class Step3StopTests
         await new Step3Worker().ProcessAsync(new DocumentWork(document, context), CancellationToken.None);
 
         Assert.Equal(3, reader.Calls);
-        Assert.Equal(Step3Stop.RepeatedFailures, governor.Stop);
-        Assert.Equal(StepStatus.Interrupted, document.Step3);
+        Assert.Equal(Step3Stop.None, governor.Stop);
+        Assert.Equal(StepStatus.Failed, document.Step3);
         Assert.All(document.Pages.Take(3), p => Assert.Equal(PageStep3Status.Failed, p.Step3));
         Assert.All(document.Pages.Skip(3), p => Assert.Equal(PageStep3Status.Pending, p.Step3));
+
+        var next = Document(dir, 2);
+        var succeedingReader = new Reader((_, height) => Ok(height));
+        await new Step3Worker().ProcessAsync(new DocumentWork(next, Context(dir, next, succeedingReader, NewJob(), governor)), CancellationToken.None);
+        Assert.Equal(2, succeedingReader.Calls);
+        Assert.Equal(StepStatus.Done, next.Step3);
     }
 
     [Fact]
