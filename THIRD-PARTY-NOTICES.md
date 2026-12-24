@@ -11,12 +11,12 @@ MarkPortO uses the packages below. The license of each is the one declared in it
 | DocumentFormat.OpenXml | 3.5.1 | MIT | Reading docx / xlsx / pptx, and making the temporary copies used for printing |
 | PdfPig | 0.1.16 | Apache-2.0 | Reading the text of each PDF page (page assignment for docx) |
 | Markdig | 1.4.2 | BSD-2-Clause (© Alexandre Mutel) | Drawing the Markdown of a page in the preview |
-| Microsoft.Web.WebView2 | 1.0.4258.31 | Microsoft WebView2 SDK license (see the package; the runtime is the Microsoft Edge WebView2 Runtime of Windows) | Showing the drawn Markdown in the preview |
+| Microsoft.Web.WebView2 | 1.0.4443.33 | Microsoft WebView2 SDK license (see the package; the runtime is the Microsoft Edge WebView2 Runtime of Windows) | Showing the drawn Markdown in the preview |
 | System.Drawing.Common | 10.0.13 | MIT | Making and saving images |
 | Microsoft.Extensions.Logging.Abstractions | 10.0.13 | MIT | Logging interfaces |
 | System.Security.Cryptography.ProtectedData | 10.0.13 | MIT | Protecting access keys typed on the screen (DPAPI, current user) |
 | System.CommandLine | 2.0.13 | MIT | The command line |
-| Mermaid (`mermaid.min.js`, not a NuGet package) | 11.4.1 | MIT (© 2014 - 2022 Knut Sveidqvist; the license text is in `Assets/mermaid/LICENSE.txt`) | Drawing the Mermaid diagrams in the preview |
+| Mermaid (`mermaid.min.js`, not a NuGet package) | 11.17.2 | MIT (© 2014 - 2022 Knut Sveidqvist; the license text is in `Assets/mermaid/LICENSE.txt`) | Drawing the Mermaid diagrams in the preview |
 
 These packages bring in the following packages, which ship with MarkPortO too. All of them are MIT, © Microsoft Corporation (checked against each `.nuspec`): DocumentFormat.OpenXml.Framework 3.5.1, Microsoft.Extensions.DependencyInjection.Abstractions 10.0.13, Microsoft.Win32.SystemEvents 10.0.13, System.IO.Packaging 10.0.2.
 

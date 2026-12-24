@@ -82,6 +82,14 @@ Requirements:
 
 ## Development
 
+Publishing requires uv and internet access. CI and Publish check the bundled Mermaid file and version,
+npm advisories and PyPI advisories for the search server dependencies resolved on Python 3.12.
+Restore audits direct and transitive NuGet dependencies. To run the extra checks separately:
+
+```powershell
+uv run --isolated --no-project --python 3.12 --with mcp --with numpy python -I scripts/check_dependencies.py
+```
+
 ```powershell
 dotnet build MarkPortO.slnx
 dotnet test MarkPortO.slnx               # tests that need an engine are skipped without one

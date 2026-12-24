@@ -3,6 +3,7 @@
 
 # The license text is kept exactly as published.
 LICENSE text eol=lf
+src/MarkPortO.App/Assets/mermaid/mermaid.min.js -text -diff
 
 *.png binary
 *.ico binary

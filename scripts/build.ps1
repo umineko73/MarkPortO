@@ -42,7 +42,12 @@ function Invoke-Step([string] $Name, [scriptblock] $Body) {
     }
 }
 
-Invoke-Step 'restore' { dotnet restore MarkPortO.slnx }
+if ($Task -eq 'Publish') {
+    Invoke-Step 'check release dependencies' {
+        uv run --isolated --no-project --python 3.12 --with mcp --with numpy python -I scripts/check_dependencies.py
+    }
+}
+Invoke-Step 'restore' { dotnet restore MarkPortO.slnx -p:NuGetAudit=true -p:NuGetAuditMode=all }
 # TreatWarningsAsErrors is on in Directory.Build.props: a warning fails the build.
 Invoke-Step 'build' { dotnet build MarkPortO.slnx -c $Configuration --no-restore }
 

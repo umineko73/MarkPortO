@@ -82,6 +82,14 @@ markporto-cli convert D:\docs --out D:\out
 
 ## 開発
 
+ZIPの作成には uv とインターネット接続が必要です。CI と Publish で同梱の Mermaid のファイルと版を確認します。
+npm の勧告と、Python 3.12 で解決した検索サーバーの依存パッケージに対する PyPI の勧告も確認します。
+復元時には NuGet の直接・間接依存を検査します。追加の検査だけを実行するには次のコマンドを使います。
+
+```powershell
+uv run --isolated --no-project --python 3.12 --with mcp --with numpy python -I scripts/check_dependencies.py
+```
+
 ```powershell
 dotnet build MarkPortO.slnx
 dotnet test MarkPortO.slnx               # エンジンが要るテストは、無ければスキップ
