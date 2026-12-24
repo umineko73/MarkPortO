@@ -76,7 +76,7 @@ if ($Task -eq 'Publish') {
     Invoke-Step 'publish app' { dotnet publish src/MarkPortO.App -c $Configuration --no-build -o $package }
     Invoke-Step 'publish cli' { dotnet publish src/MarkPortO.Cli -c $Configuration --no-build -o $package }
     # LICENSE as it is named in the repository too (the app has LICENSE.txt), so that the license link of the READMEs works in the ZIP.
-    Copy-Item README.md, README.ja.md, LICENSE -Destination $package
+    Copy-Item README.md, README.ja.md, CHANGELOG.md, LICENSE -Destination $package
 
     # The usage guides and the screenshots go to docs/ as in the repository, so the links of the READMEs and of the guides work in the ZIP too.
     $docs = Join-Path $package 'docs'
