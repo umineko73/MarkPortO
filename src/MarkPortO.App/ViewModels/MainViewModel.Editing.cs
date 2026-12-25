@@ -69,7 +69,8 @@ public sealed partial class MainViewModel
     public bool CanEditPages => CanEditNewRun && IsOneFile;
 
     /// <summary>The input is one file, not a folder and not several.</summary>
-    private bool IsOneFile => InputPaths.Count == 1 && !Directory.Exists(InputPaths[0]);
+    private bool? _singleInputIsFile;
+    private bool IsOneFile => InputPaths.Count == 1 && (_singleInputIsFile ??= !Directory.Exists(InputPaths[0]));
 
     public string PagesTip =>
         !IsOneFile ? UiText.Get("Main_Cond_PagesOneFileTip")
@@ -108,7 +109,7 @@ public sealed partial class MainViewModel
                 foreach (var command in new[]
                 {
                     StartCommand, StartChangedCommand, RedoAllCommand, InterruptCommand,
-                    ResumeCommand, RereadCommand, AddFilesCommand, AddFolderCommand, ClearInputsCommand,
+                    ResumeCommand, RereadCommand, RefreshFilesCommand, AddFilesCommand, AddFolderCommand, ClearInputsCommand,
                     RemoveSelectedInputsCommand, BrowseOutputCommand, ConnectionSettingsCommand, ExtractorSettingsCommand, PromptsCommand
                 })
                 {
@@ -125,6 +126,7 @@ public sealed partial class MainViewModel
         {
             if (Set(ref _refreshingFiles, value))
             {
+                RefreshFilesCommand.RaiseCanExecuteChanged();
                 Raise(nameof(BusyVisibility));
             }
         }

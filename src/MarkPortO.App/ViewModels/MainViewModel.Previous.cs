@@ -31,6 +31,33 @@ namespace MarkPortO.App.ViewModels;
 
 public sealed partial class MainViewModel
 {
+    // Only a single folder has unambiguous relative names and no explicitly selected files exempt from type filters.
+    private sealed record FolderScan(IReadOnlyList<FileEntry> Entries, IReadOnlyList<DocumentKind> Types, bool Recurse, bool Other);
+    private FolderScan? _folderScan;
+    private HashSet<Guid> _folderJobs = [];
+
+    private void RefreshInputFilter()
+    {
+        if (IsRunning || InputPaths.Count == 0)
+        {
+            return;
+        }
+
+        var input = _store.Current.Input;
+        if (_folderScan is not { } scan || (input.Recurse && !scan.Recurse) || input.Types.Except(scan.Types).Any())
+        {
+            _ = RefreshPreviousAsync(showFiles: true);
+            return;
+        }
+
+        _entries = scan.Entries.Where(e => input.Types.Contains(e.Kind)
+                && (input.Recurse || Path.GetFileName(e.DisplayName) == e.DisplayName))
+            .Select(e => e.WithSteps(Step2, Step3)).ToList();
+        ShowEntries(_entries, scan.Other, [], false);
+        ScheduleElsewhereCheck();
+        UpdateRunCommands();
+    }
+
     /// <summary>
     /// Looks in the output folder for the earlier run (FR-013e). It decides whether "resume" and "retry failed only" can be
     /// pressed and, when <paramref name="showFiles"/> is set, shows the files of that run in the list.
@@ -40,6 +67,8 @@ public sealed partial class MainViewModel
     private async Task RefreshPreviousAsync(bool showFiles, bool appendToStatus = false, Guid? jobId = null, bool inputsChanged = false)
     {
         var version = ++_scanVersion;
+        _folderScan = null;
+        _singleInputIsFile = null;
 
         // Each refresh counts itself while it runs: a newer search (also of OpenPastAsync) makes this one out of date, but it still ends.
         _refreshes++;
@@ -85,7 +114,16 @@ public sealed partial class MainViewModel
 
         // The run of the inputs of the screen (FR-130). Without a run to resume or retry, the newest run that finished is shown (FR-129).
         // "other": the output folder has a run of other inputs that can be resumed; it is not shown, but the status tells where to find it.
-        var entries = await Task.Run(() => FileStates.Find(folder, inputs, types, recurse, layout, step2, step3));
+        var (entries, singleFile, folderJobs) = await Task.Run(() =>
+        {
+            var files = FileStates.Find(folder, inputs, types, recurse, layout, step2, step3);
+            // ChangedFileCount is bound to the menu. Avoid probing the server whenever WPF asks for its text.
+            var folders = files.ToDictionary(e => e.Path, _ => false, StringComparer.OrdinalIgnoreCase);
+            bool IsFolder(string path) => folders.TryGetValue(path, out var known) ? known : folders[path] = Directory.Exists(path);
+            var jobs = files.Select(e => e.Job).OfType<JobState>().DistinctBy(j => j.JobId)
+                .Where(j => j.Inputs.Any(IsFolder)).Select(j => j.JobId).ToHashSet();
+            return (files, inputs.Count == 1 && !IsFolder(inputs[0]), jobs);
+        });
         var (run, finished, other) = await Task.Run(() => FindRuns(folder, inputs, jobId));
         if (version != _scanVersion || IsRunning)
         {
@@ -93,7 +131,19 @@ public sealed partial class MainViewModel
         }
 
         _previous = run;
+        _folderJobs = folderJobs;
+        _singleInputIsFile = singleFile;
+        // Step choices can change while a slow folder is being read.
+        if (step2 != Step2 || step3 != Step3)
+        {
+            entries = entries.Select(e => e.WithSteps(Step2, Step3)).ToList();
+        }
+
         _entries = entries;
+        if (inputs.Count == 1 && !IsOneFile && entries.Count > 0)
+        {
+            _folderScan = new FolderScan(entries, types, recurse, other);
+        }
         ScheduleElsewhereCheck();
         if (showFiles && jobId is null && entries.Count > 0)
         {
@@ -218,12 +268,12 @@ public sealed partial class MainViewModel
     private void ShowEntries(IReadOnlyList<FileEntry> entries, bool other, List<string> notes, bool appendToStatus)
     {
         // FR-157: each file of the inputs with its last record.
-        Files.Clear();
-        foreach (var entry in entries)
-        {
-            Files.Add(new FileItemViewModel(entry, OutputRoot));
-        }
+        _files.Replace(entries.Select(entry => new FileItemViewModel(entry, OutputRoot)));
+        ShowEntryCounts(entries, other, notes, appendToStatus);
+    }
 
+    private void ShowEntryCounts(IReadOnlyList<FileEntry> entries, bool other, List<string> notes, bool appendToStatus)
+    {
         string? text = null;
         if (entries.Any(e => e.Document is not null))
         {
@@ -390,11 +440,7 @@ public sealed partial class MainViewModel
     /// <summary>Fills the list with every file of the run (waiting), before the first step starts.</summary>
     private void Fill(IReadOnlyList<DocumentRecord> documents)
     {
-        Files.Clear();
-        foreach (var document in documents)
-        {
-            Files.Add(new FileItemViewModel(FileStatusProjector.Project(document), OutputRoot));
-        }
+        _files.Replace(documents.Select(document => new FileItemViewModel(FileStatusProjector.Project(document), OutputRoot)));
     }
 
     private string OutputRoot() => _store.Current.Output.Folder;

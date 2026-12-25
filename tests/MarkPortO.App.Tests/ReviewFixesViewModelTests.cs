@@ -112,6 +112,54 @@ public sealed class ReviewFixesViewModelTests
     });
 
     [Fact]
+    public void ChangingOptionsReusesTheFolderUntilExplicitRefresh() => Sta.Run(screen =>
+    {
+        var source = Source(screen, "in", "a.docx");
+        FakeRecords.Write(screen.Settings.Output.Folder, [source], o => { o.Step2 = false; o.Step3 = false; });
+        for (var i = 1; i < 600; i++)
+        {
+            Source(screen, "in", $"{i}.xlsx");
+        }
+
+        var model = screen.Model;
+        model.DropInputs([Folder(screen, "in")]);
+        WaitFor(screen, () => model.Files.Count == 600 && !model.IsRefreshingFiles, "initial scan");
+        var row = model.Files.Single(f => f.FullPath == source);
+        model.Selected = row;
+        Source(screen, "in", "new.docx");
+        File.AppendAllText(source, "changed");
+        var scans = 0;
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(model.IsRefreshingFiles) && model.IsRefreshingFiles)
+            {
+                scans++;
+            }
+        };
+
+        model.Step2 = true;
+        model.Step3 = true;
+        Assert.Same(row, model.Selected);
+        Assert.True(row.Entry?.AddsStep2);
+        Assert.True(row.Entry?.AddsStep3);
+        Assert.Equal(1, model.ResumeCounts.Steps);
+        model.Step2 = false;
+        model.Step3 = false;
+        Assert.Equal(FileState.Done, row.Entry?.State);
+        model.TypeXlsx = false;
+        Assert.Single(model.Files);
+        model.TypeXlsx = true;
+        model.FolderLayoutIndex = 1 - model.FolderLayoutIndex;
+        Assert.Equal(600, model.Files.Count);
+        Assert.Equal(0, scans);
+
+        model.RefreshFilesCommand.Execute(null);
+        WaitFor(screen, () => !model.IsRefreshingFiles && model.Files.Count == 601, "manual refresh");
+        Assert.Equal(1, scans);
+        Assert.Equal(FileState.Changed, model.Files.Single(f => f.FullPath == source).Entry?.State);
+    });
+
+    [Fact]
     public void ChangingTheSubfoldersOrTheKinds_ListsTheFilesAgain() => Sta.Run(screen =>
     {
         Source(screen, "in", "a.docx");

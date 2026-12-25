@@ -46,6 +46,14 @@ public sealed class FileItemViewModel : ObservableObject
     /// <summary>The file of the inputs and its last record, while the row shows it (a run replaces it with its own state).</summary>
     public FileEntry? Entry { get; private set; }
 
+    internal void UpdateSteps(FileEntry entry)
+    {
+        Entry = entry;
+        Raise(nameof(Entry));
+        Raise(nameof(StateText));
+        Raise(nameof(StateKind));
+    }
+
     private static FileRow RowOf(FileEntry entry) => entry.Document is { } document
         ? FileStatusProjector.Project(document) with { FileName = entry.DisplayName, FullPath = entry.Path }
         : new FileRow(string.Empty, entry.DisplayName, entry.Kind, FileDisplayState.Waiting,

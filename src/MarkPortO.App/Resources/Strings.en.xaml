@@ -423,6 +423,7 @@
   <sys:String xml:space="preserve" x:Key="Confirm_StartExternalText">&#10;A prompt contains {pagetext}, so the text taken from the document is sent as well.</sys:String>
   <sys:String xml:space="preserve" x:Key="Confirm_StartExternalLimits">&#10;Limits: pages {0}, cost {1}.</sys:String>
   <sys:String x:Key="Menu_File">_File</sys:String>
+  <sys:String x:Key="Menu_RefreshFiles">Refresh file list</sys:String>
   <sys:String x:Key="Past_Title">Past output</sys:String>
   <sys:String x:Key="Past_Folder">Output folder</sys:String>
   <sys:String x:Key="Past_Name">File</sys:String>

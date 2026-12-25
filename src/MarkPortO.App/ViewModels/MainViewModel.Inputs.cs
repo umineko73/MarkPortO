@@ -89,12 +89,34 @@ public sealed partial class MainViewModel
             _pendingNote = UiText.Get("Status_AddedAligned");
         }
 
-        foreach (var path in adding)
+        ChangeInputs(adding, add: true);
+    }
+
+    // A multi-file drop or removal needs one scan of the final list, not a scan of every prefix.
+    private void ChangeInputs(IReadOnlyList<string> paths, bool add)
+    {
+        _keepList = true;
+        try
         {
-            InputPaths.Add(path);
+            foreach (var path in paths)
+            {
+                if (add)
+                {
+                    InputPaths.Add(path);
+                }
+                else
+                {
+                    InputPaths.Remove(path);
+                }
+            }
+        }
+        finally
+        {
+            _keepList = false;
         }
 
         SaveInputs();
+        InputsChanged();
     }
 
     /// <summary>

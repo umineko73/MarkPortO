@@ -11,6 +11,10 @@
 3. Set the **Conditions**.
 4. Press **Start**.
 
+Changing Step 2, Step 3 or a preset uses the current file list.
+Press **F5** or choose **File → Refresh file list** to see changes on the server.
+Filtering a single folder reuses the list unless you include file types or subfolders that have not been scanned.
+
 For each document, the output folder gets a Markdown file and page images (a PNG of each page as it would print).
 
 - The settings are saved to `%APPDATA%\MarkPortO\settings.json` and come back at the next start.

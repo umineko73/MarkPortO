@@ -236,6 +236,7 @@ public sealed partial class MainViewModel
             _dpiText = _store.Current.Images.Dpi.ToString(CultureInfo.InvariantCulture);
             // the box keeps its own text: it would show the DPI from before
             Raise(string.Empty); // every setting of the steps may have changed
+            RefreshEntriesForSteps();
             RefreshPrompts();
         }
         finally

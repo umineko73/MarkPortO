@@ -387,7 +387,8 @@ public sealed partial class MainViewModel
     /// <summary>Puts the page range in the options when it can be used (one file); otherwise it is left out.</summary>
     private OptionsSnapshot WithPages(OptionsSnapshot options)
     {
-        options.Pages = IsOneFile && !string.IsNullOrWhiteSpace(PageRangeText) ? PageRangeText.Trim() : null;
+        options.Pages = !string.IsNullOrWhiteSpace(PageRangeText) && InputPaths.Count == 1 && !Directory.Exists(InputPaths[0])
+            ? PageRangeText.Trim() : null;
         return options;
     }
 
@@ -561,16 +562,36 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>
-    /// A step switched on or off changes "Step2/3 not run", and the subfolders, the kinds and the folder layout change the files (FR-157):
-    /// the
-    /// list is made again, also when it shows the rows of the run that has just ended.
+    /// Step selection affects the resume plan, not which files exist. Keep the selection and the preview when possible.
     /// </summary>
     private void RefreshEntriesForSteps()
     {
-        if (!IsRunning && InputPaths.Count > 0)
+        if (IsRunning || _entries.Count == 0)
         {
-            _ = RefreshPreviousAsync(showFiles: true);
+            return;
         }
+
+        var next = _entries.Select(e => e.WithSteps(Step2, Step3)).ToList();
+        if (Files.Count != next.Count || Files.Where((row, index) => row.Entry != _entries[index]).Any())
+        {
+            // The rows left by a conversion show live progress instead of the last scan.
+            ShowEntries(next, false, [], false);
+        }
+        else if (!next.SequenceEqual(_entries))
+        {
+            for (var i = 0; i < next.Count; i++)
+            {
+                if (next[i] != _entries[i])
+                {
+                    Files[i].UpdateSteps(next[i]);
+                }
+            }
+
+            ShowEntryCounts(next, false, [], false);
+        }
+
+        _entries = next;
+        UpdateRunCommands();
     }
 
     private Task InterruptAsync()
@@ -732,6 +753,7 @@ public sealed partial class MainViewModel
 
     private void UpdateRunCommands()
     {
+        RefreshFilesCommand.RaiseCanExecuteChanged();
         RaiseEditState();
         StartCommand.RaiseCanExecuteChanged();
         StartChangedCommand.RaiseCanExecuteChanged();

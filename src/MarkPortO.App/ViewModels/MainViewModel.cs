@@ -162,6 +162,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             },
             () => NextRun() != MainRun.None);
         AddFilesCommand = new RelayCommand(AddFilesAsync, () => !IsRunning);
+        RefreshFilesCommand = new RelayCommand(() => RefreshPreviousAsync(showFiles: true),
+            () => !IsRunning && !IsRefreshingFiles && InputPaths.Count > 0);
         AddFolderCommand = new RelayCommand(AddFolderAsync, () => !IsRunning);
         ClearInputsCommand = new RelayCommand(ClearInputsAsync, () => !IsRunning);
         RemoveSelectedInputsCommand = new RelayCommand(RemoveSelectedInputsAsync, () => !IsRunning && SelectedInputPaths.Count > 0);
@@ -176,12 +178,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // (the list empties when the output folder has no conversion of the new inputs).
         InputPaths.CollectionChanged += (_, _) =>
         {
-            UpdateRunCommands();
+            _folderScan = null;
+            _singleInputIsFile = null;
             if (!_keepList)
             {
-                _restoreSuspended = false;
-                _workSetName = null;
-                _ = RefreshPreviousAsync(showFiles: true, inputsChanged: true);
+                InputsChanged();
             }
         };
         Files.CollectionChanged += (_, _) =>
@@ -203,6 +204,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
         _ = RefreshPreviousAsync(showFiles: true, appendToStatus: true, inputsChanged: true);
         // the earlier state of the inputs (FR-156〜158)
+    }
+
+    private void InputsChanged()
+    {
+        _restoreSuspended = false;
+        _workSetName = null;
+        UpdateRunCommands();
+        _ = RefreshPreviousAsync(showFiles: true, inputsChanged: true);
     }
 
     /// <summary>Opens the window for VLM connections (set by the window).</summary>
@@ -244,7 +253,29 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<string> InputPaths { get; }
 
-    public ObservableCollection<FileItemViewModel> Files { get; } = [];
+    public RelayCommand RefreshFilesCommand { get; }
+
+    private readonly FileList _files = [];
+    public ObservableCollection<FileItemViewModel> Files => _files;
+
+    // Notify the grid and recalculate commands and totals once, not once for every file.
+    private sealed class FileList : ObservableCollection<FileItemViewModel>
+    {
+        public void Replace(IEnumerable<FileItemViewModel> rows)
+        {
+            var next = rows.ToList();
+            CheckReentrancy();
+            Items.Clear();
+            foreach (var row in next)
+            {
+                Items.Add(row);
+            }
+
+            OnPropertyChanged(new(nameof(Count)));
+            OnPropertyChanged(new("Item[]"));
+            OnCollectionChanged(new(System.Collections.Specialized.NotifyCollectionChangedAction.Reset));
+        }
+    }
 
     public FileItemViewModel? Selected
     {

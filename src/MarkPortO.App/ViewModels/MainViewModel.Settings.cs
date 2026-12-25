@@ -117,9 +117,14 @@ public sealed partial class MainViewModel
         get => _store.Current.Input.Recurse;
         set
         {
+            if (Recurse == value)
+            {
+                return;
+            }
+
             _store.Update(s => s.Input.Recurse = value);
             Raise();
-            RefreshEntriesForSteps();
+            RefreshInputFilter();
         }
     }
 
@@ -130,9 +135,19 @@ public sealed partial class MainViewModel
         get => _store.Current.Output.FolderLayout == FolderLayout.Contents ? 1 : 0;
         set
         {
+            if (FolderLayoutIndex == value)
+            {
+                return;
+            }
+
             _store.Update(s => s.Output.FolderLayout = value == 1 ? FolderLayout.Contents : FolderLayout.Folder);
             Raise();
-            RefreshEntriesForSteps();
+            if (InputPaths.Count > 1)
+            {
+                RefreshInputFilter();
+            }
+
+            UpdateRunCommands();
         }
     }
 

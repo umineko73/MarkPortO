@@ -61,6 +61,29 @@ public sealed record FileEntry(string Path, string DisplayName, DocumentKind Kin
 
     public bool AddsStep3 { get; init; }
 
+    /// <summary>Recompute only the state affected by the selected steps, keeping the last disk and lock checks.</summary>
+    public FileEntry WithSteps(bool step2, bool step3)
+    {
+        if (Document is not { } document || State is not (FileState.Done or FileState.DonePartlyFailed or FileState.StepPending))
+        {
+            return this;
+        }
+
+        var adds2 = step2 && document.Step2 == StepStatus.NotApplicable;
+        var adds3 = step3 && document.Step3 == StepStatus.NotApplicable;
+        if (adds2 == AddsStep2 && adds3 == AddsStep3)
+        {
+            return this;
+        }
+
+        var state = adds2 || adds3 ? FileState.StepPending
+            : FinishedState(document);
+        return this with { State = state, AddsStep2 = adds2, AddsStep3 = adds3 };
+    }
+
+    internal static FileState FinishedState(DocumentRecord document) =>
+        document.Pages.Any(p => p.Step3 == PageStep3Status.Failed) ? FileState.DonePartlyFailed : FileState.Done;
+
     /// <summary>
     /// "Resume" goes on with it (FR-157): go on, retry, add a step; a changed file that was not finished is converted again from Step1.
     /// </summary>
@@ -227,14 +250,7 @@ public static class FileStates
             return Make(FileState.Unfinished);
         }
 
-        var adds2 = step2 && document.Step2 == StepStatus.NotApplicable;
-        var adds3 = step3 && document.Step3 == StepStatus.NotApplicable;
-        if (adds2 || adds3)
-        {
-            return Make(FileState.StepPending) with { AddsStep2 = adds2, AddsStep3 = adds3 };
-        }
-
-        return Make(document.Pages.Any(p => p.Step3 == PageStep3Status.Failed) ? FileState.DonePartlyFailed : FileState.Done);
+        return Make(FileEntry.FinishedState(document)).WithSteps(step2, step3);
     }
 
     /// <summary>The text of the state in the list.</summary>

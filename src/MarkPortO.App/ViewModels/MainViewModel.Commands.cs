@@ -170,11 +170,9 @@ public sealed partial class MainViewModel
         {
             // A run of a folder made with the other layout wrote elsewhere: its files are converted as new ones (PreviousOutputs.Load).
             var layout = _store.Current.Output.FolderLayout;
-            var elsewhere = _entries.Select(e => e.Job).OfType<JobState>().Distinct()
-                .Where(j => j.Options.FolderLayout != layout && j.Inputs.Any(Directory.Exists)).Select(j => j.JobId).ToHashSet();
             return _entries.Count(e => e.State != FileState.RunningElsewhere // the run leaves out a file that another process converts
                 && (e.Document is not { } document || !document.IsDone() || e.State == FileState.Changed
-                    || elsewhere.Contains(document.JobId)));
+                    || (e.Job is { } job && job.Options.FolderLayout != layout && _folderJobs.Contains(job.JobId))));
         }
     }
 

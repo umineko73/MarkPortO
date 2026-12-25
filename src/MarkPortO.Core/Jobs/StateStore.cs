@@ -196,25 +196,26 @@ public sealed class StateStore
         }
     }
 
-    public static Fingerprint ComputeFingerprint(string path)
-    {
-        var info = new FileInfo(path);
-        if (!info.Exists)
-        {
-            throw new FileNotFoundException("The input file was not found.", path);
-        }
+    public static Fingerprint ComputeFingerprint(string path) =>
+        ReadFingerprint(path) ?? throw new FileNotFoundException("The input file was not found.", path);
 
-        return new Fingerprint(info.Length, info.LastWriteTimeUtc.Ticks);
+    private static Fingerprint? ReadFingerprint(string path)
+    {
+        // FileInfo caches the metadata from Exists. Avoid a second round trip for each file on a share.
+        var info = new FileInfo(path);
+        return info.Exists ? new Fingerprint(info.Length, info.LastWriteTimeUtc.Ticks) : null;
     }
 
     public static bool HasChanged(Fingerprint saved, string path)
     {
-        if (!File.Exists(path))
+        try
         {
-            return true;
+            return ReadFingerprint(path) is not { } current || current != saved;
         }
-
-        return ComputeFingerprint(path) != saved;
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException)
+        {
+            return true; // An invalid or inaccessible path in a saved record cannot be treated as up to date.
+        }
     }
 
     /// <summary>Absolute, de-duplicated and sorted, so two lists of the same inputs compare equal.</summary>

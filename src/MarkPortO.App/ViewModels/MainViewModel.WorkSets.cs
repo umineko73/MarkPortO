@@ -170,14 +170,9 @@ public sealed partial class MainViewModel
 
     private Task RemoveSelectedInputsAsync()
     {
-        foreach (var path in SelectedInputPaths)
-        {
-            InputPaths.Remove(path);
-        }
-
+        ChangeInputs(SelectedInputPaths, add: false);
         SelectedInputPaths = [];
         RemoveSelectedInputsCommand.RaiseCanExecuteChanged();
-        SaveInputs();
         return Task.CompletedTask;
     }
 
@@ -231,6 +226,11 @@ public sealed partial class MainViewModel
 
     private void SetType(DocumentKind kind, bool selected)
     {
+        if (HasType(kind) == selected)
+        {
+            return;
+        }
+
         _store.Update(s =>
         {
             s.Input.Types.Remove(kind);
@@ -246,7 +246,7 @@ public sealed partial class MainViewModel
         Raise(nameof(PdfHintVisibility));
         Raise(nameof(ConditionSummaryText));
         RaiseOptions();
-        RefreshEntriesForSteps();
+        RefreshInputFilter();
         UpdateRunCommands();
     }
 
