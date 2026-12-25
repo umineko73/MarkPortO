@@ -74,4 +74,5 @@ if __name__ == "__main__":
         sys.exit(2)
     atexit.register(finish_writing)
     remove_old_temporary_files()
+    index_module.start_looking()  # the first look at the folders begins before the first search
     mcp.run()

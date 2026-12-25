@@ -63,6 +63,9 @@ DEFAULTS = {
     # the chunks nearest by meaning that a search takes (not every chunk: those far from the question are not results)
     "meaningCandidates": 50,
     "recheckSeconds": 300,  # the files are compared by their bytes this often too (a copy that keeps the size and the time); 0: never
+    # a tool uses the index as it is and has the folders looked at again (in the background) when the last look ended this long ago;
+    # 0: the folders are looked at by each tool, before it answers
+    "scanSeconds": 10,
 }
 
 
@@ -243,3 +246,7 @@ def whole_setting_of(section: dict, name: str, default: int, low: int, high: int
 
 def recheck_seconds() -> float:
     return float(whole_setting("recheckSeconds", 300, 0, 86400))
+
+
+def scan_seconds() -> float:
+    return float(whole_setting("scanSeconds", 10, 0, 86400))

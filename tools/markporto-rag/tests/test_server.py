@@ -194,6 +194,7 @@ async def run(case: str, config: dict, body, *, extra_env: dict | None = None) -
     folder = BASE / case
     folder.mkdir(parents=True, exist_ok=True)
     config.setdefault("cacheDir", str(folder / "cache"))
+    config.setdefault("scanSeconds", 0)  # each tool looks at the folders (the cases change files and search at once); "looking" checks the others
     path = folder / "config.json"
     path.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if k not in ("MARKPORTO_RAG_ROOT",)}
@@ -673,6 +674,34 @@ async def case_one_folder():
     write(one / "設計書", [chunk("c0001", "A：タイムアウトは30秒。"), chunk("c0002", "B：別の話。", prev="c0001")])
     await run("one-folder", {"roots": [str(one)], "embedding": off}, one_folder_keeps_its_keys)
     await run("no-word-of-the-question", {"roots": [str(one)], "embedding": off}, no_word_of_the_question)
+
+
+# scanSeconds above 0: a tool answers from the index it has; the folders are looked at again in the background (0.4.18)
+@case("looking")
+async def case_looking():
+    folder = BASE / "looking"
+    write(folder / "文書A", [chunk("c0001", "りんご apple")])
+
+    async def body(call):
+        res = await call("search_docs", {"query": "りんご"})
+        check("scanSeconds: the first search waits for the first look at the folders",
+              [r["key"] for r in res.get("results", [])] == ["文書A/設計書_chunks.jsonl#c0001"], res)
+        write(folder / "文書B", [chunk("c0001", "みかん orange")])
+        (folder / "文書A" / "設計書_chunks.jsonl").unlink()
+        found = gone = False
+        for _ in range(50):
+            await asyncio.sleep(0.2)
+            found = found or bool((await call("search_docs", {"query": "みかん"})).get("results"))
+            gone = gone or not (await call("search_docs", {"query": "りんご"})).get("results")
+            if found and gone:
+                break
+        check("... a file added is found by a later search", found)
+        check("... and a file taken away is no longer found", gone)
+        docs = await call("list_documents", {})
+        check("... list_documents too", [d["source"] for d in docs.get("documents", [])] == ["設計書.docx"]
+              and docs["documents"][0].get("path", "").startswith("文書B") if docs.get("documents") else False, docs)
+
+    await run("looking", {"roots": [str(folder)], "embedding": {"enabled": False}, "scanSeconds": 1}, body)
 
 
 @case("broken-lines")

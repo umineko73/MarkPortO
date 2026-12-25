@@ -25,7 +25,8 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from .config import EMB, LABELS, ROOTS, background_retry_seconds, batch_size, log, passage_overlap, recheck_seconds, wait_seconds
+from .config import (EMB, LABELS, ROOTS, background_retry_seconds, batch_size, log, passage_overlap, recheck_seconds, scan_seconds,
+                     wait_seconds)
 from .vectors import OtherModel, as_rows, embed, fullest, normalized, np, pieces_of, rows_dim, same_model, valid_vectors
 from .cache import KEEP_ERRORS, cache_slot, embedding_signature, find_kept, write_cache
 from .chunks import parse, tokens
@@ -129,6 +130,10 @@ class Index:
         self.parts_total = 0  # the vectors of all the files
         self.once = False  # --build-cache: a file that could not be embedded is not tried again (the others get their turn)
         self.recheck_at = 0.0  # the files are compared by their bytes then (recheckSeconds), though their size and time are the same
+        self.looker: threading.Thread | None = None  # the thread of the last look at the folders (scanSeconds above 0)
+        self.looking = False  # a look is under way
+        self.looked_at = 0.0  # when the last look ended
+        self.looks = 0  # the looks ended (the tools wait for the first)
 
     def files(self) -> tuple[list[Path], list[str]]:
         found: dict[str, Path] = {}
@@ -143,7 +148,25 @@ class Index:
         return sorted(found.values()), warnings
 
     def refresh(self):
-        files, self.scan_warnings = self.files()
+        """Looks at the folders and reads the files that changed, now, holding COND (the tools when scanSeconds is 0, --build-cache)."""
+        self.apply(self.look(self.known()))
+        self.evaluate()
+
+    def known(self) -> tuple:
+        """What a look at the folders starts from, taken holding COND: the stamp and the hash of each file read, the files that could
+        not be read, the last scan, and whether the bytes are compared this time (recheckSeconds)."""
+        now = time.monotonic()
+        recheck = recheck_seconds()
+        bytes_too = recheck > 0 and now >= self.recheck_at
+        if bytes_too:
+            self.recheck_at = now + recheck
+        return {p: (e.stamp, e.read_hash) for p, e in self.entries.items()}, set(self.unread), self.scanned, bytes_too
+
+    def look(self, known: tuple) -> tuple:
+        """Finds the files of the folders and reads those that changed since known, without changing the index (the work that takes
+        time on a network folder: it can be done without COND). (the scan, its warnings, path -> the Entry read or why it could not be)."""
+        read, unread, before, bytes_too = known
+        files, warnings = self.files()
         scanned: dict[str, tuple] = {}
         for p in files:
             try:
@@ -151,49 +174,102 @@ class Index:
                 scanned[str(p)] = (st.st_mtime_ns, st.st_size, st.st_dev, st.st_ino)  # a file replaced keeping size and time has another id
             except OSError:  # gone since it was found
                 pass
-        now = time.monotonic()
-        recheck = recheck_seconds()
-        bytes_too = recheck > 0 and now >= self.recheck_at
-        if bytes_too:
-            self.recheck_at = now + recheck
-        files_changed = scanned != self.scanned
-        if files_changed or self.unread or bytes_too:
-            changed = False
-            try:
-                for path in [p for p in self.entries if p not in scanned]:
+        files_changed = scanned != before
+        got: dict[str, Entry | str] = {}
+        if files_changed or unread or bytes_too:
+            for path, stamp in scanned.items():
+                old = read.get(path)
+                if old is not None and old[0] == stamp and path not in unread:
+                    if not files_changed and not bytes_too:
+                        continue  # only unread files are being retried; the others have not changed
+                    # Written over with its size and time kept (a copy that keeps the time): the bytes tell.
+                    try:
+                        if hashlib.sha1(Path(path).read_bytes()).hexdigest() == old[1]:
+                            continue
+                    except OSError:
+                        continue
+                try:
+                    got[path] = self.read(Path(path), stamp)
+                except Exception as ex:  # whatever is wrong with one file, the others are read and the index stays whole
+                    got[path] = f"{path}: could not be read ({ex!r}); skipped"
+        return scanned, warnings, got
+
+    def apply(self, looked: tuple) -> None:
+        """Puts what look() found into the index (holding COND)."""
+        scanned, self.scan_warnings, got = looked
+        changed = False
+        try:
+            for path in [p for p in self.entries if p not in scanned]:
+                self.remove(path)
+                changed = True
+            for path in [p for p in self.unread if p not in scanned]:
+                del self.unread[path]
+            for path, entry in got.items():
+                if isinstance(entry, str):
+                    self.unread[path] = entry
+                    entry = None
+                else:
+                    self.unread.pop(path, None)
+                if path in self.entries:
                     self.remove(path)
                     changed = True
-                for path in [p for p in self.unread if p not in scanned]:
-                    del self.unread[path]
-                for path, stamp in scanned.items():
-                    old = self.entries.get(path)
-                    if old is not None and old.stamp == stamp and path not in self.unread:
-                        if not files_changed and not bytes_too:
-                            continue  # only unread files are being retried; the others have not changed
-                        # Written over with its size and time kept (a copy that keeps the time): the bytes tell.
-                        try:
-                            if hashlib.sha1(Path(path).read_bytes()).hexdigest() == old.read_hash:
-                                continue
-                        except OSError:
-                            continue
-                    try:
-                        entry = self.read(Path(path), stamp)
-                    except Exception as ex:  # whatever is wrong with one file, the others are read and the index stays whole
-                        self.unread[path] = f"{path}: could not be read ({ex!r}); skipped"
-                        entry = None
-                    if old is not None:
-                        self.remove(path)
-                        changed = True
-                    if entry is not None:
-                        self.add(entry)
-                        changed = True
-                self.scanned = scanned
-            finally:
-                if changed:  # the files changed so far are in the index, though a later one failed
-                    self.rebuild()
+                if entry is not None:
+                    self.add(entry)
+                    changed = True
+            self.scanned = scanned
+        finally:
+            if changed:  # the files changed so far are in the index, though a later one failed
+                self.rebuild()
+
+    def ready(self) -> None:
+        """Called by the tools (holding COND) before they read the index. scanSeconds 0: the folders are looked at now, as each tool
+        did before 0.4.18. Else the index is used as it is, and the folders are looked at again in the background when the last
+        look ended scanSeconds ago or more; a tool does not wait for it (thousands of files on a network folder take seconds), only for the
+        first look after the start."""
+        every = scan_seconds()
+        if every <= 0:
+            self.refresh()
+            return
+        if not self.looking and (self.looker is None or self.scanned is None or time.monotonic() >= self.looked_at + every):
+            self.start_looking()  # the first look, a look again after a look that failed, or after scanSeconds
+        while self.looks == 0:
+            COND.wait()
         self.evaluate()
 
-    def read(self, path: Path, stamp: tuple) -> Entry | None:
+    def start_looking(self) -> None:
+        """Starts a look at the folders in a thread of its own (holding COND), which ends with the look: no thread is kept between the
+        looks, so a server loaded in a process and let go is freed."""
+        self.looking = True
+        self.looker = threading.Thread(target=self.look_in_thread, name="markporto-rag-look", daemon=True)
+        self.looker.start()
+
+    def look_in_thread(self) -> None:
+        with COND:
+            self.look_once()
+
+    def look_once(self) -> None:
+        """One look (holding COND): finds and reads the files that changed without COND, and takes it again only
+        to put them into the index."""
+        known = self.known()
+        looked = None
+        try:
+            with released():
+                looked = self.look(known)
+        except Exception as ex:  # a network folder gone a moment: the index stays as it was, and is looked at again later
+            log(f"markporto-rag: the folders could not be looked at ({ex!r})")
+            if self.scanned is None:
+                self.scan_warnings = [f"The folders could not be looked at ({ex!r}); they are looked at again at the next tool call"]
+        try:
+            if looked is not None:
+                self.apply(looked)
+        finally:
+            self.looking = False
+            self.looked_at = time.monotonic()
+            self.looks += 1
+            self.evaluate()  # also wakes the tools waiting for the first look
+
+    def read(self, path: Path, stamp: tuple) -> Entry | str:
+        """The Entry of a file, or why it could not be read. Changes nothing in the index (it can be called without COND)."""
         root_index = max((i for i, r in enumerate(ROOTS) if path.is_relative_to(r)), key=lambda i: len(ROOTS[i].parts), default=None)
         rel = path.relative_to(ROOTS[root_index]).as_posix() if root_index is not None else path.name
         label = LABELS[root_index] if root_index is not None else ""
@@ -203,9 +279,7 @@ class Index:
             raw = path.read_bytes()
             lines = raw.decode("utf-8-sig").splitlines()
         except (OSError, UnicodeDecodeError) as ex:
-            self.unread[str(path)] = f"{path}: could not be read ({ex}); skipped"
-            return None
-        self.unread.pop(str(path), None)
+            return f"{path}: could not be read ({ex}); skipped"
         chunks, warnings = parse(path, lines, base, rel)
         entry = Entry(str(path), stamp, hashlib.sha1(raw).hexdigest(), chunks, warnings)
         if chunks and EMB.get("enabled", True):
@@ -496,6 +570,14 @@ COND = threading.Condition()  # the index: the tools and the embedding thread
 
 
 TOOLS = threading.Lock()  # the tools, one at a time (a search that waits for the embeddings gives up COND, not TOOLS)
+
+
+def start_looking() -> None:
+    """The server starts: the first look at the folders begins now (scanSeconds above 0), so that it is done or under way when the first
+    tool is called."""
+    with COND:
+        if scan_seconds() > 0 and INDEX.looker is None:
+            INDEX.start_looking()
 
 
 @contextlib.contextmanager

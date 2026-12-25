@@ -48,6 +48,7 @@ The file named by `MARKPORTO_RAG_CONFIG`, else `%APPDATA%\MarkPortO\markporto-ra
 | `meaningCandidates` | `50` | How many of the chunks nearest by meaning a search takes (those far from the question are not results) |
 | `readChars` | `20000` | The most text of the chunks around the one that `read_chunk` reads (that one is always whole) |
 | `recheckSeconds` | `300` | Every so many seconds the files are compared by what is in them too (read again after a copy or a sync that kept their size and time); `0`: never |
+| `scanSeconds` | `10` | A search answers at once from the index it has, and the folders are looked at again in the background when the last look was this many seconds ago (a document converted since is found by the searches after it); `0`: the folders are looked at by each search (slow with many files) |
 | `rerank.enabled` and so on | `false` | A model that puts the results in order again (see "A cloud API" below) |
 
 ### A cloud API (embeddings, reranking)

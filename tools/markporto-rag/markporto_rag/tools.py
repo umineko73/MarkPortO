@@ -19,6 +19,7 @@ from __future__ import annotations
 import math
 import re
 import functools
+import heapq
 import operator
 import time
 from array import array
@@ -253,7 +254,7 @@ def search_docs(query: str, k: int = 5, source: str | None = None, path: str | N
         return error
     if not query or not query.strip():
         return {"error": "The question (query) is empty."}
-    INDEX.refresh()
+    INDEX.ready()
     INDEX.wait_for_embeddings()
     idx, partial = narrowed(source, path)
     if not idx:
@@ -267,11 +268,13 @@ def search_docs(query: str, k: int = 5, source: str | None = None, path: str | N
         mode = "hybrid"
 
     top = max(1, min(k, CONFIG["maxResults"]))
-    found = [i for i in idx if any(i in rk for rk in ranks)]
+    found = set().union(*ranks)  # the ranks have only chunks of idx
     if not found:
         none = "No chunk has the words of the question. Try other words; if it is still not found, it is not in the documents."
         return {"mode": mode, "results": [], "note": f"{note} {none}" if note else none}
-    fused = sorted(((sum(1 / (60 + rk[i]) for rk in ranks if i in rk), i) for i in found), reverse=True)
+    # Only the best are put in order (a common word can be in most of the chunks): those shown, and those the rerank API is given.
+    wanted = max(top, whole_setting_of(RERANK, "candidates", 30, 2, 200) if RERANK.get("enabled", False) else 0)
+    fused = heapq.nlargest(wanted, ((sum(1 / (60 + rk[i]) for rk in ranks if i in rk), i) for i in found))
     fused, reranked, note = reranked_order(query, fused, note)
     fused = fused[:top]
 
@@ -304,7 +307,7 @@ def read_chunk(key: str, neighbors: int = 1) -> dict:
     is whole; the chunks around it, nearest first, up to readChars of text in all (one cut short says "truncated")."""
     if (error := no_roots()) is not None:
         return error
-    INDEX.refresh()
+    INDEX.ready()
     c = INDEX.by_key.get(key)
     if c is None:
         return {"error": f"No chunk with the key {key}"}
@@ -344,7 +347,7 @@ def list_documents(path: str | None = None, offset: int = 0, limit: int = 200) -
     of the next part)."""
     if (error := no_roots()) is not None:
         return error
-    INDEX.refresh()
+    INDEX.ready()
     docs: dict[str, dict] = {}
     for c in INDEX.chunks:
         d = docs.setdefault(c["file"], {"source": c["source"], "path": where(c),

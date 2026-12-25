@@ -53,6 +53,39 @@ class SearchPerformanceTests(unittest.TestCase):
                     expected = sorted(chosen, key=lambda i: (values[i], i), reverse=True)[:50]
                     self.assertEqual(tools.semantic_ranks([1.0], chosen), {i: r for r, i in enumerate(expected)})
 
+    def test_a_tool_does_not_wait_for_a_slow_look_at_the_folders(self):
+        import threading
+        module = self.server.index_module
+        root = Path(self.temp.name)
+
+        def write(name, text):
+            (root / name).mkdir()
+            (root / name / 'doc_chunks.jsonl').write_text(json.dumps({
+                'schemaVersion': 1, 'id': 'c1', 'source': f'{name}.docx', 'markdown': f'{name}.md', 'headings': [], 'kind': 'text',
+                'text': text}) + '\n', encoding='utf-8')
+
+        write('a', 'apple')
+        index = module.INDEX
+        with patch.dict(self.server.config_module.CONFIG, {'scanSeconds': 1}):
+            with module.COND:
+                index.ready()  # the first look: waited for
+            self.assertEqual([c['source'] for c in index.chunks], ['a.docx'])
+            gate = threading.Event()
+            original = index.files
+            index.files = lambda: (gate.wait(10), original())[1]  # a network folder that takes long to look at
+            write('b', 'banana')
+            index.looked_at = time.monotonic() - 5
+            began = time.perf_counter()
+            with module.COND:
+                index.ready()  # asks for a look, does not wait for it
+                self.assertLess(time.perf_counter() - began, 1.0)
+                self.assertEqual([c['source'] for c in index.chunks], ['a.docx'])
+                looks = index.looks
+            gate.set()
+            with module.COND:
+                module.COND.wait_for(lambda: index.looks > looks, timeout=10)
+            self.assertEqual(sorted(c['source'] for c in index.chunks), ['a.docx', 'b.docx'])
+
     def test_retry_does_not_read_unchanged_files_but_periodic_check_does(self):
         module = self.server.index_module
         path = Path(self.temp.name) / 'good_chunks.jsonl'
