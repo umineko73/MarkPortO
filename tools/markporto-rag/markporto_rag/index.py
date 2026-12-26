@@ -223,7 +223,7 @@ class Index:
 
     def ready(self) -> None:
         """Called by the tools (holding COND) before they read the index. scanSeconds 0: the folders are looked at now, as each tool
-        did before 0.4.18. Else the index is used as it is, and the folders are looked at again in the background when the last
+        did before 0.4.19. Else the index is used as it is, and the folders are looked at again in the background when the last
         look ended scanSeconds ago or more; a tool does not wait for it (thousands of files on a network folder take seconds), only for the
         first look after the start."""
         every = scan_seconds()

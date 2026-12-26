@@ -676,7 +676,7 @@ async def case_one_folder():
     await run("no-word-of-the-question", {"roots": [str(one)], "embedding": off}, no_word_of_the_question)
 
 
-# scanSeconds above 0: a tool answers from the index it has; the folders are looked at again in the background (0.4.18)
+# scanSeconds above 0: a tool answers from the index it has; the folders are looked at again in the background (0.4.19)
 @case("looking")
 async def case_looking():
     folder = BASE / "looking"
