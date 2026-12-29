@@ -130,6 +130,13 @@ public sealed partial class MainViewModel
             return;
         }
 
+        // No file of the list is left by the kinds chosen: an earlier run shows only the documents of those kinds (MP-05).
+        if (showFiles && jobId is null && entries.Count == 0)
+        {
+            run = OfKinds(run, types);
+            finished = OfKinds(finished, types);
+        }
+
         _previous = run;
         _folderJobs = folderJobs;
         _singleInputIsFile = singleFile;
@@ -264,6 +271,13 @@ public sealed partial class MainViewModel
         return ((PreviousRun?)null, done, done is null && PreviousRunFinder.Find(folder) is not null);
     }
 
+    /// <summary>
+    /// The run when all of its documents are of the kinds given; otherwise null. "Resume" goes on with the whole run, so a run
+    /// partly outside the kinds is not shown (its shown part and what "resume" does would differ) (MP-08).
+    /// </summary>
+    private static PreviousRun? OfKinds(PreviousRun? run, IReadOnlyList<DocumentKind> kinds) =>
+        run is { } shown && shown.Documents.All(d => kinds.Contains(d.Kind)) ? shown : null;
+
     /// <summary>Each file of the inputs with its last record in the list (FR-157), and how many of them are in each state.</summary>
     private void ShowEntries(IReadOnlyList<FileEntry> entries, bool other, List<string> notes, bool appendToStatus)
     {
@@ -397,18 +411,33 @@ public sealed partial class MainViewModel
 
         // The run that "resume" acts on: the chosen one, or else the one the output folder has (as when the folder is chosen).
         PreviousRun? run = null;
-        await WhileWaitingAsync(() => UiText.Get("Busy_ReadingFiles"), async () => run = await Task.Run(() =>
+        IReadOnlyList<FileEntry> listed = [];
+        var settings = _store.Current;
+        IReadOnlyList<string> opened = [.. InputPaths];
+        await WhileWaitingAsync(() => UiText.Get("Busy_ReadingFiles"), async () =>
         {
-            var store = new StateStore(outputRoot);
-            return resumeJobId is { } id && store.LoadJob(id) is { } job ? PreviousRunFinder.ForJob(store, job)
-                : PreviousRunFinder.Find(outputRoot);
-        }));
+            run = await Task.Run(() =>
+            {
+                var store = new StateStore(outputRoot);
+                return resumeJobId is { } id && store.LoadJob(id) is { } job ? PreviousRunFinder.ForJob(store, job)
+                    : PreviousRunFinder.Find(outputRoot);
+            });
+            // The opened files are the list too, with their last records: a step turned on afterwards is added to them (MP-03).
+            listed = await Task.Run(() => FileStates.Find(outputRoot, opened, [.. settings.Input.Types], settings.Input.Recurse,
+                settings.Output.FolderLayout, settings.Steps.Step2, settings.Steps.Step3));
+        });
         if (version != _scanVersion || IsRunning)
         {
             return true;
         }
 
         _previous = run;
+        // The list is taken only when every opened document is the last record of its file: a newer run of the same file is not the one
+        // that "resume" goes on (MP-07), and the rows and the list must match (MP-09). Otherwise the list stays empty, as before.
+        var openedJobs = documents.Select(d => d.JobId).ToHashSet();
+        var shown = listed.Where(e => e.Document is { } document && openedJobs.Contains(document.JobId)).ToList();
+        var every = documents.All(d => shown.Any(e => e.Document is { } x && x.JobId == d.JobId && x.DocId == d.DocId));
+        _entries = every ? shown : [];
         var count = documents.Count;
         SetStatus(() =>
         {

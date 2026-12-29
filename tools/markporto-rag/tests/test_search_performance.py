@@ -53,6 +53,31 @@ class SearchPerformanceTests(unittest.TestCase):
                     expected = sorted(chosen, key=lambda i: (values[i], i), reverse=True)[:50]
                     self.assertEqual(tools.semantic_ranks([1.0], chosen), {i: r for r, i in enumerate(expected)})
 
+    def test_a_very_large_whole_setting_is_kept_not_an_error(self):
+        config = self.server.config_module
+        with patch.dict(config.CONFIG, {'recheckSeconds': 10 ** 310, 'scanSeconds': -10 ** 310}):
+            self.assertEqual(config.recheck_seconds(), 86400.0)
+            self.assertEqual(config.scan_seconds(), 0.0)
+
+    def test_a_wrong_configuration_starts_no_look_at_the_folders(self):
+        # no_roots says the configuration is wrong; the startup look would embed the documents through the API before any tool is called
+        module = self.server.index_module
+        with patch.dict(self.server.config_module.RERANK, {'enabled': True, 'url': ''}):
+            with module.COND:
+                module.start_looking()
+            self.assertIsNone(module.INDEX.looker)
+
+    def test_a_look_that_fails_before_reading_does_not_leave_the_tools_waiting(self):
+        module = self.server.index_module
+        index = module.INDEX
+        with patch.dict(self.server.config_module.CONFIG, {'scanSeconds': 1}):
+            index.known = lambda: (_ for _ in ()).throw(OverflowError('a setting too large'))
+            with module.COND:
+                index.start_looking()
+                looked = module.COND.wait_for(lambda: index.looks > 0 and not index.looking, timeout=10)
+            self.assertTrue(looked)
+            self.assertFalse(index.looking)
+
     def test_a_tool_does_not_wait_for_a_slow_look_at_the_folders(self):
         import threading
         module = self.server.index_module

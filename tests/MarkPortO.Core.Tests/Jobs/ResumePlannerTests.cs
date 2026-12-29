@@ -100,6 +100,31 @@ public class ResumePlannerTests
     }
 
     [Fact]
+    public void RereadMarks_ACopyOnScreenThatIsOlder_DoesNotDropTheMarksAlreadySaved()
+    {
+        using var dir = new TempDir();
+        var document = Doc(dir, s3: StepStatus.Done);
+        document.Pages =
+        [
+            new PageRecord { Index = 1, Step3 = PageStep3Status.Done },
+            new PageRecord { Index = 2, Step3 = PageStep3Status.Done },
+        ];
+        var store = new StateStore(dir.Combine("out"));
+        var job = new JobState { JobId = Guid.NewGuid() };
+        store.SaveJob(job);
+        store.SaveDocument(job.JobId, document);
+
+        // The copy on screen is read before page 1 is marked (from another copy); marking page 2 on it keeps page 1's mark.
+        var onScreen = store.LoadDocument(job.JobId, document.DocId)!;
+        var later = store.LoadDocument(job.JobId, document.DocId)!;
+        Assert.True(RereadMarks.Set(store, later, [1], marked: true));
+        Assert.True(RereadMarks.Set(store, onScreen, [2], marked: true));
+
+        Assert.Equal([true, true], store.LoadDocument(job.JobId, document.DocId)!.Pages.Select(p => p.RereadMark));
+        Assert.Equal([true, true], onScreen.Pages.Select(p => p.RereadMark));
+    }
+
+    [Fact]
     public void Stale_PagesReadWithOtherSettingsThanThoseOfNow_AreFound_FR139()
     {
         using var dir = new TempDir();

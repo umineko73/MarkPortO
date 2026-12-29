@@ -46,12 +46,22 @@ public static class RereadMarks
         }
 
         var wanted = pageIndexes.ToHashSet();
-        foreach (var page in Markable(document).Where(p => wanted.Contains(p.Index)))
+
+        // The document on screen can be older than the saved one (a mark put on another page since): the change is made on the saved
+        // document, so that the marks of the other pages are kept; then the document on screen takes the marks that were saved.
+        var saved = store.LoadDocument(document.JobId, document.DocId) ?? document;
+        foreach (var page in Markable(saved).Where(p => wanted.Contains(p.Index)))
         {
             page.RereadMark = marked;
         }
 
-        store.SaveDocument(document.JobId, document);
+        store.SaveDocument(document.JobId, saved);
+        var savedMarks = Markable(saved).ToDictionary(p => p.Index, p => p.RereadMark);
+        foreach (var page in Markable(document).Where(p => savedMarks.ContainsKey(p.Index)))
+        {
+            page.RereadMark = savedMarks[page.Index];
+        }
+
         return true;
     }
 

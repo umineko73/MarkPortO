@@ -225,4 +225,81 @@ public sealed class RunAndPreviousViewModelTests
 
         Assert.Empty(screen.Model.Files);
     });
+
+    [Fact]
+    public void AStepTurnedOnAfterOpeningAPastOutput_IsAddedToTheOpenedFiles() => Sta.Run(screen =>
+    {
+        var a = Source(screen, "in", "a.docx");
+        var output = screen.Settings.Output.Folder;
+        var job = FakeRecords.Write(output, [a], o => { o.Step2 = false; o.Step3 = false; }); // done; neither Step2 nor Step3 was run
+        var document = new StateStore(output).LoadDocument(job.JobId, "d0001")!;
+
+        var opened = screen.Model.OpenPastAsync(output, [document]);
+        WaitFor(screen, () => opened.IsCompleted, () => "the past output was not opened");
+
+        screen.Model.Step2 = true;
+        WaitFor(screen, () => screen.Model.Files.Count == 1 && screen.Model.Files[0].Entry?.State == FileState.StepPending,
+            () => "Step2 was not added to the opened file");
+        Assert.Equal((0, 1, 0), (screen.Model.ResumeCounts.GoOn, screen.Model.ResumeCounts.Steps, screen.Model.ResumeCounts.New));
+    });
+
+    [Fact]
+    public void AFilterThatLeavesNoFile_ARefreshShowsNoEarlierFile() => Sta.Run(screen =>
+    {
+        var a = Source(screen, "in", "a.docx");
+        FakeRecords.Write(screen.Settings.Output.Folder, [a]);
+        screen.Model.InputPaths.Add(Folder(screen, "in"));
+        WaitFor(screen, () => screen.Model.Files.Count == 1 && !screen.Model.IsRefreshingFiles, () => "the run was not listed");
+
+        screen.Store.Update(s => s.Input.Types.Remove(DocumentKind.Docx));
+        screen.Model.RefreshFilesCommand.Execute(null);
+        WaitFor(screen, () => screen.Model.Files.Count == 0 && !screen.Model.IsRefreshingFiles, () => "the earlier file came back");
+
+        Assert.Empty(screen.Model.Files);
+    });
+
+    [Fact]
+    public void OpeningAnEarlierRun_DoesNotResumeANewerRunOfTheSameFile() => Sta.Run(screen =>
+    {
+        var a = Source(screen, "in", "a.docx");
+        var output = screen.Settings.Output.Folder;
+        var older = FakeRecords.Write(output, [a], o => { o.Step2 = false; o.Step3 = false; }, DateTime.Now.AddHours(-1));
+        var newer = FakeRecords.Write(output, [a], o => { o.Step2 = false; o.Step3 = false; });
+        var store = new StateStore(output);
+        var left = store.LoadJob(newer.JobId)!;
+        left.Status = JobStatus.Interrupted;
+        store.SaveJob(left, touch: false);
+        var unfinished = store.LoadDocument(newer.JobId, "d0001")!;
+        unfinished.Step2 = StepStatus.Pending;
+        store.SaveDocument(newer.JobId, unfinished);
+
+        screen.Model.Step2 = false;
+        screen.Model.Step3 = false;
+        var opened = screen.Model.OpenPastAsync(output, [store.LoadDocument(older.JobId, "d0001")!]);
+        WaitFor(screen, () => opened.IsCompleted, () => "the earlier run was not opened");
+
+        Assert.Equal((0, 0, 0), (screen.Model.ResumeCounts.GoOn, screen.Model.ResumeCounts.Steps, screen.Model.ResumeCounts.New));
+    });
+
+    [Fact]
+    public void OpeningFilesOfTwoRuns_WhenOneIsNewerForAFile_KeepsEveryOpenedRowOnAStepChange() => Sta.Run(screen =>
+    {
+        var a = Source(screen, "in", "a.docx");
+        var b = Source(screen, "in", "b.docx");
+        var output = screen.Settings.Output.Folder;
+        var older = FakeRecords.Write(output, [a, b], o => { o.Step2 = false; o.Step3 = false; }, DateTime.Now.AddHours(-1));
+        FakeRecords.Write(output, [a], o => { o.Step2 = false; o.Step3 = false; }); // a is newer in another run
+        var store = new StateStore(output);
+        var documents = new[] { store.LoadDocument(older.JobId, "d0001")!, store.LoadDocument(older.JobId, "d0002")! };
+
+        screen.Model.Step2 = false;
+        screen.Model.Step3 = false;
+        var opened = screen.Model.OpenPastAsync(output, documents);
+        WaitFor(screen, () => opened.IsCompleted, () => "the earlier runs were not opened");
+        Assert.Equal(2, screen.Model.Files.Count);
+
+        screen.Model.Step2 = true;
+        screen.Pump();
+        Assert.Equal(2, screen.Model.Files.Count);
+    });
 }

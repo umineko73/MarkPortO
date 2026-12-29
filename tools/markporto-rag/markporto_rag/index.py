@@ -25,6 +25,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
+from . import config as config_module
 from .config import (EMB, LABELS, ROOTS, background_retry_seconds, batch_size, log, passage_overlap, recheck_seconds, scan_seconds,
                      wait_seconds)
 from .vectors import OtherModel, as_rows, embed, fullest, normalized, np, pieces_of, rows_dim, same_model, valid_vectors
@@ -250,9 +251,9 @@ class Index:
     def look_once(self) -> None:
         """One look (holding COND): finds and reads the files that changed without COND, and takes it again only
         to put them into the index."""
-        known = self.known()
         looked = None
         try:
+            known = self.known()
             with released():
                 looked = self.look(known)
         except Exception as ex:  # a network folder gone a moment: the index stays as it was, and is looked at again later
@@ -576,6 +577,9 @@ def start_looking() -> None:
     """The server starts: the first look at the folders begins now (scanSeconds above 0), so that it is done or under way when the first
     tool is called."""
     with COND:
+        # A configuration that is wrong is not used by a tool (no_roots says so): nothing is read for it, nor embedded.
+        if config_module.CONFIG_ERROR or config_module.check_embedding_config() or config_module.check_rerank_config():
+            return
         if scan_seconds() > 0 and INDEX.looker is None:
             INDEX.start_looking()
 

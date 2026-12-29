@@ -559,8 +559,15 @@ public sealed class JobState
 
     public JobStatus Status { get; set; } = JobStatus.Running;
 
-    /// <summary>The inputs given at start (normalized absolute paths); used to pick the job to resume.</summary>
-    public List<string> Inputs { get; set; } = [];
+    private List<string> _inputs = [];
+
+    /// <summary>The inputs given at start (normalized absolute paths); used to pick the job to resume. A job.json with no list, or with an
+    /// empty path in it, has none of those (the others are kept).</summary>
+    public List<string> Inputs
+    {
+        get => _inputs;
+        set => _inputs = value is null ? [] : [.. value.Where(p => !string.IsNullOrEmpty(p))];
+    }
 
     /// <summary>The input folder for a folder run; empty for individual files.</summary>
     public string InputRoot { get; set; } = string.Empty;

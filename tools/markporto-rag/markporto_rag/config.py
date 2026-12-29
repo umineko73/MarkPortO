@@ -231,15 +231,13 @@ def retry_seconds() -> float:
 
 def whole_setting(name: str, default: int, low: int, high: int) -> int:
     """A whole number of the configuration, kept between low and high; the default when it is not one."""
-    value = CONFIG.get(name, default)
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-        return default
-    return int(min(max(value, low), high))
+    return whole_setting_of(CONFIG, name, default, low, high)
 
 
 def whole_setting_of(section: dict, name: str, default: int, low: int, high: int) -> int:
     value = section.get(name, default)
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    # A whole number is kept as it is (a very large one cannot be made a float: the check would fail on it).
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or (isinstance(value, float) and not math.isfinite(value)):
         return default
     return int(min(max(value, low), high))
 
