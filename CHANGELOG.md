@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.19 (2026-12-29)
+
+### What's new
+
+- The file list is not reloaded each time a conversion option changes. Press F5 to refresh it.
+- The search server answers at once from the index it has, and checks the output folders again in the background. The new `scanSeconds` setting (default 10) sets how often; 0 checks on every search.
+- The search server does not start embedding documents while its configuration has an error.
+- Step 2 or Step 3 can be added to finished files opened from past outputs.
+
+### Fixes
+
+- Page re-read marks are no longer lost after Step 2 is switched on following a conversion.
+- Resuming an earlier run no longer goes on with a newer run of the same file.
+- A filter that leaves no file no longer shows an earlier run after F5.
+- A damaged job record with an empty input no longer stops the file list from updating.
+
 ## 0.4.18 (2026-12-24)
 
 ### What's new
