@@ -2284,6 +2284,38 @@ async def case_rerank():
     await run("rerank-wrong", {"roots": [str(rr_root)], "embedding": off, "rerank": {"enabled": True, "url": api.url}}, rerank_needs_a_model)
 
 
+RD_TEXT = "# 設計書\n\n" + "本文の一行。\n" * 300
+
+
+@case("read-document")
+async def case_read_document():
+    rd = BASE / "read-document"
+    write(rd / "設計書", [chunk("c0001", "A：タイムアウトは30秒。"), chunk("c0002", "B：別の話。", prev="c0001")])
+    (rd / "設計書" / "設計書.md").write_text(RD_TEXT, encoding="utf-8")
+    # its Markdown is out of its folder: it must not be read
+    write(rd / "手順書", [chunk("c0001", "再開の手順。", source="手順書.docx", markdown="../設計書/設計書.md")])
+    await run("read-document", {"roots": [str(rd)], "embedding": {"enabled": False}}, read_document_checks)
+
+
+async def read_document_checks(call):
+    docs = await call("list_documents", {})
+    by_source = {d["source"]: d for d in docs.get("documents", [])}
+    doc_id = by_source.get("設計書.docx", {}).get("id")
+    check("list_documents gives an id for each document", bool(doc_id), docs)
+    whole = await call("read_document", {"document_id": doc_id, "max_chars": 100000})
+    check("read_document gives the whole Markdown", whole.get("text") == RD_TEXT and "next" not in whole, whole)
+    part = await call("read_document", {"document_id": doc_id, "max_chars": 100})
+    check("a part is max_chars of text, and next is the offset of the rest",
+          part.get("text") == RD_TEXT[:100] and part.get("next") == 100 and part.get("total") == len(RD_TEXT), part)
+    rest = await call("read_document", {"document_id": doc_id, "offset": part.get("next", 0), "max_chars": 100000})
+    check("the text from the offset is the rest", rest.get("text") == RD_TEXT[100:], rest)
+    bad_id = by_source.get("手順書.docx", {}).get("id")
+    out = await call("read_document", {"document_id": bad_id})
+    check("a Markdown out of the folder of its document is not read", "error" in out and "text" not in out, out)
+    unknown = await call("read_document", {"document_id": "nothing/here_chunks.jsonl"})
+    check("an unknown id gives an error and no text", "error" in unknown and "text" not in unknown, unknown)
+
+
 async def main(names: list[str]) -> None:
     known = [n for n, _ in CASES]
     if names == ["--list"]:

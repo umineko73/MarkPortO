@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU General Public License along with MarkPortO.
 # If not, see <https://www.gnu.org/licenses/gpl-3.0.html>.
 
-"""The MCP tools: search_docs, read_chunk, list_documents."""
+"""The MCP tools: search_docs, read_chunk, list_documents, read_document."""
 from __future__ import annotations
 
 import math
@@ -350,7 +350,7 @@ def list_documents(path: str | None = None, offset: int = 0, limit: int = 200) -
     INDEX.ready()
     docs: dict[str, dict] = {}
     for c in INDEX.chunks:
-        d = docs.setdefault(c["file"], {"source": c["source"], "path": where(c),
+        d = docs.setdefault(c["file"], {"id": c["base"], "source": c["source"], "path": where(c),
                                         "markdown": str(Path(c["folder"]) / c["markdown"]) if c.get("_markdown_ok", True) else None,
                                         "sourceModified": c.get("sourceModified"), "chunks": 0})
         d["chunks"] += 1
@@ -371,5 +371,40 @@ def list_documents(path: str | None = None, offset: int = 0, limit: int = 200) -
     }
     result = {"roots": [str(r) for r in ROOTS], "embedding": embedding, "warnings": INDEX.warnings, "total": total, "documents": page}
     if start + size < total:
+        result["next"] = start + size
+    return result
+
+
+@mcp.tool()
+@one_at_a_time
+def read_document(document_id: str, offset: int = 0, max_chars: int = 20000) -> dict:
+    """The Markdown of a document that list_documents gives (its "id"): the whole text, or the part from "offset" (in characters) of up
+    to "max_chars" (at most 200000). "next" is the offset of the next part. Only the Markdown of a searched document is read, and only
+    when it is in the folder of that document (a file out of it, or through a link out of it, is not read)."""
+    if (error := no_roots()) is not None:
+        return error
+    INDEX.ready()
+    doc = next((c for c in INDEX.chunks if c["base"] == document_id), None) if isinstance(document_id, str) else None
+    if doc is None:
+        return {"error": f"No document with the id {document_id!r} (list_documents gives the ids)."}
+    folder = Path(doc["folder"])
+    target = folder / doc["markdown"]
+    refused = {"error": "The Markdown of this document is not in its folder, so it is not read."}
+    if not doc.get("_markdown_ok", True):
+        return refused
+    try:
+        real = target.resolve(strict=True)
+        if not real.is_relative_to(folder.resolve()) or not real.is_file():
+            return refused
+        text = real.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError as ex:
+        return {"error": f"The Markdown could not be read ({ex})."}
+    start = offset if isinstance(offset, int) and not isinstance(offset, bool) else 0
+    start = max(0, start)
+    size = max_chars if isinstance(max_chars, int) and not isinstance(max_chars, bool) else 20000
+    size = max(1, min(size, 200000))
+    result = {"id": document_id, "source": doc["source"], "path": where(doc), "markdown": str(target),
+              "sourceModified": doc.get("sourceModified"), "total": len(text), "offset": start, "text": text[start:start + size]}
+    if start + size < len(text):
         result["next"] = start + size
     return result

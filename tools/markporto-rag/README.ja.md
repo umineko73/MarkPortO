@@ -15,6 +15,7 @@ MarkPortO が書く RAG用チャンク（`<名前>_chunks.jsonl`）を検索す�
 |---|---|
 | `search_docs(query, k=5, source=None, path=None)` | 質問に近いチャンクを k 件。`source` で元のファイル名を、`path` で変換したフォルダからのパス（例: 版のフォルダ `"v1.2"`。フォルダ名が丸ごと合うものを先に探すので、`v1.20` は混ざらない。`"v1.2/"` と書くとそのフォルダだけ）を絞る |
 | `read_chunk(key, neighbors=1)` | チャンクを前後のチャンク（最大3つずつ）と一緒に読む。前後のチャンクは近いものから `readChars` まで（途中で切ったものは `"truncated": true`） |
+| `read_document(document_id, offset=0, max_chars=20000)` | 文書の Markdown を全部、または `offset` から `max_chars` 字ずつ読む。`document_id` は `list_documents` の `id`。続きがあれば `next`。検索の対象の文書のフォルダの中のファイルだけ読む |
 | `list_documents(path=None, offset=0, limit=200)` | 検索の対象の文書の一覧と、使っている埋め込み（設定のモデル、実際のベクトルの次元）。次元が違えば、別のモデルが答えている。`path` で絞り、多いときは `offset` で続きを読む（`total` が全部の数、`next` が次の `offset`） |
 
 検索の結果には、何で見つかったか（`matchedBy`: `"keywords"`・`"meaning"`）が付きます。質問の言葉を含むチャンクが1つもなく、意味の検索だけで見つかったときは、`note` にそう書きます（答えにならないかもしれない、というしるし）。
@@ -25,6 +26,10 @@ MarkPortO が書く RAG用チャンク（`<名前>_chunks.jsonl`）を検索す�
 2. [uv](https://docs.astral.sh/uv/) を入れる（`winget install astral-sh.uv`）。MCP の部品（Python の `mcp`）と計算の部品（`numpy`）は、初回の起動で uv が取ってきます（インターネットが要ります。proxy がある PC は下の「proxy がある・インターネットにつながらない PC」）。`numpy` がなくても動きますが、意味の検索が遅くなります（2万のチャンクで1回 0.3 秒ほど）。
 3. 設定ファイルを作る: `markporto-rag.sample.json` を `%APPDATA%\MarkPortO\markporto-rag.json` に写して、`roots` に MarkPortO の出力先を書く。
 4. 意味の検索も使うなら、LM Studio で埋め込みのモデル（例: `multilingual-e5-small` の GGUF）を入れて、サーバーを起動しておく。
+
+## キーワードだけで使う
+
+意味の検索（埋め込み）を使わないなら、`markporto-rag.sample.json` の代わりに `markporto-rag.keyword.sample.json` を写します。埋め込みと並べ直しは止まり、検索は言葉の一致（キーワード）だけになります。モデルも API も要りません。GPU のない PC（CPU だけで動く PC）向けの設定です。確かめ方は `list_documents` で `"embedding": {"available": false}` になること。
 
 ## 設定（JSON）
 

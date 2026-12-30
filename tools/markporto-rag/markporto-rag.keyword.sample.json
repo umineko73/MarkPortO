@@ -1,0 +1,16 @@
+{
+  "roots": [
+    "D:\\MarkPortO-out"
+  ],
+  "embedding": {
+    "enabled": false
+  },
+  "rerank": {
+    "enabled": false
+  },
+  "scanSeconds": 10,
+  "recheckSeconds": 300,
+  "maxResults": 10,
+  "textChars": 1500,
+  "readChars": 20000
+}
