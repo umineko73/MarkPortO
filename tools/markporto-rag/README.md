@@ -4,9 +4,9 @@ English | [日本語](README.ja.md)
 
 A small MCP server that searches the chunks for RAG that MarkPortO writes (`<name>_chunks.jsonl`). Registered in a tool such as Claude Code, it lets the model search design documents and the like, and answer **with the source** (the original file, the pages, the headings and the page images).
 
-- No database: every `*_chunks.jsonl` under the folders is read into memory (with 20,000 chunks, a search by meaning takes a few milliseconds). A file that is added or changed is read again, alone, at the next search.
-- The embeddings are made in the background. Meanwhile a search answers by keywords, and its `note` and the `pendingChunks` of `list_documents` say how far it is; with a few, a search waits up to `waitSeconds` and uses the search by meaning too. The embeddings are kept, so only changed documents are embedded again.
-- The search mixes keywords (pairs of characters for Japanese, words for English) with a search by meaning through an embedding API (OpenAI compatible: LM Studio, Ollama ...). Without the embedding API it uses the keywords only.
+- No database: every `*_chunks.jsonl` under the folders is read into memory (with 20,000 chunks, a vector search takes a few milliseconds). A file that is added or changed is read again, alone, at the next search.
+- The embeddings are made in the background. Meanwhile a search answers by keywords, and its `note` and the `pendingChunks` of `list_documents` say how far it is; with a few, a search waits up to `waitSeconds` and uses the vector search too. The embeddings are kept, so only changed documents are embedded again.
+- The search mixes keywords (pairs of characters for Japanese, words for English) with a vector search through an embedding API (OpenAI compatible: LM Studio, Ollama ...). Without the embedding API it uses the keywords only.
 - The documents do not leave the computer (only when the embedding API is a cloud service, the text of the chunks is sent to it).
 
 ## Tools
@@ -18,18 +18,18 @@ A small MCP server that searches the chunks for RAG that MarkPortO writes (`<nam
 | `read_document(document_id, offset=0, max_chars=20000)` | The Markdown of a document, whole, or from `offset` up to `max_chars` characters. `document_id` is the `id` from `list_documents`; `next` is the offset of the rest. Only files in the folder of a searched document are read |
 | `list_documents(path=None, offset=0, limit=200)` | The documents that are searched, and the embedding in use (the model of the configuration, the dimension of the vectors); another dimension means another model answered. `path` narrows it; with many, `offset` reads on (`total` is all of them, `next` the next `offset`) |
 
-Each result says what found it (`matchedBy`: `"keywords"`, `"meaning"`). When no chunk has the words of the question and the results were found by meaning only, the `note` says so (they may not answer it).
+Each result says what found it (`matchedBy`: `"keywords"`, `"meaning"`). When no chunk has the words of the question and the results were found by vector search only, the `note` says so (they may not answer it).
 
 ## Setting up
 
 1. Convert with MarkPortO with the preset For RAG, or with "Write the chunks for RAG (_chunks.jsonl)" on in the details of the steps (`--chunks on` on the command line).
-2. Install [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv`). The MCP package (`mcp` for Python) and `numpy` are fetched by uv the first time (this needs the internet; behind a proxy, see "Behind a proxy, or without the internet" below). Without `numpy` the server still works, but the search by meaning is slower (about 0.3 seconds a search with 20,000 chunks).
+2. Install [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv`). The MCP package (`mcp` for Python) and `numpy` are fetched by uv the first time (this needs the internet; behind a proxy, see "Behind a proxy, or without the internet" below). Without `numpy` the server still works, but the vector search is slower (about 0.3 seconds a search with 20,000 chunks).
 3. Make the configuration: copy `markporto-rag.sample.json` to `%APPDATA%\MarkPortO\markporto-rag.json` and write the output folder of MarkPortO in `roots`.
-4. For the search by meaning, load an embedding model in LM Studio (for example a GGUF of `multilingual-e5-small`) and start its server.
+4. For the vector search, load an embedding model in LM Studio (for example a GGUF of `multilingual-e5-small`) and start its server.
 
 ## Keywords only
 
-To skip the search by meaning (embeddings), copy `markporto-rag.keyword.sample.json` instead of `markporto-rag.sample.json`. Embeddings and reranking stay off, and search uses only keywords. No model or API is needed. It is meant for a PC without a GPU (one that runs on the CPU only). To check, `list_documents` shows `"embedding": {"available": false}`.
+To skip the vector search (embeddings), copy `markporto-rag.keyword.sample.json` instead of `markporto-rag.sample.json`. Embeddings and reranking stay off, and search uses only keywords. No model or API is needed. It is meant for a PC without a GPU (one that runs on the CPU only). To check, `list_documents` shows `"embedding": {"available": false}`.
 
 ## Configuration (JSON)
 
@@ -50,7 +50,7 @@ The file named by `MARKPORTO_RAG_CONFIG`, else `%APPDATA%\MarkPortO\markporto-ra
 | `embedding.waitSeconds` | `10` | Seconds a search waits for the embedding under way to finish (after that it answers by keywords) |
 | `cacheDir` | `%LOCALAPPDATA%\markporto-rag\cache` | Where the embeddings are kept (computed again only when a jsonl changes) |
 | `textChars` / `maxResults` | `1500` / `20` | How much text a search result has / the most results |
-| `meaningCandidates` | `50` | How many of the chunks nearest by meaning a search takes (those far from the question are not results) |
+| `meaningCandidates` | `50` | How many chunks nearest to the question a vector search takes (those far from the question are not results) |
 | `readChars` | `20000` | The most text of the chunks around the one that `read_chunk` reads (that one is always whole) |
 | `recheckSeconds` | `300` | Every so many seconds the files are compared by what is in them too (read again after a copy or a sync that kept their size and time); `0`: never |
 | `scanSeconds` | `10` | A search answers at once from the index it has, and the folders are looked at again in the background when the last look was this many seconds ago (a document converted since is found by the searches after it); `0`: the folders are looked at by each search (slow with many files) |
@@ -135,7 +135,7 @@ The first time, uv fetches the packages (`mcp`, `numpy`; numpy is about 15 MB) f
 
    Instead of `--offline`, you can make `HTTPS_PROXY` (and `UV_SYSTEM_CERTS` if needed) environment variables of your Windows user (Settings > System > About > Advanced system settings > Environment Variables); the tools use them after they are opened again.
 
-- If the packages cannot be fetched, the server works without `--with numpy` (the search by meaning is slower: about 0.3 seconds a search with 20,000 chunks). `mcp` is needed.
+- If the packages cannot be fetched, the server works without `--with numpy` (the vector search is slower: about 0.3 seconds a search with 20,000 chunks). `mcp` is needed.
 - Older versions of uv name the certificate option differently (`UV_NATIVE_TLS`): if `uv --version` is older than 0.11, update it with `uv self update`, or use that name.
 
 ## Examples
