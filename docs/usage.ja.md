@@ -731,7 +731,7 @@ ZIP の `tools\markporto-rag\` にある MCP サーバー `markporto-rag` を Cl
    { "roots": ["D:\\MarkPortO-out"] }
    ```
 
-4. 道具に登録します。Claude Code の例（パスは展開したフォルダに合わせます）:
+4. ツールに登録します。Claude Code の例（パスは展開したフォルダに合わせます）:
 
    ```
    claude mcp add --scope user markporto-rag -- uv run --no-project --with mcp --with numpy python C:\MarkPortO\tools\markporto-rag\server.py
@@ -739,8 +739,8 @@ ZIP の `tools\markporto-rag\` にある MCP サーバー `markporto-rag` を Cl
 
 5. 頼みます。例: 「設計書から、中断した変換の再開の仕方を調べて。ページも示して」。
 
-- 既定では LM Studio（`http://localhost:1234/v1`）の埋め込みのモデルにつなぎ、つながれば意味の検索も使います。つながらなければキーワードだけで探します。
-- ほかの埋め込みのモデル、クラウドの API、埋め込みを先に作る方法、ほかの道具の登録の仕方は、[tools/markporto-rag/README.ja.md](../tools/markporto-rag/README.ja.md) を見てください。
+- 既定では LM Studio（`http://localhost:1234/v1`）の埋め込みのモデルにつなぎ、つながればベクトル検索も使います。つながらなければキーワードだけで探します。
+- ほかの埋め込みのモデル、クラウドの API、埋め込みを先に作る方法、ほかのツールへの登録の仕方は、[tools/markporto-rag/README.ja.md](../tools/markporto-rag/README.ja.md) を見てください。
 - 文書は PC の外へ出ません（クラウドの API を使うときだけ、チャンクの文字が送られます）。
 - 変換し直すと、次の検索で自動で読み直します。同じ文書の古い出力が同じフォルダにあると、重なって見つかります。
 - **版ごとにフォルダを分けた文書**は、古い版で答えたり版を混ぜたりすることがあります。検索の対象（`roots`）を最新版だけにするか、版を指定して頼んでください（「v1.2 の設計書から…」）。

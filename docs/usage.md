@@ -739,7 +739,7 @@ Register the MCP server `markporto-rag` (in `tools\markporto-rag\` of the ZIP) i
 
 5. Ask, for example: "Find in the design documents how an interrupted conversion is resumed, with the pages."
 
-- By default it connects to an embedding model of LM Studio (`http://localhost:1234/v1`) and also searches by meaning. Without it, it searches by keywords only.
+- By default it connects to an embedding model of LM Studio (`http://localhost:1234/v1`) and also uses vector search. Without it, it searches by keywords only.
 - Other embedding models, cloud APIs, making the embeddings beforehand and other tools are in [tools/markporto-rag/README.md](../tools/markporto-rag/README.md).
 - The documents do not leave the computer (only with a cloud API is the text of the chunks sent).
 - A new conversion is read at the next search. Old output of the same document in the same folders is found twice.

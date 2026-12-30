@@ -2,34 +2,34 @@
 
 [English](README.md) | 日本語
 
-MarkPortO が書く RAG用チャンク（`<名前>_chunks.jsonl`）を検索する、小さな MCP サーバーです。Claude Code などの道具に登録すると、そのモデルが設計書などを探し、**出どころ（元のファイル・ページ・見出し・ページ画像）つき**で答えられます。
+MarkPortO が書く RAG用チャンク（`<名前>_chunks.jsonl`）を検索する、小さな MCP サーバーです。Claude Code などのツールに登録すると、そのモデルが設計書などを探し、**出どころ（元のファイル・ページ・見出し・ページ画像）つき**で答えられます。
 
-- データベースは使いません。フォルダの下の `*_chunks.jsonl` をすべてメモリに読みます（2万のチャンクで、意味の検索1回が数ミリ秒）。ファイルが増えたり変わったりすると、次の検索でそのファイルだけ読み直します。
-- 埋め込みは裏で作ります。作っている間も検索はキーワードで答え、結果の `note` と `list_documents` の `pendingChunks` に進み具合が出ます。少しなら、検索が `waitSeconds` まで待って意味の検索も使います。作った埋め込みは残すので、次からは変わった文書だけです。
-- 検索は、キーワード（日本語は2文字ずつ、英語は単語）と、埋め込み（LM Studio・Ollama など OpenAI 互換の API）による意味の検索を混ぜます。埋め込みにつながらないときは、キーワードだけで動きます。
+- データベースは使いません。フォルダの下の `*_chunks.jsonl` をすべてメモリに読みます（2万のチャンクで、ベクトル検索1回が数ミリ秒）。ファイルが増えたり変わったりすると、次の検索でそのファイルだけ読み直します。
+- 埋め込みは裏で作ります。作っている間も検索はキーワードで答え、結果の `note` と `list_documents` の `pendingChunks` に進み具合が出ます。少しなら、検索が `waitSeconds` まで待ってベクトル検索も使います。作った埋め込みは残すので、次からは変わった文書だけです。
+- 検索は、キーワード（日本語は2文字ずつ、英語は単語）と、埋め込み（LM Studio・Ollama など OpenAI 互換の API）によるベクトル検索を混ぜます。埋め込みにつながらないときは、キーワードだけで動きます。
 - 文書は PC の外へ送りません（埋め込みの API をクラウドにしたときだけ、チャンクの文字をその API へ送ります）。
 
-## 道具
+## ツール
 
-| 道具 | すること |
+| ツール | すること |
 |---|---|
 | `search_docs(query, k=5, source=None, path=None)` | 質問に近いチャンクを k 件。`source` で元のファイル名を、`path` で変換したフォルダからのパス（例: 版のフォルダ `"v1.2"`。フォルダ名が丸ごと合うものを先に探すので、`v1.20` は混ざらない。`"v1.2/"` と書くとそのフォルダだけ）を絞る |
 | `read_chunk(key, neighbors=1)` | チャンクを前後のチャンク（最大3つずつ）と一緒に読む。前後のチャンクは近いものから `readChars` まで（途中で切ったものは `"truncated": true`） |
 | `read_document(document_id, offset=0, max_chars=20000)` | 文書の Markdown を全部、または `offset` から `max_chars` 字ずつ読む。`document_id` は `list_documents` の `id`。続きがあれば `next`。検索の対象の文書のフォルダの中のファイルだけ読む |
 | `list_documents(path=None, offset=0, limit=200)` | 検索の対象の文書の一覧と、使っている埋め込み（設定のモデル、実際のベクトルの次元）。次元が違えば、別のモデルが答えている。`path` で絞り、多いときは `offset` で続きを読む（`total` が全部の数、`next` が次の `offset`） |
 
-検索の結果には、何で見つかったか（`matchedBy`: `"keywords"`・`"meaning"`）が付きます。質問の言葉を含むチャンクが1つもなく、意味の検索だけで見つかったときは、`note` にそう書きます（答えにならないかもしれない、というしるし）。
+検索の結果には、何で見つかったか（`matchedBy`: `"keywords"`・`"meaning"`）が付きます。質問の言葉を含むチャンクが1つもなく、ベクトル検索だけで見つかったときは、`note` にそう書きます（答えにならないかもしれない、というしるし）。
 
 ## 準備
 
 1. MarkPortO で、プリセット「RAG用」、または「ステップの詳細」の「RAG用チャンク（_chunks.jsonl）を書く」をオンにして変換する（CLI は `--chunks on`）。
-2. [uv](https://docs.astral.sh/uv/) を入れる（`winget install astral-sh.uv`）。MCP の部品（Python の `mcp`）と計算の部品（`numpy`）は、初回の起動で uv が取ってきます（インターネットが要ります。proxy がある PC は下の「proxy がある・インターネットにつながらない PC」）。`numpy` がなくても動きますが、意味の検索が遅くなります（2万のチャンクで1回 0.3 秒ほど）。
+2. [uv](https://docs.astral.sh/uv/) を入れる（`winget install astral-sh.uv`）。MCP の部品（Python の `mcp`）と計算の部品（`numpy`）は、初回の起動で uv が取ってきます（インターネットが要ります。proxy がある PC は下の「proxy がある・インターネットにつながらない PC」）。`numpy` がなくても動きますが、ベクトル検索が遅くなります（2万のチャンクで1回 0.3 秒ほど）。
 3. 設定ファイルを作る: `markporto-rag.sample.json` を `%APPDATA%\MarkPortO\markporto-rag.json` に写して、`roots` に MarkPortO の出力先を書く。
-4. 意味の検索も使うなら、LM Studio で埋め込みのモデル（例: `multilingual-e5-small` の GGUF）を入れて、サーバーを起動しておく。
+4. ベクトル検索も使うなら、LM Studio で埋め込みのモデル（例: `multilingual-e5-small` の GGUF）を入れて、サーバーを起動しておく。
 
 ## キーワードだけで使う
 
-意味の検索（埋め込み）を使わないなら、`markporto-rag.sample.json` の代わりに `markporto-rag.keyword.sample.json` を写します。埋め込みと並べ直しは止まり、検索は言葉の一致（キーワード）だけになります。モデルも API も要りません。GPU のない PC（CPU だけで動く PC）向けの設定です。確かめ方は `list_documents` で `"embedding": {"available": false}` になること。
+ベクトル検索（埋め込み）を使わないなら、`markporto-rag.sample.json` の代わりに `markporto-rag.keyword.sample.json` を写します。埋め込みと並べ直しは止まり、検索は言葉の一致（キーワード）だけになります。モデルも API も要りません。GPU のない PC（CPU だけで動く PC）向けの設定です。確かめ方は `list_documents` で `"embedding": {"available": false}` になること。
 
 ## 設定（JSON）
 
@@ -50,7 +50,7 @@ MarkPortO が書く RAG用チャンク（`<名前>_chunks.jsonl`）を検索す�
 | `embedding.waitSeconds` | `10` | 埋め込みを作っている途中の検索が、終わるのを待つ秒数（過ぎたらキーワードだけで答える） |
 | `cacheDir` | `%LOCALAPPDATA%\markporto-rag\cache` | 埋め込みを残す場所（jsonl が変わったときだけ計算し直す） |
 | `textChars` / `maxResults` | `1500` / `20` | 検索の結果に入れる本文の長さ / 返す件数の上限 |
-| `meaningCandidates` | `50` | 意味の検索で、質問に近い順に何件までを候補にするか（遠いものは結果にしない） |
+| `meaningCandidates` | `50` | ベクトル検索で、質問に近い順に何件までを候補にするか（遠いものは結果にしない） |
 | `readChars` | `20000` | `read_chunk` で、前後のチャンクの本文を合わせて何文字まで返すか（読むチャンクそのものは、いつも全部） |
 | `recheckSeconds` | `300` | この秒数ごとに、ファイルの中身でも変わったかを確かめる（大きさと時刻を保ったままの上書き・同期でも読み直す）。`0` で確かめない |
 | `scanSeconds` | `10` | 検索は今ある索引ですぐ答え、前にフォルダを見てからこの秒数がたっていれば、裏でフォルダを見直す（新しく変換した文書は、そのあとの検索から出る）。`0` で検索のたびに見る（ファイルが多いと遅い） |
@@ -106,7 +106,7 @@ Cohere は `"url": "https://api.cohere.com/v2"`、Jina は `"url": "https://api.
 
 ### 埋め込みを先に作っておく（--build-cache）
 
-サーバーは、最初に検索されたときに、まだ埋め込んでいないチャンクを裏で埋め込みます。それが終わるまでは、キーワードだけで答えます。たくさん変換したあとは、次のコマンドで先に作っておくと、最初の検索から意味の検索も使えます。
+サーバーは、最初に検索されたときに、まだ埋め込んでいないチャンクを裏で埋め込みます。それが終わるまでは、キーワードだけで答えます。たくさん変換したあとは、次のコマンドで先に作っておくと、最初の検索からベクトル検索も使えます。
 
 ```powershell
 uv run --no-project --with mcp --with numpy python C:\MarkPortO\tools\markporto-rag\server.py --build-cache
@@ -131,11 +131,11 @@ uv は、初めての起動で部品（`mcp`、`numpy`）を PyPI から取っ�
 
    `certificate` や `invalid peer certificate` のエラーが出るときは、会社の proxy が通信を検査しています。Windows に入っている会社の証明書を使うよう、`$env:UV_SYSTEM_CERTS = "true"` も足してもう一度実行します。proxy に ID とパスワードが要るときは、パスワードを設定ファイルや登録の命令に書かずに、社内の案内に従ってください。
 
-2. **登録の命令に `--offline` を足す**: `--no-project` の後ろに足します（例: `"run", "--no-project", "--offline", "--with", "mcp", "--with", "numpy", ...`）。キャッシュだけで起動するので、PyPI へ確かめに行きません。`--no-project` は残します（外すと、道具を開いたフォルダの Python プロジェクトの環境で動こうとすることがある）。
+2. **登録の命令に `--offline` を足す**: `--no-project` の後ろに足します（例: `"run", "--no-project", "--offline", "--with", "mcp", "--with", "numpy", ...`）。キャッシュだけで起動するので、PyPI へ確かめに行きません。`--no-project` は残します（外すと、ツールを開いたフォルダの Python プロジェクトの環境で動こうとすることがある）。
 
-   `--offline` を付けずに、`HTTPS_PROXY`（と必要なら `UV_SYSTEM_CERTS`）を Windows のユーザーの環境変数にしておく方法もあります（設定 → システム → バージョン情報 → システムの詳細設定 → 環境変数）。この場合、道具を開き直すと使われます。
+   `--offline` を付けずに、`HTTPS_PROXY`（と必要なら `UV_SYSTEM_CERTS`）を Windows のユーザーの環境変数にしておく方法もあります（設定 → システム → バージョン情報 → システムの詳細設定 → 環境変数）。この場合、ツールを開き直すと使われます。
 
-- 部品を取ってこられないときは、登録の命令から `--with numpy` を外しても動きます（意味の検索は遅くなる。2万のチャンクで1回 0.3 秒ほど）。`mcp` は外せません。
+- 部品を取ってこられないときは、登録の命令から `--with numpy` を外しても動きます（ベクトル検索は遅くなる。2万のチャンクで1回 0.3 秒ほど）。`mcp` は外せません。
 - uv の版が古いと、証明書のオプションの名前が違います（`UV_NATIVE_TLS`）。`uv --version` が 0.11 より前なら `uv self update` で上げるか、そちらを使います。
 
 ## 使い方の例
