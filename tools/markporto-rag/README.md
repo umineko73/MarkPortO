@@ -15,6 +15,7 @@ A small MCP server that searches the chunks for RAG that MarkPortO writes (`<nam
 |---|---|
 | `search_docs(query, k=5, source=None, path=None)` | The k chunks closest to the question; `source` limits it to the original files whose name contains it, `path` to the documents whose path in the converted folder contains it (for example the folder of a version, `"v1.2"`; whole folder names are matched first, so `v1.20` is not mixed in; `"v1.2/"` is that folder only) |
 | `read_chunk(key, neighbors=1)` | A chunk with up to three chunks before and after it; those around it, nearest first, up to `readChars` (one cut short has `"truncated": true`) |
+| `read_document(document_id, offset=0, max_chars=20000)` | The Markdown of a document, whole, or from `offset` up to `max_chars` characters. `document_id` is the `id` from `list_documents`; `next` is the offset of the rest. Only files in the folder of a searched document are read |
 | `list_documents(path=None, offset=0, limit=200)` | The documents that are searched, and the embedding in use (the model of the configuration, the dimension of the vectors); another dimension means another model answered. `path` narrows it; with many, `offset` reads on (`total` is all of them, `next` the next `offset`) |
 
 Each result says what found it (`matchedBy`: `"keywords"`, `"meaning"`). When no chunk has the words of the question and the results were found by meaning only, the `note` says so (they may not answer it).
@@ -25,6 +26,10 @@ Each result says what found it (`matchedBy`: `"keywords"`, `"meaning"`). When no
 2. Install [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv`). The MCP package (`mcp` for Python) and `numpy` are fetched by uv the first time (this needs the internet; behind a proxy, see "Behind a proxy, or without the internet" below). Without `numpy` the server still works, but the search by meaning is slower (about 0.3 seconds a search with 20,000 chunks).
 3. Make the configuration: copy `markporto-rag.sample.json` to `%APPDATA%\MarkPortO\markporto-rag.json` and write the output folder of MarkPortO in `roots`.
 4. For the search by meaning, load an embedding model in LM Studio (for example a GGUF of `multilingual-e5-small`) and start its server.
+
+## Keywords only
+
+To skip the search by meaning (embeddings), copy `markporto-rag.keyword.sample.json` instead of `markporto-rag.sample.json`. Embeddings and reranking stay off, and search uses only keywords. No model or API is needed. It is meant for a PC without a GPU (one that runs on the CPU only). To check, `list_documents` shows `"embedding": {"available": false}`.
 
 ## Configuration (JSON)
 
